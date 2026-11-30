@@ -131,4 +131,12 @@ class ProductionYearlyDashboardUnitTest extends TestCase
         $this->assertStringContainsString("route('production-yearly-dashboard')", $content);
         $this->assertStringContainsString('Yearly Dashboard (BOD)', $content);
     }
+
+    public function test_yearly_dashboard_service_code_calculates_target_from_hourly_remarks_without_unstarted_quantity(): void
+    {
+        $serviceCode = file_get_contents(app_path('Services/ProductionDashboardService.php'));
+
+        $this->assertStringContainsString('$target = $dicTarget;', $serviceCode);
+        $this->assertStringNotContainsString('$target = $dicTarget > 0 ? $dicTarget : (int) ($dic->quantity ?? 0);', $serviceCode);
+    }
 }

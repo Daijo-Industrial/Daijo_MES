@@ -54,69 +54,7 @@ class ProductionYearlyDashboard extends Component
             $this->years[] = $currentYear + $i;
         }
 
-        // Prioritaskan MasterMachine jika tabel tersedia
-        $masterMachines = collect();
-        if (Schema::hasTable('master_machines')) {
-            $masterMachines = MasterMachine::where('is_active', true)
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->get();
-        }
-
-        if ($masterMachines->isNotEmpty()) {
-            $machineNames = $masterMachines->pluck('name')->toArray();
-            $usersByName = User::whereIn('name', $machineNames)
-                ->with('branch')
-                ->get()
-                ->keyBy('name');
-
-            $this->allMachines = $masterMachines->map(function ($mm) use ($usersByName) {
-                $user = $usersByName->get($mm->name);
-                $isKarawang = strtoupper($mm->plant) === 'KARAWANG'
-                    || ($user && $user->branch && $user->branch->code === 'KRW')
-                    || preg_match('/^K\d{3,4}[A-Z]?$/i', $mm->name);
-
-                return [
-                    'id' => $user ? $user->id : null,
-                    'name' => $mm->name,
-                    'plant' => $isKarawang ? 'karawang' : 'kbn',
-                ];
-            })->filter(fn ($m) => $m['id'] !== null)->values()->toArray();
-        } else {
-            // Fallback ke tabel users dengan role operator dan format mesin
-            $machineUsers = User::whereHas('role', function ($q) {
-                $q->where('name', 'OPERATOR');
-            })->where(function ($q) {
-                $q->where('name', 'REGEXP', '^K[0-9]{3,4}[A-Za-z]?$')
-                    ->orWhere(function ($sub) {
-                        $sub->where('name', 'NOT LIKE', 'K%')
-                            ->where(function ($numQuery) {
-                                $numQuery->where('name', 'LIKE', 'MC%')
-                                    ->orWhere('name', 'LIKE', '1%')
-                                    ->orWhere('name', 'LIKE', '2%')
-                                    ->orWhere('name', 'LIKE', '3%')
-                                    ->orWhere('name', 'LIKE', '4%')
-                                    ->orWhere('name', 'LIKE', '5%')
-                                    ->orWhere('name', 'LIKE', '6%')
-                                    ->orWhere('name', 'LIKE', '7%')
-                                    ->orWhere('name', 'LIKE', '8%')
-                                    ->orWhere('name', 'LIKE', '9%');
-                            });
-                    });
-            })->with('branch')->get(['id', 'name', 'branch_id']);
-
-            $this->allMachines = $machineUsers->map(function ($user) {
-                $isKarawang = ($user->branch && $user->branch->code === 'KRW')
-                    || preg_match('/^K\d{3,4}[A-Z]?$/i', $user->name);
-
-                return [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'plant' => $isKarawang ? 'karawang' : 'kbn',
-                ];
-            })->sortBy('name')->values()->toArray();
-        }
-
+        $this->allMachines = $this->productionService->getRegisteredMachines();
         $this->updateFilteredMachines();
     }
 

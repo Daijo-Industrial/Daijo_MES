@@ -5,12 +5,14 @@ namespace App\Services;
 use App\Models\AdjustMachineLog;
 use App\Models\DailyItemCode;
 use App\Models\MasterListItem;
+use App\Models\MasterMachine;
 use App\Models\MouldChangeLog;
 use App\Models\RepairMachineLog;
 use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 class ProductionDashboardService
 {
@@ -2238,6 +2240,84 @@ class ProductionDashboardService
     }
 
     /**
+     * Get list of all registered machine definitions partitioned by plant.
+     */
+    public function getRegisteredMachines(?string $plant = null): array
+    {
+        $masterMachines = collect();
+        if (Schema::hasTable('master_machines')) {
+            $masterMachines = MasterMachine::where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get();
+        }
+
+        if ($masterMachines->isNotEmpty()) {
+            $machineNames = $masterMachines->pluck('name')->toArray();
+            $usersByName = User::whereIn('name', $machineNames)
+                ->with('branch')
+                ->get()
+                ->keyBy('name');
+
+            $all = $masterMachines->map(function ($mm) use ($usersByName) {
+                $user = $usersByName->get($mm->name);
+                $isKarawang = strtoupper($mm->plant) === 'KARAWANG'
+                    || ($user && $user->branch && $user->branch->code === 'KRW')
+                    || preg_match('/^K\d{3,4}[A-Z]?$/i', $mm->name);
+
+                return [
+                    'id' => $user?->id ?? $mm->id,
+                    'name' => $mm->name,
+                    'plant' => $isKarawang ? 'karawang' : 'kbn',
+                ];
+            })->values()->toArray();
+        } else {
+            $machineUsers = User::whereHas('role', function ($q) {
+                $q->where('name', 'OPERATOR');
+            })->where(function ($q) {
+                $q->where('name', 'LIKE', 'K0%')
+                    ->orWhere('name', 'LIKE', 'K1%')
+                    ->orWhere('name', 'LIKE', 'K2%')
+                    ->orWhere(function ($sub) {
+                        $sub->where('name', 'NOT LIKE', 'K%')
+                            ->where(function ($numQuery) {
+                                $numQuery->where('name', 'LIKE', 'MC%')
+                                    ->orWhere('name', 'LIKE', '0%')
+                                    ->orWhere('name', 'LIKE', '1%')
+                                    ->orWhere('name', 'LIKE', '2%')
+                                    ->orWhere('name', 'LIKE', '3%')
+                                    ->orWhere('name', 'LIKE', '4%')
+                                    ->orWhere('name', 'LIKE', '5%')
+                                    ->orWhere('name', 'LIKE', '6%')
+                                    ->orWhere('name', 'LIKE', '7%')
+                                    ->orWhere('name', 'LIKE', '8%')
+                                    ->orWhere('name', 'LIKE', '9%');
+                            });
+                    });
+            })->with('branch')->get(['id', 'name', 'branch_id']);
+
+            $all = $machineUsers->map(function ($user) {
+                $isKarawang = ($user->branch && $user->branch->code === 'KRW')
+                    || preg_match('/^K\d{3,4}[A-Z]?$/i', $user->name);
+
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'plant' => $isKarawang ? 'karawang' : 'kbn',
+                ];
+            })->sortBy('name')->values()->toArray();
+        }
+
+        if ($plant === 'karawang') {
+            return array_values(array_filter($all, fn ($m) => $m['plant'] === 'karawang'));
+        } elseif ($plant === 'kbn') {
+            return array_values(array_filter($all, fn ($m) => $m['plant'] === 'kbn'));
+        }
+
+        return $all;
+    }
+
+    /**
      * Get aggregated annual production dashboard data designed specifically for Board of Directors (BOD).
      * Single unified pass across 12 months with machine breakdown and top defect analysis.
      */
@@ -2247,7 +2327,7 @@ class ProductionDashboardService
         ?int $machineUserId = null,
         bool $forceRefresh = false
     ): array {
-        $cacheKey = "production_yearly_dashboard_v3_{$year}_{$plant}_{$machineUserId}";
+        $cacheKey = "production_yearly_dashboard_v5_{$year}_{$plant}_{$machineUserId}";
 
         if ($forceRefresh) {
             Cache::forget($cacheKey);
@@ -2257,17 +2337,9 @@ class ProductionDashboardService
             $startDateStr = "{$year}-01-01";
             $endDateStr = "{$year}-12-31";
 
-            // 1. Filter Machine IDs by Plant (Karawang vs KBN)
-            $plantMachineIds = null;
-            if ($plant === 'karawang') {
-                $plantMachineIds = User::where(function ($q) {
-                    $q->where('name', 'LIKE', 'K%')->orWhere('name', 'LIKE', 'k%');
-                })->pluck('id')->toArray();
-            } elseif ($plant === 'kbn') {
-                $plantMachineIds = User::where(function ($q) {
-                    $q->where('name', 'NOT LIKE', 'K%')->where('name', 'NOT LIKE', 'k%');
-                })->pluck('id')->toArray();
-            }
+            // 1. Filter Machine IDs by Plant (Karawang vs KBN) from registered machines
+            $registeredMachines = $this->getRegisteredMachines($plant);
+            $plantMachineIds = ! empty($registeredMachines) ? array_column($registeredMachines, 'id') : null;
 
             // 2. Fetch Annual DailyItemCodes
             $dicQuery = DailyItemCode::query()
@@ -2343,8 +2415,22 @@ class ProductionDashboardService
                 ];
             }
 
-            // Machine tracking
+            // Machine tracking: Pre-initialize with all registered machines in scope
             $machineMap = [];
+            foreach ($registeredMachines as $m) {
+                if ($machineUserId && (int) $m['id'] !== (int) $machineUserId) {
+                    continue;
+                }
+                $machineMap[$m['id']] = [
+                    'machine_id' => $m['id'],
+                    'machine_name' => $m['name'],
+                    'plant' => $m['plant'] === 'karawang' ? 'Karawang' : 'KBN',
+                    'target' => 0,
+                    'actual' => 0,
+                    'ng_pcs' => 0,
+                    'downtime_minutes' => 0,
+                ];
+            }
             // Defect types tracking
             $defectTypeMap = [];
 
@@ -2368,7 +2454,7 @@ class ProductionDashboardService
                         }
                     }
                 }
-                $target = $dicTarget > 0 ? $dicTarget : (int) ($dic->quantity ?? 0);
+                $target = $dicTarget;
                 $actual = $dicActual;
 
                 // Add to monthly bucket
@@ -2502,7 +2588,9 @@ class ProductionDashboardService
                 $downtimeHours = round($mInfo['downtime_minutes'] / 60, 1);
 
                 $status = 'Perlu Evaluasi';
-                if ($achRate >= 90.0) {
+                if ($target === 0 && $actual === 0) {
+                    $status = 'Tidak Beroperasi';
+                } elseif ($achRate >= 90.0) {
                     $status = 'Optimal';
                 } elseif ($achRate >= 80.0) {
                     $status = 'Stabil';
@@ -2522,13 +2610,23 @@ class ProductionDashboardService
                 ];
             }
 
-            // Sort machines by Achievement Rate descending, with Actual Output as tie-breaker
+            // Sort machines by Achievement Rate descending, with Actual Output as tie-breaker (active machines first)
             usort($machineList, function ($a, $b) {
+                $aActive = ($a['target'] > 0 || $a['actual'] > 0) ? 1 : 0;
+                $bActive = ($b['target'] > 0 || $b['actual'] > 0) ? 1 : 0;
+                if ($aActive !== $bActive) {
+                    return $bActive <=> $aActive;
+                }
+
                 if ($b['achievement_rate'] != $a['achievement_rate']) {
                     return $b['achievement_rate'] <=> $a['achievement_rate'];
                 }
 
-                return $b['actual'] <=> $a['actual'];
+                if ($b['actual'] != $a['actual']) {
+                    return $b['actual'] <=> $a['actual'];
+                }
+
+                return strcmp($a['machine_name'], $b['machine_name']);
             });
 
             // Top 3 Machines

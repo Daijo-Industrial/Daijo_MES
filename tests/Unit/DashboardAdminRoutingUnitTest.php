@@ -24,6 +24,14 @@ class DashboardAdminRoutingUnitTest extends TestCase
         $this->assertStringContainsString('Manufacturing Execution System', $content);
     }
 
+    public function test_generic_dashboard_view_contains_application_workspace_cards(): void
+    {
+        $content = file_get_contents(resource_path('views/dashboard.blade.php'));
+
+        $this->assertStringContainsString('Application Workspace', $content);
+        $this->assertStringContainsString('Open Screen', $content);
+    }
+
     public function test_sidebar_and_navigation_include_production_dashboard(): void
     {
         $navService = app(NavigationService::class);
