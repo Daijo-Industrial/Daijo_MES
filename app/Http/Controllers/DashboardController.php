@@ -2749,6 +2749,105 @@ class DashboardController extends Controller
     }
 
     /**
+     * Update item code for DailyItemCode from Admin Operator
+     */
+    public function updateItemCode(Request $request, $id)
+    {
+        $user = auth()->user();
+        $isAdmin = $user->hasRole('ADMIN') || $user->hasRole('SUPER-ADMIN') || $user->can('view-production-links');
+
+        if (! $user->hasRole('OPERATOR') && ! $isAdmin) {
+            if ($request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Akses ditolak: hanya operator atau admin yang bisa mengubah Item Code.'], 403);
+            }
+
+            return redirect()->back()->with('error', 'Akses ditolak: hanya operator atau admin yang bisa mengubah Item Code.');
+        }
+
+        $validated = $request->validate([
+            'item_code' => 'required|string|max:255',
+            'temporal_cycle_time' => 'nullable|numeric|min:0.1',
+            'temporal_cavity' => 'nullable|integer|min:1',
+            'sync_cycle_time' => 'nullable|boolean',
+        ]);
+
+        $daily = DailyItemCode::with(['scannedData', 'hourlyRemarks'])->findOrFail($id);
+
+        if (! $isAdmin && (int) $daily->user_id !== (int) $user->id) {
+            if ($request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Akses ditolak: Anda hanya dapat mengubah jadwal mesin Anda sendiri.'], 403);
+            }
+
+            return redirect()->back()->with('error', 'Akses ditolak: Anda hanya dapat mengubah jadwal mesin Anda sendiri.');
+        }
+
+        $hasProcessed = $daily->scannedData()->where('processed', true)->exists();
+        if ($hasProcessed) {
+            $msg = 'Item Code tidak dapat diubah karena sudah ada data scan yang diproses ke Summary / SAP.';
+            if ($request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+
+            return redirect()->back()->with('error', $msg);
+        }
+
+        $oldItemCode = $daily->item_code;
+        $newItemCode = trim($validated['item_code']);
+
+        $masterItem = MasterListItem::where('item_code', $newItemCode)->first();
+        $sapFg = sapInventoryFg::where('item_code', $newItemCode)->first();
+
+        $daily->item_code = $newItemCode;
+
+        // Auto-assign / keep cycle time & cavity
+        if ($request->filled('temporal_cycle_time')) {
+            $daily->temporal_cycle_time = $request->input('temporal_cycle_time');
+        } elseif ($request->boolean('sync_cycle_time', true)) {
+            if (! empty($masterItem?->cycle_time)) {
+                $daily->temporal_cycle_time = $masterItem->cycle_time;
+            } elseif (! empty($sapFg?->cycle_time)) {
+                $daily->temporal_cycle_time = $sapFg->cycle_time * 60;
+            }
+        }
+
+        if ($request->filled('temporal_cavity')) {
+            $daily->temporal_cavity = (int) $request->input('temporal_cavity');
+        } elseif ($request->boolean('sync_cycle_time', true)) {
+            if (! empty($masterItem?->cavity)) {
+                $daily->temporal_cavity = (int) $masterItem->cavity;
+            } elseif (! empty($sapFg?->cavity)) {
+                $daily->temporal_cavity = (int) $sapFg->cavity;
+            } else {
+                $daily->temporal_cavity = 1;
+            }
+        }
+
+        $daily->save();
+
+        // Update unprocessed scanned data agar konsisten dengan item code baru
+        $daily->scannedData()->where('processed', false)->update([
+            'item_code' => $newItemCode,
+        ]);
+
+        // Recalculate target pada hourly remarks yang terkait
+        $this->recalculateRemarksTargetForDaily($daily);
+
+        $msg = "Item Code berhasil diubah dari {$oldItemCode} ke {$newItemCode}.";
+
+        if ($request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'item_code' => $newItemCode,
+                'temporal_cycle_time' => $daily->temporal_cycle_time,
+                'temporal_cavity' => $daily->temporal_cavity,
+            ]);
+        }
+
+        return redirect()->back()->with('message', $msg);
+    }
+
+    /**
      * Helper to recalculate hourly remark targets for a DailyItemCode
      */
     protected function recalculateRemarksTargetForDaily(DailyItemCode $daily): void

@@ -58,6 +58,7 @@ Route::delete('/hourly-remarks/{id}', [DashboardController::class, 'deleteremark
 Route::post('/storedic', [DashboardController::class, 'createFromAdmin'])->name('dicadmin.store');
 Route::post('/adminoperator/generate-shift-remarks', [DashboardController::class, 'generateShiftHourlyRemarks'])->middleware(['auth', 'verified'])->name('adminoperator.generate-shift-remarks');
 Route::delete('/dailyitemcodesdelete/{id}', [DashboardController::class, 'deletedic'])->name('dailyitemcodes.delete');
+Route::put('/adminoperator/daily-item-codes/{id}/item-code', [DashboardController::class, 'updateItemCode'])->middleware(['auth', 'verified'])->name('adminoperator.dailyitemcodes.update-item-code');
 
 // ============================================
 // AUTHENTICATED ADMIN & SETTING ROUTES
