@@ -64,10 +64,13 @@ class DailyItemCodeController extends Controller
         $search = $request->get('search', '');
         $limit = $request->get('limit', 100); // Limit hasil pencarian
 
-        $query = MasterListItem::select('item_code');
+        $query = MasterListItem::select('item_code', 'item_name', 'cycle_time', 'cavity');
 
         if ($search) {
-            $query->where('item_code', 'LIKE', '%' . $search . '%');
+            $query->where(function ($q) use ($search) {
+                $q->where('item_code', 'LIKE', '%' . $search . '%')
+                    ->orWhere('item_name', 'LIKE', '%' . $search . '%');
+            });
         }
 
         $items = $query->limit($limit)->get();
@@ -76,7 +79,10 @@ class DailyItemCodeController extends Controller
             'items' => $items->map(function ($item) {
                 return [
                     'value' => $item->item_code,
-                    'text' => $item->item_code,
+                    'text' => $item->item_name ? "{$item->item_code} - {$item->item_name}" : $item->item_code,
+                    'item_name' => $item->item_name,
+                    'cycle_time' => $item->cycle_time,
+                    'cavity' => $item->cavity,
                 ];
             }),
         ]);

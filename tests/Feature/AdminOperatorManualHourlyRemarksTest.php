@@ -752,5 +752,148 @@ class AdminOperatorManualHourlyRemarksTest extends TestCase
         $resMachine2 = $this->get(route('adminoperator', ['user_id' => $machine2->id]));
         $resMachine2->assertStatus(200);
         $resMachine2->assertSee('ITEM-0850D-TEST');
+        $resMachine2->assertSee('openEditItemCodeModal');
+        $resMachine2->assertSee('editItemCodeModal');
+    }
+
+    public function test_admin_or_operator_can_update_item_code_of_daily_item_code(): void
+    {
+        $opRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $operator = User::create([
+            'name' => 'Operator Machine 1',
+            'email' => 'op_machine1@daijo.co.id',
+            'password' => bcrypt('password'),
+            'role_id' => $opRole->id,
+        ]);
+
+        $daily = DailyItemCode::create([
+            'user_id' => $operator->id,
+            'item_code' => 'ITEM-OLD-01',
+            'shift' => 1,
+            'start_date' => Carbon::today()->toDateString(),
+            'temporal_cycle_time' => 60,
+            'temporal_cavity' => 1,
+        ]);
+
+        $remark = HourlyRemark::create([
+            'dic_id' => $daily->id,
+            'start_time' => '07:30:00',
+            'end_time' => '08:30:00',
+            'target' => 60,
+            'actual' => 0,
+            'actual_production' => 0,
+            'pic' => 'Budi',
+        ]);
+
+        \App\Models\ProductionScannedData::create([
+            'dic_id' => $daily->id,
+            'item_code' => 'ITEM-OLD-01',
+            'spk_code' => 'SPK-TEST-1',
+            'quantity' => 10,
+            'processed' => false,
+        ]);
+
+        \App\Models\MasterListItem::create([
+            'item_code' => 'ITEM-NEW-02',
+            'item_name' => 'Cover Bracket RH',
+            'cycle_time' => 40.0,
+            'cavity' => 2,
+        ]);
+
+        $this->actingAs($operator);
+
+        $response = $this->put(route('adminoperator.dailyitemcodes.update-item-code', $daily->id), [
+            'item_code' => 'ITEM-NEW-02',
+            'sync_cycle_time' => 1,
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('message');
+
+        $daily->refresh();
+        $this->assertEquals('ITEM-NEW-02', $daily->item_code);
+        $this->assertEquals(40.0, (float) $daily->temporal_cycle_time);
+        $this->assertEquals(2, $daily->temporal_cavity);
+
+        // Unprocessed scan item_code must be updated
+        $this->assertDatabaseHas('production_scanned_data', [
+            'dic_id' => $daily->id,
+            'item_code' => 'ITEM-NEW-02',
+        ]);
+
+        // Remark target should be recalculated: floor(3600 / 40) * 2 = 90 * 2 = 180
+        $remark->refresh();
+        $this->assertEquals(180, $remark->target);
+    }
+
+    public function test_update_item_code_is_blocked_when_scans_already_processed_to_sap(): void
+    {
+        $opRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $operator = User::create([
+            'name' => 'Operator Machine 2',
+            'email' => 'op_machine2@daijo.co.id',
+            'password' => bcrypt('password'),
+            'role_id' => $opRole->id,
+        ]);
+
+        $daily = DailyItemCode::create([
+            'user_id' => $operator->id,
+            'item_code' => 'ITEM-PROCESSED-01',
+            'shift' => 1,
+            'start_date' => Carbon::today()->toDateString(),
+        ]);
+
+        \App\Models\ProductionScannedData::create([
+            'dic_id' => $daily->id,
+            'item_code' => 'ITEM-PROCESSED-01',
+            'spk_code' => 'SPK-PROCESSED-1',
+            'quantity' => 25,
+            'processed' => true,
+        ]);
+
+        $this->actingAs($operator);
+
+        $response = $this->put(route('adminoperator.dailyitemcodes.update-item-code', $daily->id), [
+            'item_code' => 'ITEM-NEW-BLOCKED',
+        ]);
+
+        $response->assertSessionHas('error');
+
+        $daily->refresh();
+        $this->assertEquals('ITEM-PROCESSED-01', $daily->item_code);
+    }
+
+    public function test_operator_cannot_update_item_code_of_another_machine(): void
+    {
+        $opRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $op1 = User::create([
+            'name' => 'Operator 1',
+            'email' => 'op1@daijo.co.id',
+            'password' => bcrypt('password'),
+            'role_id' => $opRole->id,
+        ]);
+        $op2 = User::create([
+            'name' => 'Operator 2',
+            'email' => 'op2@daijo.co.id',
+            'password' => bcrypt('password'),
+            'role_id' => $opRole->id,
+        ]);
+
+        $dailyOp2 = DailyItemCode::create([
+            'user_id' => $op2->id,
+            'item_code' => 'ITEM-OP2',
+            'shift' => 1,
+            'start_date' => Carbon::today()->toDateString(),
+        ]);
+
+        $this->actingAs($op1);
+
+        $response = $this->put(route('adminoperator.dailyitemcodes.update-item-code', $dailyOp2->id), [
+            'item_code' => 'ITEM-HACKED',
+        ]);
+
+        $response->assertSessionHas('error');
+        $dailyOp2->refresh();
+        $this->assertEquals('ITEM-OP2', $dailyOp2->item_code);
     }
 }

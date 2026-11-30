@@ -467,6 +467,87 @@
         </div>
 
         <!-- ============================================================== -->
+        <!-- MODAL: Edit Item Code Daily Item                              -->
+        <!-- ============================================================== -->
+        <div id="editItemCodeModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 flex items-center justify-center hidden p-4">
+            <div class="bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+                <div class="flex justify-between items-center mb-3 pb-2 border-b">
+                    <div>
+                        <h2 class="text-lg font-bold text-gray-800">
+                            Edit Item Code
+                        </h2>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            Item Saat Ini: <strong id="eic_current_item_code" class="text-blue-700"></strong> | <strong id="eic_shift" class="text-indigo-700"></strong>
+                        </p>
+                    </div>
+                    <button type="button" onclick="closeEditItemCodeModal()" class="text-gray-400 hover:text-gray-600 text-2xl font-bold cursor-pointer">
+                        &times;
+                    </button>
+                </div>
+
+                <form id="editItemCodeForm" method="POST" action="">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="dic_id" id="eic_dic_id">
+
+                    <div class="space-y-4 my-4">
+                        <!-- Autocomplete Item Code Input -->
+                        <div class="relative">
+                            <label class="block font-semibold text-gray-700 text-sm mb-1">
+                                Item Code Baru <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" id="eic_new_item_code" name="item_code" autocomplete="off" required
+                                class="w-full border border-gray-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-bold text-gray-800"
+                                placeholder="Ketik item code baru...">
+
+                            <select id="eic_item_code_list"
+                                    size="5"
+                                    class="border border-gray-300 rounded-xl mt-1 max-h-40 overflow-y-auto bg-white absolute z-50 w-full hidden shadow-lg text-sm"></select>
+                            <span class="text-[11px] text-gray-500 mt-1 block">Pilih dari master list item atau ketik item code baru.</span>
+                        </div>
+
+                        <!-- Checkbox Sinkronisasi Cycle Time & Cavity dari Master -->
+                        <div class="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
+                            <label class="flex items-center gap-2 cursor-pointer font-medium text-gray-800 text-xs">
+                                <input type="checkbox" name="sync_cycle_time" id="eic_sync_master" value="1" checked
+                                    class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4">
+                                <span>Perbarui Cycle Time & Cavity otomatis dari Master Item</span>
+                            </label>
+
+                            <div id="eic_custom_ct_wrapper" class="hidden grid grid-cols-2 gap-3 pt-2 border-t border-gray-200">
+                                <div>
+                                    <label class="block font-semibold text-gray-700 text-xs mb-1">Cycle Time (detik)</label>
+                                    <input type="number" step="0.1" name="temporal_cycle_time" id="eic_cycle_time_input" min="0.1"
+                                        class="w-full border border-gray-300 rounded-lg p-2 text-xs focus:ring focus:ring-blue-300">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-gray-700 text-xs mb-1">Cavity</label>
+                                    <input type="number" name="temporal_cavity" id="eic_cavity_input" min="1"
+                                        class="w-full border border-gray-300 rounded-lg p-2 text-xs focus:ring focus:ring-blue-300">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 leading-relaxed">
+                            Perubahan item code akan otomatis menyesuaikan data scan yang belum diproses dan mengkalkulasi ulang target hourly remarks pada shift ini.
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-3 border-t">
+                        <button type="button" onclick="closeEditItemCodeModal()"
+                            class="px-4 py-2 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-100 transition text-sm cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="submit"
+                            class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2 rounded-xl transition shadow-sm text-sm cursor-pointer">
+                            Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
         <!-- MODAL: Kelola NG (Defect) Hourly Remark                       -->
         <!-- ============================================================== -->
         <div id="ngManagementModal" class="fixed inset-0 bg-gray-900/60 z-50 flex items-center justify-center hidden p-4">
@@ -667,7 +748,22 @@
                                                     <span x-show="open" class="text-sm">🔼</span>
                                                 </button>
                                             </td>
-                                            <td class="px-4 py-3 font-bold text-gray-900">{{ $item->item_code }}</td>
+                                            <td class="px-4 py-3">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="font-bold text-gray-900">{{ $item->item_code }}</span>
+                                                    <button type="button"
+                                                        onclick="openEditItemCodeModal({{ $item->id }}, '{{ addslashes($item->item_code) }}', {{ $item->shift }}, '{{ $item->temporal_cycle_time ?? '' }}', '{{ $item->temporal_cavity ?? ($item->masterItem?->cavity ?? 1) }}')"
+                                                        class="text-blue-600 hover:text-blue-800 text-xs font-semibold bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition cursor-pointer"
+                                                        title="Edit Item Code">
+                                                        Edit
+                                                    </button>
+                                                </div>
+                                                @if ($item->masterItem?->item_name)
+                                                    <div class="text-[11px] text-gray-500 truncate max-w-xs" title="{{ $item->masterItem->item_name }}">
+                                                        {{ $item->masterItem->item_name }}
+                                                    </div>
+                                                @endif
+                                            </td>
                                             <td class="px-4 py-3">
                                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                                                     Shift {{ $item->shift ?? '-' }}
@@ -1060,6 +1156,38 @@
         document.getElementById('editCtCavityModal').classList.add('hidden');
     }
 
+    // Modal Edit Item Code Daily Item
+    function openEditItemCodeModal(dicId, itemCode, shift, currentCt, currentCavity) {
+        document.getElementById('eic_dic_id').value = dicId;
+        document.getElementById('eic_current_item_code').textContent = itemCode;
+        document.getElementById('eic_new_item_code').value = itemCode;
+        document.getElementById('eic_shift').textContent = 'Shift ' + shift;
+        document.getElementById('eic_cycle_time_input').value = currentCt || '';
+        document.getElementById('eic_cavity_input').value = currentCavity || '1';
+
+        const syncCheckbox = document.getElementById('eic_sync_master');
+        if (syncCheckbox) {
+            syncCheckbox.checked = true;
+        }
+        const customWrapper = document.getElementById('eic_custom_ct_wrapper');
+        if (customWrapper) {
+            customWrapper.classList.add('hidden');
+        }
+
+        const form = document.getElementById('editItemCodeForm');
+        form.action = `/adminoperator/daily-item-codes/${dicId}/item-code`;
+
+        document.getElementById('editItemCodeModal').classList.remove('hidden');
+    }
+
+    function closeEditItemCodeModal() {
+        document.getElementById('editItemCodeModal').classList.add('hidden');
+        const select = document.getElementById('eic_item_code_list');
+        if (select) {
+            select.classList.add('hidden');
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         // Toggle Custom Time in Manual Modal
         const mStartTime = document.getElementById('m_start_time');
@@ -1155,6 +1283,85 @@
             document.addEventListener('click', (e) => {
                 if (!select.contains(e.target) && e.target !== input) {
                     select.classList.add('hidden');
+                }
+            });
+        }
+
+        // Toggle Custom Cycle Time & Cavity in Edit Item Code Modal
+        const eicSyncCb = document.getElementById('eic_sync_master');
+        const eicCustomWrapper = document.getElementById('eic_custom_ct_wrapper');
+        if (eicSyncCb && eicCustomWrapper) {
+            eicSyncCb.addEventListener('change', function () {
+                if (this.checked) {
+                    eicCustomWrapper.classList.add('hidden');
+                } else {
+                    eicCustomWrapper.classList.remove('hidden');
+                }
+            });
+        }
+
+        // Autocomplete Item Code in Edit Item Code Modal
+        const eicInput = document.getElementById('eic_new_item_code');
+        const eicSelect = document.getElementById('eic_item_code_list');
+        let eicTimeout = null;
+
+        if (eicInput && eicSelect) {
+            eicInput.addEventListener('input', function() {
+                clearTimeout(eicTimeout);
+                const query = eicInput.value.trim();
+
+                if (query.length < 1) {
+                    eicSelect.innerHTML = '';
+                    eicSelect.classList.add('hidden');
+                    return;
+                }
+
+                eicTimeout = setTimeout(() => {
+                    fetch(`{{ route('daily-item-code.get-item-codes') }}?search=${encodeURIComponent(query)}`)
+                        .then(res => res.json())
+                        .then(data => {
+                            const items = data.items;
+                            eicSelect.innerHTML = '';
+
+                            if (items.length === 0) {
+                                eicSelect.classList.add('hidden');
+                                return;
+                            }
+
+                            items.forEach(item => {
+                                const option = document.createElement('option');
+                                option.value = item.value;
+                                option.textContent = item.text;
+                                if (item.cycle_time) option.dataset.cycleTime = item.cycle_time;
+                                if (item.cavity) option.dataset.cavity = item.cavity;
+                                eicSelect.appendChild(option);
+                            });
+
+                            eicSelect.classList.remove('hidden');
+                        })
+                        .catch(err => console.error('Fetch error:', err));
+                }, 300);
+            });
+
+            eicSelect.addEventListener('change', function() {
+                eicInput.value = eicSelect.value;
+                const selectedOption = eicSelect.options[eicSelect.selectedIndex];
+                if (selectedOption) {
+                    if (selectedOption.dataset.cycleTime) {
+                        const ctInput = document.getElementById('eic_cycle_time_input');
+                        if (ctInput) ctInput.value = selectedOption.dataset.cycleTime;
+                    }
+                    if (selectedOption.dataset.cavity) {
+                        const cavInput = document.getElementById('eic_cavity_input');
+                        if (cavInput) cavInput.value = selectedOption.dataset.cavity;
+                    }
+                }
+                eicSelect.classList.add('hidden');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!eicSelect.contains(e.target) && e.target !== eicInput) {
+                    eicSelect.classList.add('hidden');
                 }
             });
         }
