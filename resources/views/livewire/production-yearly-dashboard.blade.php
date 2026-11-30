@@ -445,6 +445,10 @@
                                             <span class="inline-flex px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
                                                 Stabil
                                             </span>
+                                        @elseif ($mm['status'] === 'Tidak Beroperasi')
+                                            <span class="inline-flex px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                                                Idle
+                                            </span>
                                         @else
                                             <span class="inline-flex px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300">
                                                 Evaluasi
