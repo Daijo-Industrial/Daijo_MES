@@ -138,6 +138,7 @@ class Role extends Model
                 'view-production-links',
                 'view-quality-links',
                 'execute-qc-inspections',
+                'ipqc-daily-report',
             ],
             'WORKSHOP' => ['view-workshop-links'],
             'WAREHOUSE' => ['view-warehouse-links'],
@@ -168,6 +169,7 @@ class Role extends Model
             'QUALITY' => [
                 'view-quality-links',
                 'execute-qc-inspections',
+                'ipqc-daily-report',
                 'second-process-first-piece',
                 'second-process-ipqc',
                 'second-process-reports',

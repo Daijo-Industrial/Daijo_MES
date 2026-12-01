@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Inspection\InspectionDailyReport;
 use App\Livewire\Inspection\InspectionDashboard;
 use App\Livewire\Inspection\InspectionForm;
 use App\Livewire\Inspection\InspectionIndex;
@@ -27,6 +28,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/inspection-reports/dashboard', InspectionDashboard::class)
         ->middleware('can:viewAny,' . InspectionReport::class)
         ->name('inspection-reports.dashboard');
+
+    Route::get('/inspection-reports/daily-report', InspectionDailyReport::class)
+        ->middleware('can:ipqc-daily-report')
+        ->name('inspection-reports.daily-report');
 
     Route::get('/inspection-reports/{report}', InspectionShow::class)
         ->middleware('can:view,report')
