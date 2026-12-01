@@ -99,6 +99,10 @@ class AuthServiceProvider extends ServiceProvider
             return $user->hasPermission('execute-qc-inspections');
         });
 
+        Gate::define('ipqc-daily-report', function ($user) {
+            return $user->hasPermission('ipqc-daily-report');
+        });
+
         Gate::define('view-assembly-process-links', function ($user) {
             return $user->hasPermission('view-assembly-process-links');
         });

@@ -237,11 +237,12 @@ class NavigationService
             // 6. Plastic Injection IPQC
             [
                 'label' => 'Plastic Injection IPQC',
-                'can' => ['view-quality-links', 'execute-qc-inspections'],
+                'can' => ['view-quality-links', 'execute-qc-inspections', 'ipqc-daily-report'],
                 'initiallyOpen' => request()->routeIs('inspection-reports.*'),
                 'children' => [
-                    ['name' => 'inspection-reports.index', 'label' => 'Plastic Injection IPQC Reports'],
-                    ['name' => 'inspection-reports.dashboard', 'label' => 'Inspection Dashboard'],
+                    ['name' => 'inspection-reports.index', 'label' => 'Plastic Injection IPQC Reports', 'can' => ['view-quality-links', 'execute-qc-inspections']],
+                    ['name' => 'inspection-reports.daily-report', 'label' => 'IPQC Daily Report', 'can' => ['ipqc-daily-report']],
+                    ['name' => 'inspection-reports.dashboard', 'label' => 'Inspection Dashboard', 'can' => ['view-quality-links', 'execute-qc-inspections']],
                 ],
             ],
 

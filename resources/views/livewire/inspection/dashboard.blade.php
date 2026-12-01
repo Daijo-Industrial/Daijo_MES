@@ -16,6 +16,12 @@
         </div>
 
         <div class="flex items-center gap-2.5">
+            @can('ipqc-daily-report')
+                <a href="{{ route('inspection-reports.daily-report') }}" wire:navigate
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 border border-zinc-300 shadow-sm text-xs font-semibold rounded-lg text-zinc-700 bg-white hover:bg-zinc-50 transition">
+                    Daily Report
+                </a>
+            @endcan
             <a href="{{ route('inspection-reports.index') }}" wire:navigate
                class="inline-flex items-center gap-1.5 px-3.5 py-2 border border-zinc-300 shadow-sm text-xs font-semibold rounded-lg text-zinc-700 bg-white hover:bg-zinc-50 transition">
                 Daftar Laporan

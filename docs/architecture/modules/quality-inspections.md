@@ -5,7 +5,9 @@
 - Acts as a required approval gate before Second Process PQC signoff.
 - Tracks initial setup accuracy, dimensions, appearance, and inspector signoffs.
 
-## 2. In-Process Quality Control (`IpqcInspection`)
-- IPQC inspection recording defect rates, sample inspection rounds, and judgements.
-- Hourly and lot-based sampling checks on the shop floor.
+## 2. In-Process Quality Control (`IpqcInspection` & Plastic Injection `InspectionReport`)
+- Second Process IPQC (`IpqcInspection`) records defect rates, sample inspection rounds, and judgements for secondary operations.
+- Plastic Injection IPQC (`InspectionReport`) captures 4-step shift inspections (`DetailInspectionReport` periods 1–4, `FirstInspection`, `InspectionDimension`, `SecondInspection`, `InspectionSampling`, `InspectionPackaging`, `InspectionJudgement`, `InspectionProblem`, and `InspectionQuantity`) with `draft` and `submitted` states.
+- **IPQC Daily Report (`/inspection-reports/daily-report`)**: Single-date-scoped daily cockpit (`InspectionDailyReport` + `InspectionDailyReportService`) featuring a Flatpickr smart date selector restricted to distinct available production dates, `config('mes.shifts')`-driven shift comparisons and windows (rolling Shift 3 overnight `[D 23:30, D+1 07:30)` early-morning entries into production date `D`), previous-available-day deltas, gate health alerts (FPI, dimensions, sampling/packaging, drafts/missing sign-offs), problem loss-time log, print layout, and UTF-8 BOM CSV export.
+- **Access Control (`ipqc-daily-report`)**: Dedicated RBAC permission under `Engineering & Quality`, granted by default to `QUALITY` (`QC` alias), `ADMIN`, and `SUPER-ADMIN`, and configurable via Access Management.
 

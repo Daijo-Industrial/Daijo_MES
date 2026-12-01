@@ -13,6 +13,16 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            @can('ipqc-daily-report')
+                <a href="{{ route('inspection-reports.daily-report') }}" wire:navigate
+                   class="inline-flex items-center px-3.5 py-2 border border-zinc-300 shadow-sm text-sm font-semibold rounded-lg text-zinc-700 bg-white hover:bg-zinc-50 transition">
+                    <svg class="w-4 h-4 mr-1.5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    Daily Report
+                </a>
+            @endcan
+
             <a href="{{ route('inspection-reports.dashboard') }}" wire:navigate
                class="inline-flex items-center px-3.5 py-2 border border-zinc-300 shadow-sm text-sm font-semibold rounded-lg text-zinc-700 bg-white hover:bg-zinc-50 transition">
                 <svg class="w-4 h-4 mr-1.5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
