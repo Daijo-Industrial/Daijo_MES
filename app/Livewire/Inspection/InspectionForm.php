@@ -158,6 +158,7 @@ class InspectionForm extends Component
                 'material' => $report->material,
                 'color' => $report->color,
                 'tool_number_or_cav_number' => $report->tool_number_or_cav_number,
+                'production_cycle_time' => $report->production_cycle_time,
                 'machine_number' => $report->machine_number,
                 'shift' => $report->shift,
                 'operator' => $report->operator,
@@ -205,6 +206,7 @@ class InspectionForm extends Component
                     'remarks' => $first->remarks,
                     'weight' => $first->weight,
                     'weight_uom' => $first->weight_uom,
+                    'production_cycle_time' => $first->production_cycle_time,
                     'fitting_test' => $first->fitting_test,
                 ];
             }

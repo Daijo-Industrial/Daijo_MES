@@ -151,6 +151,17 @@
                     <dt class="font-medium text-gray-400 uppercase">Tool / Cavity</dt>
                     <dd class="mt-0.5 font-medium text-gray-800">{{ $r->tool_number_or_cav_number ?: '-' }}</dd>
                 </div>
+                <div>
+                    <dt class="font-medium text-gray-400 uppercase">Production Cycle Time (Std)</dt>
+                    <dd class="mt-0.5 font-medium text-gray-800 font-mono">
+                        @php $stdCt = \App\Models\Inspection\InspectionReport::formatCycleTime($r->production_cycle_time); @endphp
+                        @if ($stdCt !== '-')
+                            {{ $stdCt }} <span class="text-gray-500 font-sans text-xs">detik</span>
+                        @else
+                            -
+                        @endif
+                    </dd>
+                </div>
             </dl>
         </div>
     </div>

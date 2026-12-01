@@ -1058,10 +1058,21 @@ class InspectionDailyReportService
         $shiftId = (int) $report->shift;
         $shiftName = $shiftsConfig[$shiftId]['name'] ?? "Shift {$shiftId}";
 
-        $fpiNgCount = $report->detailInspectionReports
-            ->flatMap(fn (DetailInspectionReport $detail) => $detail->firstInspections)
+        $fpiInspections = $report->detailInspectionReports
+            ->flatMap(fn (DetailInspectionReport $detail) => $detail->firstInspections);
+
+        $fpiNgCount = $fpiInspections
             ->filter(fn (FirstInspection $first): bool => $this->evaluateFirstInspectionIssue($report, $first) !== null)
             ->count();
+
+        $actualCycleTimes = $fpiInspections
+            ->map(fn (FirstInspection $first): ?float => InspectionReport::normalizeCycleTime($first->production_cycle_time))
+            ->filter(fn (?float $ct): bool => $ct !== null);
+
+        $stdCycleTime = InspectionReport::normalizeCycleTime($report->production_cycle_time);
+        $avgActualCycleTime = $actualCycleTimes->isNotEmpty()
+            ? round((float) $actualCycleTimes->avg(), 1)
+            : null;
 
         $dimNgCount = $report->dimensionData
             ->filter(fn (InspectionDimension $dim): bool => $this->isDimensionNg($dim))
@@ -1091,6 +1102,8 @@ class InspectionDailyReportService
             'part_name' => $report->part_name ?: '-',
             'operator' => $report->operator ?: '-',
             'inspector' => $report->inspector ?: '-',
+            'std_cycle_time' => $stdCycleTime,
+            'avg_actual_cycle_time' => $avgActualCycleTime,
             'periods_filled' => $filledPeriods,
             'output_quantity' => $metrics['output'],
             'pass_quantity' => $metrics['pass'],

@@ -93,7 +93,9 @@
                                             @else
                                                 <span class="text-zinc-400">-</span>
                                             @endif
+                                            @php $pCt = \App\Models\Inspection\InspectionReport::formatCycleTime($pData['first_cycle_time'] ?? null); @endphp
                                             &bull; Berat: <strong class="text-zinc-800">{{ $pData['first_weight'] ? $pData['first_weight'] . ($pData['first_weight_uom'] ?: 'g') : '-' }}</strong>
+                                            &bull; CT: <strong class="text-zinc-800">{{ $pCt !== '-' ? $pCt . 's' : '-' }}</strong>
                                             &bull; Fit: <span class="text-zinc-800">{{ $pData['first_fitting'] ?: '-' }}</span>
                                         </span>
                                     </div>

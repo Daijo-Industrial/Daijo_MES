@@ -25,6 +25,7 @@ class InspectionReport extends Model
         'material',
         'color',
         'tool_number_or_cav_number',
+        'production_cycle_time',
         'machine_number',
         'shift',
         'operator',
@@ -39,8 +40,36 @@ class InspectionReport extends Model
         'dic_id' => 'integer',
         'inspection_date' => 'date',
         'weight' => 'double',
+        'production_cycle_time' => 'double',
         'shift' => 'integer',
     ];
+
+    /**
+     * Normalize a production cycle time input (in seconds) to a positive float or null.
+     */
+    public static function normalizeCycleTime(mixed $value): ?float
+    {
+        if ($value === null || $value === '' || ! is_numeric($value)) {
+            return null;
+        }
+
+        $numeric = (float) $value;
+
+        return $numeric > 0 ? $numeric : null;
+    }
+
+    /**
+     * Format a positive cycle time value without trailing decimal zeros.
+     */
+    public static function formatCycleTime(mixed $value, int $decimals = 2): string
+    {
+        $normalized = self::normalizeCycleTime($value);
+        if ($normalized === null) {
+            return '-';
+        }
+
+        return rtrim(rtrim(number_format($normalized, $decimals), '0'), '.');
+    }
 
     /**
      * Daily Item Code (DIC) production schedule reference.

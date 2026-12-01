@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Inspection\InspectionForm;
 
+use App\Models\Inspection\InspectionReport;
 use App\Traits\ClearsNestedSession;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
@@ -17,6 +18,8 @@ class StepFirst extends Component
     public $weight;
 
     public $weight_uom = 'g';
+
+    public $production_cycle_time;
 
     public $fitting_test;
 
@@ -48,12 +51,22 @@ class StepFirst extends Component
         'appearance' => 'required|in:OK,NG',
         'weight' => 'required|numeric|min:0',
         'weight_uom' => 'required|string',
+        'production_cycle_time' => 'nullable|numeric|gt:0|max:99999',
         'fitting_test' => 'nullable|string',
         'remarks' => 'required_if:appearance,NG|nullable|string',
     ];
 
+    protected $messages = [
+        'production_cycle_time.numeric' => 'Production cycle time harus berupa angka.',
+        'production_cycle_time.gt' => 'Production cycle time harus lebih besar dari 0 detik.',
+    ];
+
     public function updated($property): void
     {
+        if ($property === 'production_cycle_time' && $this->production_cycle_time === '') {
+            $this->production_cycle_time = null;
+        }
+
         $this->validateOnly($property);
         $this->autoSave();
     }
@@ -68,6 +81,11 @@ class StepFirst extends Component
 
     public function autoSave(): void
     {
+        if ($this->production_cycle_time !== null && $this->production_cycle_time !== ''
+            && (! is_numeric($this->production_cycle_time) || (float) $this->production_cycle_time <= 0)) {
+            return;
+        }
+
         if (! empty($this->appearance) && $this->weight !== null && $this->weight !== '') {
             $data = $this->snapshot();
             session()->put("stepDetailSaved.first_inspections.{$this->periodKey}", $data);
@@ -84,6 +102,7 @@ class StepFirst extends Component
             'appearance' => $this->appearance,
             'weight' => $this->weight,
             'weight_uom' => $this->weight_uom,
+            'production_cycle_time' => InspectionReport::normalizeCycleTime($this->production_cycle_time),
             'fitting_test' => $this->fitting_test,
             'remarks' => $this->remarks,
         ];
@@ -117,6 +136,13 @@ class StepFirst extends Component
             $this->weight = session('stepHeaderSaved.weight');
             $this->weight_uom = session('stepHeaderSaved.weight_uom', 'g');
         }
+
+        if (empty($saved) && ($this->production_cycle_time === null || $this->production_cycle_time === '')) {
+            $headerCycleTime = InspectionReport::normalizeCycleTime(session('stepHeaderSaved.production_cycle_time'));
+            if ($headerCycleTime !== null) {
+                $this->production_cycle_time = $headerCycleTime;
+            }
+        }
     }
 
     public function saveStep(): void
@@ -142,6 +168,7 @@ class StepFirst extends Component
         $this->appearance = null;
         $this->weight = session('stepHeaderSaved.weight');
         $this->weight_uom = session('stepHeaderSaved.weight_uom', 'g');
+        $this->production_cycle_time = InspectionReport::normalizeCycleTime(session('stepHeaderSaved.production_cycle_time'));
         $this->fitting_test = null;
         $this->remarks = null;
 
@@ -161,6 +188,8 @@ class StepFirst extends Component
 
     public function render(): View
     {
-        return view('livewire.inspection.form.step-first');
+        return view('livewire.inspection.form.step-first', [
+            'headerCycleTime' => InspectionReport::normalizeCycleTime(session('stepHeaderSaved.production_cycle_time')),
+        ]);
     }
 }

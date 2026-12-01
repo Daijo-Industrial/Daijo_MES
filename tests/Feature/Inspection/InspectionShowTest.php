@@ -167,14 +167,21 @@ class InspectionShowTest extends TestCase
 
     public function test_show_renders_all_inspection_sections(): void
     {
+        $this->report->update(['production_cycle_time' => 28.5]);
+        FirstInspection::where('detail_inspection_report_document_number', 'DETAIL-20261029-P1')
+            ->update(['production_cycle_time' => 29.2]);
+
         Livewire::actingAs($this->user)
-            ->test(InspectionShow::class, ['report' => $this->report])
+            ->test(InspectionShow::class, ['report' => $this->report->fresh()])
             ->assertSee('First Piece Inspection')
             ->assertSee('Dimension Data')
             ->assertSee('Second Inspection')
             ->assertSee('Sampling')
             ->assertSee('Shift Problems')
             ->assertSee('Diameter Hole A')
+            ->assertSee('Production Cycle Time (Std)')
+            ->assertSee('28.5')
+            ->assertSee('29.2')
             ->assertSee('1,490')
             ->assertSee('99.3%')
             ->assertSee('0.7%');
