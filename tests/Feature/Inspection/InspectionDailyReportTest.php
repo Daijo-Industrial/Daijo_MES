@@ -545,6 +545,74 @@ class InspectionDailyReportTest extends TestCase
         }
     }
 
+    public function test_daily_report_matrix_and_csv_include_std_and_avg_actual_production_cycle_times(): void
+    {
+        $report = $this->createSubmittedReport('INSP-CT-01', '2026-11-25', 1, 'MC-01', 'CUST-CT', 'PART-CT', 'INSP-CT', 500, 495, 5);
+        $report->update(['production_cycle_time' => 30.0]);
+
+        $d1 = DetailInspectionReport::create([
+            'inspection_report_document_number' => $report->document_number,
+            'document_number' => 'DIR-CT-P1',
+            'period' => 1,
+            'start_datetime' => '2026-11-25 07:30:00',
+            'end_datetime' => '2026-11-25 09:30:00',
+        ]);
+        FirstInspection::create([
+            'detail_inspection_report_document_number' => $d1->document_number,
+            'appearance' => 'OK',
+            'weight' => 100.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 31.0,
+        ]);
+
+        $d2 = DetailInspectionReport::create([
+            'inspection_report_document_number' => $report->document_number,
+            'document_number' => 'DIR-CT-P2',
+            'period' => 2,
+            'start_datetime' => '2026-11-25 09:30:00',
+            'end_datetime' => '2026-11-25 11:30:00',
+        ]);
+        FirstInspection::create([
+            'detail_inspection_report_document_number' => $d2->document_number,
+            'appearance' => 'OK',
+            'weight' => 100.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 32.0,
+        ]);
+
+        $d3 = DetailInspectionReport::create([
+            'inspection_report_document_number' => $report->document_number,
+            'document_number' => 'DIR-CT-P3',
+            'period' => 3,
+            'start_datetime' => '2026-11-25 11:30:00',
+            'end_datetime' => '2026-11-25 13:30:00',
+        ]);
+        FirstInspection::create([
+            'detail_inspection_report_document_number' => $d3->document_number,
+            'appearance' => 'OK',
+            'weight' => 100.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => null,
+        ]);
+
+        $component = Livewire::actingAs($this->qualityUser)
+            ->test(InspectionDailyReport::class)
+            ->assertSet('dailyData.matrix.0.std_cycle_time', 30.0)
+            ->assertSet('dailyData.matrix.0.avg_actual_cycle_time', 31.5)
+            ->assertSee('Std 30s')
+            ->assertSee('Act 31.5s');
+
+        $csvResponse = $component->call('exportCsv');
+        $csvResponse->assertFileDownloaded('ipqc-daily-report-20261125.csv');
+        $csvContent = $csvResponse->effects['download']['content'] ?? null;
+        $this->assertIsString($csvContent);
+        $decoded = base64_decode($csvContent, true);
+        $csvText = $decoded !== false ? $decoded : $csvContent;
+        $this->assertStringContainsString('Std Cycle Time (s)', $csvText);
+        $this->assertStringContainsString('Avg Actual Cycle Time (s)', $csvText);
+        $this->assertStringContainsString(',30,31.5,', $csvText);
+    }
+
     private function createSubmittedReport(
         string $docNum,
         string $date,

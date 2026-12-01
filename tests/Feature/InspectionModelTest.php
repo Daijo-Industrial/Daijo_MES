@@ -35,6 +35,7 @@ class InspectionModelTest extends TestCase
             'material' => 'PP RESIN',
             'color' => 'BLACK',
             'tool_number_or_cav_number' => 'CAV-01',
+            'production_cycle_time' => 32.5,
             'machine_number' => 'MC-01',
             'shift' => 1,
             'operator' => 'Budi',
@@ -77,6 +78,7 @@ class InspectionModelTest extends TestCase
             'remarks' => 'No flash or sink mark',
             'weight' => 145.4,
             'weight_uom' => 'GRAM',
+            'production_cycle_time' => 33.0,
             'fitting_test' => 'OK',
         ]);
 
@@ -216,5 +218,16 @@ class InspectionModelTest extends TestCase
             'name' => 'Silver Streak',
             'department' => 'INJECTION',
         ]);
+
+        // 12. Cycle time helpers
+        $this->assertSame(32.5, $report->production_cycle_time);
+        $this->assertSame(33.0, $first->production_cycle_time);
+        $this->assertNull(InspectionReport::normalizeCycleTime(''));
+        $this->assertNull(InspectionReport::normalizeCycleTime(0));
+        $this->assertNull(InspectionReport::normalizeCycleTime(-5));
+        $this->assertSame(42.5, InspectionReport::normalizeCycleTime('42.5'));
+        $this->assertSame('-', InspectionReport::formatCycleTime(null));
+        $this->assertSame('30', InspectionReport::formatCycleTime(30.0));
+        $this->assertSame('31.5', InspectionReport::formatCycleTime(31.5));
     }
 }

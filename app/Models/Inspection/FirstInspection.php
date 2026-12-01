@@ -18,11 +18,13 @@ class FirstInspection extends Model
         'remarks',
         'weight',
         'weight_uom',
+        'production_cycle_time',
         'fitting_test',
     ];
 
     protected $casts = [
         'weight' => 'double',
+        'production_cycle_time' => 'double',
     ];
 
     /**

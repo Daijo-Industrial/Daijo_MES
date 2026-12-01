@@ -57,6 +57,34 @@
                 @enderror
             </div>
 
+            {{-- Production Cycle Time --}}
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-xs font-semibold text-zinc-700">
+                        Production Cycle Time <span class="text-zinc-400 font-normal">(Opsional)</span>
+                    </label>
+                    @if ($headerCycleTime !== null)
+                        <span class="text-[11px] font-mono text-zinc-500">
+                            Std: {{ \App\Models\Inspection\InspectionReport::formatCycleTime($headerCycleTime) }} detik
+                        </span>
+                    @endif
+                </div>
+                <div class="flex rounded-lg shadow-sm min-h-[48px]">
+                    <input type="number"
+                           step="any"
+                           min="0.1"
+                           wire:model.blur="production_cycle_time"
+                           placeholder="Contoh: 30"
+                           class="flex-1 rounded-none rounded-l-lg border-zinc-300 font-mono text-base font-bold text-zinc-900 focus:border-zinc-900 focus:ring-zinc-900 min-h-[48px] @error('production_cycle_time') border-rose-300 bg-rose-50/50 @enderror">
+                    <span class="inline-flex items-center rounded-none rounded-r-lg border border-l-0 border-zinc-300 bg-zinc-100 text-zinc-700 text-xs px-3.5 font-bold">
+                        detik
+                    </span>
+                </div>
+                @error('production_cycle_time')
+                    <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                @enderror
+            </div>
+
             {{-- Fitting Test --}}
             <div>
                 <label class="block text-xs font-semibold text-zinc-700 mb-1.5">
@@ -72,7 +100,7 @@
             </div>
 
             {{-- Remarks --}}
-            <div>
+            <div class="sm:col-span-2">
                 <label class="block text-xs font-semibold text-zinc-700 mb-1.5">
                     Remarks @if($appearance === 'NG')<span class="text-rose-600">* (Wajib jika NG)</span>@endif
                 </label>

@@ -318,11 +318,14 @@
                                             <span class="text-zinc-500 truncate">
                                                 Operator: <strong class="text-zinc-800">{{ $d['operator'] ?: 'Belum Login' }}</strong>
                                             </span>
-                                            @if ($d['total_target'])
-                                                <span class="font-mono text-zinc-400">
-                                                    Target: {{ number_format($d['total_target']) }}
-                                                </span>
-                                            @endif
+                                            <div class="flex items-center gap-2 flex-shrink-0 font-mono text-zinc-400">
+                                                @if (! empty($d['cycle_time']))
+                                                    <span>CT: {{ \App\Models\Inspection\InspectionReport::formatCycleTime($d['cycle_time']) }}s</span>
+                                                @endif
+                                                @if ($d['total_target'])
+                                                    <span>Target: {{ number_format($d['total_target']) }}</span>
+                                                @endif
+                                            </div>
                                         </div>
                                     </div>
                                 @endforeach
@@ -533,6 +536,27 @@
                                        placeholder="Contoh: 1, 2, CAV 1-4..."
                                        class="w-full rounded-md border-zinc-300 text-xs uppercase font-mono font-bold focus:border-zinc-900 focus:ring-zinc-900 min-h-[36px] @error('tool_number_or_cav_number') border-rose-300 bg-rose-50/50 @enderror">
                                 @error('tool_number_or_cav_number')
+                                    <p class="mt-1 text-rose-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            {{-- Production Cycle Time (Std) --}}
+                            <div class="sm:col-span-2">
+                                <label class="block font-semibold text-zinc-700 mb-1">
+                                    Production Cycle Time (Std) <span class="text-zinc-400 font-normal">(Opsional)</span>
+                                </label>
+                                <div class="flex rounded-md shadow-2xs w-full sm:max-w-xs">
+                                    <input type="number"
+                                           step="any"
+                                           min="0.1"
+                                           wire:model.blur="production_cycle_time"
+                                           placeholder="Contoh: 30"
+                                           class="w-full flex-1 rounded-none rounded-l-md border-zinc-300 text-xs font-mono font-bold focus:border-zinc-900 focus:ring-zinc-900 min-h-[36px] @error('production_cycle_time') border-rose-300 bg-rose-50/50 @enderror">
+                                    <span class="inline-flex items-center rounded-none rounded-r-md border border-l-0 border-zinc-300 bg-zinc-100 text-zinc-600 text-xs font-semibold px-3">
+                                        detik
+                                    </span>
+                                </div>
+                                @error('production_cycle_time')
                                     <p class="mt-1 text-rose-600">{{ $message }}</p>
                                 @enderror
                             </div>

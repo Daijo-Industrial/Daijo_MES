@@ -39,7 +39,7 @@
     {{-- 1. General & Part Metadata Recap --}}
     <div class="bg-white rounded-xl border border-zinc-200 shadow-sm p-5">
         <h3 class="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-3">Informasi Umum & Part</h3>
-        <dl class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 text-xs">
+        <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div class="bg-zinc-50 p-3 rounded-lg border border-zinc-200">
                 <dt class="text-zinc-400 font-medium">Tanggal</dt>
                 <dd class="font-bold text-zinc-900 mt-0.5">{{ $headerData['inspection_date'] ?? '-' }}</dd>
@@ -67,6 +67,11 @@
             <div class="bg-zinc-50 p-3 rounded-lg border border-zinc-200">
                 <dt class="text-zinc-400 font-medium">Inspector</dt>
                 <dd class="font-bold text-zinc-900 mt-0.5 truncate">{{ $headerData['inspector'] ?? '-' }}</dd>
+            </div>
+            <div class="bg-zinc-50 p-3 rounded-lg border border-zinc-200">
+                <dt class="text-zinc-400 font-medium">Cycle Time (Std)</dt>
+                @php $stdCt = \App\Models\Inspection\InspectionReport::formatCycleTime($headerData['production_cycle_time'] ?? null); @endphp
+                <dd class="font-bold text-zinc-900 mt-0.5 font-mono">{{ $stdCt !== '-' ? $stdCt . ' detik' : '-' }}</dd>
             </div>
         </dl>
     </div>
@@ -166,6 +171,8 @@
                             {{ $pFirst['appearance'] ?? 'Belum terisi' }}
                         </span>
                         <span class="block text-zinc-600 mt-1">Weight: <strong>{{ $pFirst['weight'] ?? '-' }} {{ $pFirst['weight_uom'] ?? 'g' }}</strong></span>
+                        @php $periodCt = \App\Models\Inspection\InspectionReport::formatCycleTime($pFirst['production_cycle_time'] ?? null); @endphp
+                        <span class="block text-zinc-600 mt-0.5">Cycle Time: <strong class="font-mono">{{ $periodCt !== '-' ? $periodCt . ' detik' : '-' }}</strong></span>
                     </div>
 
                     <div class="bg-zinc-50 p-3 rounded-lg border border-zinc-200">

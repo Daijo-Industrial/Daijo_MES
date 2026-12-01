@@ -230,11 +230,16 @@ class FinalSubmit extends Component
         }
 
         DB::transaction(function () {
-            $report = InspectionReport::where('document_number', $this->headerData['document_number'])->first();
+            $headerPayload = $this->headerData;
+            if (array_key_exists('production_cycle_time', $headerPayload)) {
+                $headerPayload['production_cycle_time'] = InspectionReport::normalizeCycleTime($headerPayload['production_cycle_time']);
+            }
+
+            $report = InspectionReport::where('document_number', $headerPayload['document_number'])->first();
             if ($report) {
-                $report->update(array_merge($this->headerData, ['status' => 'submitted']));
+                $report->update(array_merge($headerPayload, ['status' => 'submitted']));
             } else {
-                InspectionReport::create(array_merge($this->headerData, ['status' => 'submitted']));
+                InspectionReport::create(array_merge($headerPayload, ['status' => 'submitted']));
             }
 
             foreach ($this->detailData as $data) {
@@ -248,6 +253,9 @@ class FinalSubmit extends Component
             }
 
             foreach ($this->firstData as $data) {
+                if (array_key_exists('production_cycle_time', $data)) {
+                    $data['production_cycle_time'] = InspectionReport::normalizeCycleTime($data['production_cycle_time']);
+                }
                 FirstInspection::updateOrCreate(
                     ['detail_inspection_report_document_number' => $data['detail_inspection_report_document_number']],
                     $data

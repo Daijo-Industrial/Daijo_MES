@@ -3,6 +3,7 @@
 namespace App\Livewire\Inspection\InspectionForm;
 
 use App\Models\DailyItemCode;
+use App\Models\Delivery\sapInventoryFg;
 use App\Models\HourlyRemark;
 use App\Models\Inspection\InspectionReport;
 use App\Models\MachineJob;
@@ -50,6 +51,8 @@ class StepHeader extends Component
     public $color;
 
     public $tool_number_or_cav_number;
+
+    public $production_cycle_time;
 
     public $machine_number;
 
@@ -167,6 +170,7 @@ class StepHeader extends Component
             'material' => 'required|string',
             'color' => 'required|string',
             'tool_number_or_cav_number' => 'required|string',
+            'production_cycle_time' => 'nullable|numeric|gt:0|max:99999',
             'machine_number' => ['required', 'string', Rule::in($validMachines)],
             'shift' => 'required|integer|min:1|max:3',
             'operator' => 'required|string',
@@ -184,6 +188,8 @@ class StepHeader extends Component
             'part_number.exists' => 'Part Number wajib dipilih melalui fitur pencarian Master Part.',
             'part_number.required' => 'Part Number wajib dipilih melalui fitur pencarian Master Part.',
             'part_name.required' => 'Part Name wajib terisi dari data master part.',
+            'production_cycle_time.numeric' => 'Production cycle time harus berupa angka.',
+            'production_cycle_time.gt' => 'Production cycle time harus lebih besar dari 0 detik.',
         ];
     }
 
@@ -200,6 +206,7 @@ class StepHeader extends Component
             'material' => $this->material,
             'color' => $this->color,
             'tool_number_or_cav_number' => $this->tool_number_or_cav_number,
+            'production_cycle_time' => InspectionReport::normalizeCycleTime($this->production_cycle_time),
             'machine_number' => strtoupper(trim((string) $this->machine_number)),
             'shift' => $this->shift,
             'operator' => strtoupper(trim((string) $this->operator)),
@@ -333,7 +340,8 @@ class StepHeader extends Component
                 $this->customer = $masterCust;
                 $this->customer_search = $masterCust;
             }
-            $this->resolveDailyItemCode();
+            $preserveSavedCycleTime = $this->isSaved || ($this->production_cycle_time !== null && $this->production_cycle_time !== '');
+            $this->resolveDailyItemCode($preserveSavedCycleTime);
         }
 
         $this->subStep1Stage = ! empty($this->part_number) ? 3 : 1;
@@ -382,6 +390,10 @@ class StepHeader extends Component
 
         if ($field === 'color' && is_string($this->color)) {
             $this->color = strtoupper(trim($this->color));
+        }
+
+        if ($field === 'production_cycle_time' && $this->production_cycle_time === '') {
+            $this->production_cycle_time = null;
         }
 
         if ($field === 'machine_number' && is_string($this->machine_number)) {
@@ -450,9 +462,11 @@ class StepHeader extends Component
                 session(['stepHeaderSaved_default_snp' => (int) $item->standart_packaging_list]);
             }
 
+            $this->production_cycle_time = $this->resolveDefaultCycleTimeForItem($itemCode, $item);
+
             $this->show_part_dropdown = false;
             $this->isSearchingAgain = false;
-            $this->resetValidation(['part_number', 'part_name', 'customer', 'machine_number']);
+            $this->resetValidation(['part_number', 'part_name', 'customer', 'machine_number', 'production_cycle_time']);
             $this->resolveDailyItemCode();
 
             if ($this->subStep === 1) {
@@ -485,6 +499,7 @@ class StepHeader extends Component
         $this->customer = null;
         $this->customer_search = '';
         $this->has_master_customer = false;
+        $this->production_cycle_time = null;
         $this->dic_id = null;
         $this->dic_operator = null;
         $this->is_operator_auto_filled = false;
@@ -529,7 +544,7 @@ class StepHeader extends Component
         $this->show_machine_dropdown = false;
     }
 
-    public function resolveDailyItemCode(): void
+    public function resolveDailyItemCode(bool $preserveExistingCycleTime = false): void
     {
         $this->availableDics = [];
         $this->dicStatusMessage = null;
@@ -560,7 +575,7 @@ class StepHeader extends Component
         }
 
         if ($dics->count() === 1) {
-            $this->applyDailyItemCode($dics->first());
+            $this->applyDailyItemCode($dics->first(), $preserveExistingCycleTime);
 
             return;
         }
@@ -582,7 +597,7 @@ class StepHeader extends Component
         if ($this->dic_id) {
             $matched = $dics->firstWhere('id', $this->dic_id);
             if ($matched) {
-                $this->applyDailyItemCode($matched);
+                $this->applyDailyItemCode($matched, $preserveExistingCycleTime);
 
                 return;
             }
@@ -593,7 +608,7 @@ class StepHeader extends Component
                 return $dic->user && strcasecmp(trim($dic->user->name), trim($this->machine_number)) === 0;
             });
             if ($matchedMachineDic) {
-                $this->applyDailyItemCode($matchedMachineDic);
+                $this->applyDailyItemCode($matchedMachineDic, $preserveExistingCycleTime);
 
                 return;
             }
@@ -674,9 +689,32 @@ class StepHeader extends Component
         return null;
     }
 
-    public function applyDailyItemCode(DailyItemCode $dic): void
+    private function resolveDefaultCycleTimeForItem(string $itemCode, ?MasterListItem $item = null): ?float
+    {
+        $item ??= MasterListItem::where('item_code', $itemCode)->first();
+        $masterCycle = InspectionReport::normalizeCycleTime($item?->cycle_time);
+        if ($masterCycle !== null) {
+            return $masterCycle;
+        }
+
+        $sapCycle = sapInventoryFg::where('item_code', $itemCode)->value('cycle_time');
+        $sapSeconds = InspectionReport::normalizeCycleTime($sapCycle);
+
+        return $sapSeconds !== null ? round($sapSeconds * 60, 2) : null;
+    }
+
+    public function applyDailyItemCode(DailyItemCode $dic, bool $preserveExistingCycleTime = false): void
     {
         $this->dic_id = $dic->id;
+
+        if (! $preserveExistingCycleTime) {
+            $dicCycle = InspectionReport::normalizeCycleTime($dic->temporal_cycle_time);
+            if ($dicCycle !== null) {
+                $this->production_cycle_time = $dicCycle;
+            } elseif (! empty($dic->item_code)) {
+                $this->production_cycle_time = $this->resolveDefaultCycleTimeForItem($dic->item_code);
+            }
+        }
 
         $candidateMachine = null;
         if ($dic->user && ! empty($dic->user->name)) {
@@ -739,6 +777,7 @@ class StepHeader extends Component
 
         $query = DailyItemCode::with([
             'user',
+            'masterItem',
             'hourlyRemarks' => fn ($q) => $q->latest('id'),
             'outputLogs' => fn ($q) => $q->latest('id'),
         ])
@@ -782,6 +821,8 @@ class StepHeader extends Component
                 'operator' => $op,
                 'total_target' => $dic->total_target,
                 'plan' => $dic->plan,
+                'cycle_time' => InspectionReport::normalizeCycleTime($dic->temporal_cycle_time)
+                    ?? InspectionReport::normalizeCycleTime($dic->masterItem?->cycle_time),
                 'is_selected' => $isSelected,
             ];
         }
@@ -821,6 +862,7 @@ class StepHeader extends Component
 
         $query = DailyItemCode::with([
             'user',
+            'masterItem',
             'hourlyRemarks' => fn ($q) => $q->latest('id'),
             'outputLogs' => fn ($q) => $q->latest('id'),
         ])
@@ -861,6 +903,8 @@ class StepHeader extends Component
                 'operator' => $op,
                 'total_target' => $dic->total_target,
                 'plan' => $dic->plan,
+                'cycle_time' => InspectionReport::normalizeCycleTime($dic->temporal_cycle_time)
+                    ?? InspectionReport::normalizeCycleTime($dic->masterItem?->cycle_time),
                 'is_selected' => $isSelected,
             ];
         })->toArray();

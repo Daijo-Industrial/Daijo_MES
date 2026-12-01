@@ -1406,4 +1406,221 @@ class InspectionFormTest extends TestCase
             ->assertSee('Sebagian Tersimpan')
             ->assertSee('Lanjutkan Periode 2');
     }
+
+    public function test_step_header_resolves_and_persists_production_cycle_time_with_dic_master_and_sap_priority(): void
+    {
+        $opRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $machineUser = User::factory()->create(['name' => 'INJ-CT-01', 'role_id' => $opRole->id]);
+
+        MasterListItem::create([
+            'item_code' => 'PART-CT-MASTER',
+            'item_name' => 'CT MASTER PART',
+            'tipe_mesin' => 'INJ-CT-01',
+            'part_weight' => 15.0,
+            'color' => 'BLACK',
+            'cavity' => 2,
+            'cycle_time' => 32.5,
+        ]);
+
+        MasterListItem::create([
+            'item_code' => 'PART-CT-SAP',
+            'item_name' => 'CT SAP PART',
+            'tipe_mesin' => 'INJ-CT-01',
+            'part_weight' => 20.0,
+            'color' => 'WHITE',
+            'cavity' => 1,
+            'cycle_time' => null,
+        ]);
+
+        \App\Models\Delivery\sapInventoryFg::create([
+            'item_code' => 'PART-CT-SAP',
+            'item_name' => 'CT SAP PART',
+            'cycle_time' => 0.5, // minutes -> 30 seconds
+        ]);
+
+        $dic = DailyItemCode::create([
+            'user_id' => $machineUser->id,
+            'item_code' => 'PART-CT-MASTER',
+            'quantity' => 500,
+            'shift' => 1,
+            'schedule_date' => '2026-12-01',
+            'temporal_cycle_time' => 28.5,
+        ]);
+
+        // 1. SAP fallback (minutes -> seconds) when MasterListItem.cycle_time is null
+        Livewire::actingAs($this->user)
+            ->test(StepHeader::class)
+            ->set('inspection_date', '2026-12-01')
+            ->set('shift', 1)
+            ->call('selectPartItem', 'PART-CT-SAP')
+            ->assertSet('production_cycle_time', 30.0);
+
+        // 2. DIC temporal_cycle_time overrides MasterListItem.cycle_time
+        $headerTest = Livewire::actingAs($this->user)
+            ->test(StepHeader::class)
+            ->set('inspection_date', '2026-12-01')
+            ->set('shift', 1)
+            ->call('selectDicFromList', $dic->id)
+            ->assertSet('production_cycle_time', 28.5);
+
+        // 3. Rejects <= 0, allows custom override and persists to DB & session
+        $headerTest
+            ->set('production_cycle_time', 0)
+            ->assertHasErrors(['production_cycle_time'])
+            ->set('customer', 'PT Honda Prospect Motor')
+            ->set('material', 'PP')
+            ->set('operator', 'Wahyu')
+            ->set('inspector', 'Rini')
+            ->set('production_cycle_time', 34.5)
+            ->call('saveStep')
+            ->assertHasNoErrors();
+
+        $docNum = session('stepHeaderSaved.document_number');
+        $this->assertEquals(34.5, session('stepHeaderSaved.production_cycle_time'));
+        $this->assertDatabaseHas('inspection_reports', [
+            'document_number' => $docNum,
+            'production_cycle_time' => 34.5,
+        ]);
+
+        // 4. Remounting StepHeader preserves manual override instead of overwriting with DIC value
+        Livewire::actingAs($this->user)
+            ->test(StepHeader::class)
+            ->assertSet('production_cycle_time', 34.5);
+
+        // 5. Optional field can be cleared to null and remains null on remount
+        Livewire::actingAs($this->user)
+            ->test(StepHeader::class)
+            ->set('production_cycle_time', '')
+            ->call('saveStep')
+            ->assertHasNoErrors();
+
+        $this->assertNull(session('stepHeaderSaved.production_cycle_time'));
+        $this->assertDatabaseHas('inspection_reports', [
+            'document_number' => $docNum,
+            'production_cycle_time' => null,
+        ]);
+
+        Livewire::actingAs($this->user)
+            ->test(StepHeader::class)
+            ->assertSet('production_cycle_time', null);
+    }
+
+    public function test_step_first_pre_fills_persists_resumes_and_submits_production_cycle_time(): void
+    {
+        $docNum = 'INSP-CT-E2E-001';
+        $detailDocNum = 'DETAIL-CT-E2E-001';
+        $secondDocNum = 'SECOND-CT-E2E-001';
+
+        session([
+            'stepHeaderSaved' => [
+                'document_number' => $docNum,
+                'customer' => 'PT Honda Prospect Motor',
+                'inspection_date' => '2026-12-01',
+                'part_number' => 'PART-WIZARD-01',
+                'part_name' => 'BUMPER CLIP',
+                'weight' => 12.5,
+                'weight_uom' => 'g',
+                'material' => 'PP',
+                'color' => 'BLACK',
+                'tool_number_or_cav_number' => 'CAV-1',
+                'production_cycle_time' => 30.0,
+                'machine_number' => 'INJ-04',
+                'shift' => 1,
+                'operator' => 'Wahyu',
+                'inspector' => 'Rini',
+            ],
+            'stepDetailSaved' => [
+                'period' => 1,
+                'details' => [
+                    'p1' => [
+                        'inspection_report_document_number' => $docNum,
+                        'document_number' => $detailDocNum,
+                        'period' => 1,
+                        'start_datetime' => '2026-12-01 07:30:00',
+                        'end_datetime' => '2026-12-01 09:30:00',
+                    ],
+                ],
+            ],
+        ]);
+
+        // 1. StepFirst pre-fills from header standard cycle time, validates > 0, and saves custom actual cycle time
+        Livewire::actingAs($this->user)
+            ->test(\App\Livewire\Inspection\InspectionForm\StepFirst::class, [
+                'detail_inspection_report_document_number' => $detailDocNum,
+            ])
+            ->assertSet('production_cycle_time', 30.0)
+            ->assertSee('Std: 30 detik')
+            ->set('production_cycle_time', -1)
+            ->assertHasErrors(['production_cycle_time'])
+            ->set('appearance', 'OK')
+            ->set('weight', 12.5)
+            ->set('production_cycle_time', 31.5)
+            ->call('saveStep')
+            ->assertHasNoErrors();
+
+        $this->assertEquals(31.5, session('stepDetailSaved.first_inspections.p1.production_cycle_time'));
+
+        // 2. Complete period data and submit via FinalSubmit
+        session()->put('stepDetailSaved.second_inspections.p1', [
+            'detail_inspection_report_document_number' => $detailDocNum,
+            'document_number' => $secondDocNum,
+            'lot_size_quantity' => 500,
+        ]);
+        session()->put('stepDetailSaved.samples.p1', [
+            [
+                'row_key' => 's1',
+                'second_inspection_document_number' => $secondDocNum,
+                'quantity' => 20,
+                'box_label' => 'BOX-1',
+                'appearance' => 'OK',
+            ],
+        ]);
+        session()->put('stepDetailSaved.packagings.p1', [
+            [
+                'row_key' => 'pk1',
+                'second_inspection_document_number' => $secondDocNum,
+                'snp' => 100,
+                'box_label' => 'BOX-1',
+                'judgement' => 'OK',
+            ],
+        ]);
+        session()->put('stepDetailSaved.judgements.p1', [
+            'detail_inspection_report_document_number' => $detailDocNum,
+            'pass_quantity' => 495,
+            'reject_quantity' => 5,
+        ]);
+
+        Livewire::actingAs($this->user)
+            ->test(FinalSubmit::class)
+            ->assertSee('Cycle Time (Std)')
+            ->assertSee('30 detik')
+            ->assertSee('31.5 detik')
+            ->call('submit')
+            ->assertRedirect(route('inspection-reports.index'));
+
+        $this->assertDatabaseHas('inspection_reports', [
+            'document_number' => $docNum,
+            'production_cycle_time' => 30.0,
+        ]);
+        $this->assertDatabaseHas('first_inspections', [
+            'detail_inspection_report_document_number' => $detailDocNum,
+            'production_cycle_time' => 31.5,
+        ]);
+
+        // 3. Draft reload restores production_cycle_time on both header and first_inspections
+        $report = InspectionReport::where('document_number', $docNum)->firstOrFail();
+        $report->update(['status' => 'draft']);
+        session()->flush();
+
+        Livewire::actingAs($this->user)
+            ->test(InspectionForm::class, ['report' => $report])
+            ->assertOk();
+
+        $this->assertEquals(30.0, session('stepHeaderSaved.production_cycle_time'));
+        $this->assertEquals(31.5, session('stepDetailSaved.first_inspections.p1.production_cycle_time'));
+
+        $this->actingAs($this->user)
+            ->get(route('inspection-reports.edit', $report))
+            ->assertOk();
+    }
 }

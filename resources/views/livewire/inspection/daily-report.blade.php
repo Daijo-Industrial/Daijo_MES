@@ -758,14 +758,15 @@
                 <table class="w-full table-fixed divide-y divide-zinc-200 text-xs">
                     <thead class="bg-zinc-50 text-zinc-600 font-semibold">
                         <tr>
-                            <th class="w-[15%] px-2 py-2.5 text-left">Document</th>
-                            <th class="w-[6%] px-1.5 py-2.5 text-center">Shift</th>
-                            <th class="w-[9%] px-1.5 py-2.5 text-left">Machine</th>
-                            <th class="w-[18%] px-2 py-2.5 text-left">Part / Customer</th>
-                            <th class="w-[10%] px-1.5 py-2.5 text-center">Periods</th>
-                            <th class="w-[9%] px-1.5 py-2.5 text-right">Output</th>
-                            <th class="w-[9%] px-1.5 py-2.5 text-right">Reject</th>
-                            <th class="w-[9%] px-1.5 py-2.5 text-center">Gates NG</th>
+                            <th class="w-[14%] px-2 py-2.5 text-left">Document</th>
+                            <th class="w-[5%] px-1.5 py-2.5 text-center">Shift</th>
+                            <th class="w-[8%] px-1.5 py-2.5 text-left">Machine</th>
+                            <th class="w-[16%] px-2 py-2.5 text-left">Part / Customer</th>
+                            <th class="w-[9%] px-1.5 py-2.5 text-right">Cycle (s)</th>
+                            <th class="w-[9%] px-1.5 py-2.5 text-center">Periods</th>
+                            <th class="w-[8%] px-1.5 py-2.5 text-right">Output</th>
+                            <th class="w-[8%] px-1.5 py-2.5 text-right">Reject</th>
+                            <th class="w-[8%] px-1.5 py-2.5 text-center">Gates NG</th>
                             <th class="w-[7%] px-1.5 py-2.5 text-center">Sign</th>
                             <th class="w-[8%] px-2 py-2.5 text-center">Status</th>
                         </tr>
@@ -801,6 +802,18 @@
                                         {{ $row['part_number'] }}
                                     </span>
                                     <span class="text-[11px] text-zinc-500 block truncate" title="{{ $row['customer'] }}">{{ $row['customer'] }}</span>
+                                </td>
+                                <td class="px-1.5 py-2.5 text-right font-mono">
+                                    @php
+                                        $stdCtStr = \App\Models\Inspection\InspectionReport::formatCycleTime($row['std_cycle_time'] ?? null);
+                                        $actCtStr = \App\Models\Inspection\InspectionReport::formatCycleTime($row['avg_actual_cycle_time'] ?? null, 1);
+                                    @endphp
+                                    @if ($stdCtStr === '-' && $actCtStr === '-')
+                                        <span class="text-zinc-400">-</span>
+                                    @else
+                                        <span class="block text-zinc-900 font-semibold" title="Standard Cycle Time">{{ $stdCtStr !== '-' ? 'Std ' . $stdCtStr . 's' : 'Std -' }}</span>
+                                        <span class="block text-[10px] text-zinc-500" title="Avg Actual Cycle Time">{{ $actCtStr !== '-' ? 'Act ' . $actCtStr . 's' : 'Act -' }}</span>
+                                    @endif
                                 </td>
                                 <td class="px-1.5 py-2.5 text-center">
                                     <div class="inline-flex items-center gap-0.5">

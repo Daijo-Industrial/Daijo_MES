@@ -8,6 +8,7 @@ use App\Models\Inspection\InspectionDimension;
 use App\Models\Inspection\InspectionJudgement;
 use App\Models\Inspection\InspectionPackaging;
 use App\Models\Inspection\InspectionProblem;
+use App\Models\Inspection\InspectionReport;
 use App\Models\Inspection\InspectionSampling;
 use App\Models\Inspection\SecondInspection;
 use Carbon\Carbon;
@@ -389,12 +390,16 @@ class StepDetail extends Component
             $app = data_get($first, 'appearance');
             $wt = data_get($first, 'weight');
             $uom = data_get($first, 'weight_uom', 'g');
+            $ct = InspectionReport::formatCycleTime(data_get($first, 'production_cycle_time'));
             $parts = [];
             if ($app) {
                 $parts[] = "App: {$app}";
             }
             if ($wt !== null && $wt !== '') {
                 $parts[] = "{$wt}{$uom}";
+            }
+            if ($ct !== '-') {
+                $parts[] = "CT: {$ct}s";
             }
             $firstSummary = ! empty($parts) ? implode(' • ', $parts) : 'Tersimpan';
         }
@@ -580,6 +585,7 @@ class StepDetail extends Component
         $hasFirst = ! empty($first) && (
             ! empty($first['appearance']) ||
             (isset($first['weight']) && (float) $first['weight'] > 0) ||
+            (isset($first['production_cycle_time']) && (float) $first['production_cycle_time'] > 0) ||
             ! empty($first['fitting_test'])
         );
 
@@ -741,7 +747,7 @@ class StepDetail extends Component
             $bag['packagings'][$currentKey] = $copiedPackagings;
         }
 
-        // 3. Copy First Piece defaults (Weight & UOM)
+        // 3. Copy First Piece defaults (Weight, UOM & Cycle Time)
         $prevFirst = data_get($bag, "first_inspections.$prevKey", []);
         if (! empty($prevFirst)) {
             $bag['first_inspections'][$currentKey] = [
@@ -749,6 +755,7 @@ class StepDetail extends Component
                 'appearance' => 'OK',
                 'weight' => $prevFirst['weight'] ?? session('stepHeaderSaved.weight'),
                 'weight_uom' => $prevFirst['weight_uom'] ?? session('stepHeaderSaved.weight_uom', 'g'),
+                'production_cycle_time' => $prevFirst['production_cycle_time'] ?? session('stepHeaderSaved.production_cycle_time'),
                 'fitting_test' => $prevFirst['fitting_test'] ?? null,
                 'remarks' => null,
             ];
@@ -864,6 +871,7 @@ class StepDetail extends Component
                         'remarks' => data_get($firstData, 'remarks'),
                         'weight' => (float) data_get($firstData, 'weight', 0),
                         'weight_uom' => data_get($firstData, 'weight_uom', 'g'),
+                        'production_cycle_time' => InspectionReport::normalizeCycleTime(data_get($firstData, 'production_cycle_time')),
                         'fitting_test' => data_get($firstData, 'fitting_test'),
                     ]
                 );
@@ -1097,6 +1105,7 @@ class StepDetail extends Component
                 'first_appearance' => data_get($first, 'appearance'),
                 'first_weight' => data_get($first, 'weight'),
                 'first_weight_uom' => data_get($first, 'weight_uom', 'g'),
+                'first_cycle_time' => data_get($first, 'production_cycle_time'),
                 'first_fitting' => data_get($first, 'fitting_test'),
                 'dim_total' => $dimTotal,
                 'dim_ok' => $dimOkCount,
