@@ -154,4 +154,201 @@ class QcStockTransferPlantTest extends TestCase
             ->assertSet('plant', 'kbn')
             ->assertSee('QC Stock Transfer - KBN');
     }
+
+    public function test_submit_single_box_prevents_duplicate_inspection()
+    {
+        $user = $this->getQualityUser();
+        $this->actingAs($user);
+        $uniq = uniqid();
+
+        $summaryId = DB::table('production_summary')->insertGetId([
+            'spk_code' => 'SPK-TEST-' . $uniq,
+            'total_quantity' => 50,
+            'warehouse' => 'KRFFI',
+            'label' => 'LBL-' . $uniq,
+            'sap_sent' => 1,
+            'qc_status' => 0,
+            'created_date' => now()->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $boxId = DB::table('production_scanned_data')->insertGetId([
+            'summary_id' => $summaryId,
+            'dic_id' => 1,
+            'spk_code' => 'SPK-TEST-' . $uniq,
+            'item_code' => 'ITEM-' . $uniq,
+            'quantity' => 50,
+            'label' => 'BOX-' . $uniq,
+            'warehouse' => 'KRFFI',
+            'user' => 'Operator 1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $test = Livewire::test(QcStockTransfer::class);
+
+        // First submit
+        $test->call('submitSingleBox', $boxId, $summaryId, 5, 'Remark 1')
+            ->assertDispatched('push-notification');
+
+        $this->assertEquals(1, QcTransferLog::where('scanned_data_id', $boxId)->count());
+
+        // Second duplicate submit attempt (simulating accidental double-tap or slow network lag)
+        $test->call('submitSingleBox', $boxId, $summaryId, 5, 'Remark 2')
+            ->assertDispatched('push-notification', fn ($name, $params) => ($params[0]['status'] ?? null) === 'warning');
+
+        // Verify no duplicate record created
+        $this->assertEquals(1, QcTransferLog::where('scanned_data_id', $boxId)->count());
+    }
+
+    public function test_submit_whole_summary_prevents_duplicate_inspection()
+    {
+        $user = $this->getQualityUser();
+        $this->actingAs($user);
+        $uniq = uniqid();
+
+        $summaryId = DB::table('production_summary')->insertGetId([
+            'spk_code' => 'SPK-SUM-' . $uniq,
+            'total_quantity' => 100,
+            'warehouse' => 'FFI',
+            'label' => 'LBL-SUM-' . $uniq,
+            'sap_sent' => 1,
+            'qc_status' => 0,
+            'created_date' => now()->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $box1 = DB::table('production_scanned_data')->insertGetId([
+            'summary_id' => $summaryId,
+            'dic_id' => 1,
+            'spk_code' => 'SPK-SUM-' . $uniq,
+            'item_code' => 'ITEM-SUM-01',
+            'quantity' => 50,
+            'label' => 'BOX-SUM-1-' . $uniq,
+            'warehouse' => 'FFI',
+            'user' => 'Operator 1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $box2 = DB::table('production_scanned_data')->insertGetId([
+            'summary_id' => $summaryId,
+            'dic_id' => 1,
+            'spk_code' => 'SPK-SUM-' . $uniq,
+            'item_code' => 'ITEM-SUM-01',
+            'quantity' => 50,
+            'label' => 'BOX-SUM-2-' . $uniq,
+            'warehouse' => 'FFI',
+            'user' => 'Operator 1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $test = Livewire::test(QcStockTransferKbn::class);
+
+        // First batch submit
+        $test->call('submitWholeSummary', $summaryId, [
+            $box1 => 2,
+            $box2 => 0,
+        ])->assertDispatched('push-notification');
+
+        $this->assertEquals(2, QcTransferLog::where('production_summary_id', $summaryId)->count());
+
+        // Second batch submit attempt with same map
+        $test->call('submitWholeSummary', $summaryId, [
+            $box1 => 2,
+            $box2 => 0,
+        ])->assertDispatched('push-notification', fn ($name, $params) => ($params[0]['status'] ?? null) === 'warning');
+
+        // Ensure count is still exactly 2
+        $this->assertEquals(2, QcTransferLog::where('production_summary_id', $summaryId)->count());
+    }
+
+    public function test_view_contains_anti_lag_and_tablet_attributes()
+    {
+        $user = $this->getQualityUser();
+        $this->actingAs($user);
+
+        Livewire::test(QcStockTransfer::class)
+            ->assertSeeHtml('wire:loading.delay')
+            ->assertSeeHtml('debounce.500ms')
+            ->assertSee('Label Box')
+            ->assertSee('No SPK');
+    }
+
+    public function test_filter_by_spk_and_label_box_independently()
+    {
+        $user = $this->getQualityUser();
+        $this->actingAs($user);
+
+        $uniq = uniqid();
+
+        $sum1 = DB::table('production_summary')->insertGetId([
+            'spk_code' => 'SPK-ALPHA-' . $uniq,
+            'total_quantity' => 10,
+            'warehouse' => 'KRFFI',
+            'label' => 'SUM-LBL-1',
+            'sap_sent' => 1,
+            'qc_status' => 0,
+            'created_date' => now()->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('production_scanned_data')->insertGetId([
+            'summary_id' => $sum1,
+            'dic_id' => 1,
+            'spk_code' => 'SPK-ALPHA-' . $uniq,
+            'item_code' => 'ITEM-01',
+            'quantity' => 10,
+            'label' => '181',
+            'warehouse' => 'KRFFI',
+            'user' => 'Op 1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $sum2 = DB::table('production_summary')->insertGetId([
+            'spk_code' => 'SPK-BETA-' . $uniq,
+            'total_quantity' => 10,
+            'warehouse' => 'KRFFI',
+            'label' => 'SUM-LBL-2',
+            'sap_sent' => 1,
+            'qc_status' => 0,
+            'created_date' => now()->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('production_scanned_data')->insertGetId([
+            'summary_id' => $sum2,
+            'dic_id' => 1,
+            'spk_code' => 'SPK-BETA-' . $uniq,
+            'item_code' => 'ITEM-02',
+            'quantity' => 10,
+            'label' => '182',
+            'warehouse' => 'KRFFI',
+            'user' => 'Op 1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Filter SPK ALPHA
+        Livewire::test(QcStockTransfer::class)
+            ->set('filterSpk', 'SPK-ALPHA-' . $uniq)
+            ->assertSee('SPK-ALPHA-' . $uniq)
+            ->assertDontSee('SPK-BETA-' . $uniq);
+
+        // Filter Label Box 182 (with prefix "Box #182" or "182")
+        Livewire::test(QcStockTransfer::class)
+            ->set('filterLabelBox', 'Box #182')
+            ->assertSee('SPK-BETA-' . $uniq)
+            ->assertDontSee('SPK-ALPHA-' . $uniq);
+
+        // Filter Label Box with plain number "181"
+        Livewire::test(QcStockTransfer::class)
+            ->set('filterLabelBox', '181')
+            ->assertSee('SPK-ALPHA-' . $uniq)
+            ->assertDontSee('SPK-BETA-' . $uniq);
+    }
 }
