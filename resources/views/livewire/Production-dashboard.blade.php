@@ -945,9 +945,11 @@
                     <h2 class="text-xl font-bold text-gray-800">NG Breakdown</h2>
                     <span class="text-xs text-gray-400 font-medium">Klik jenis NG untuk lihat model &amp; remark</span>
                 </div>
-                <div class="space-y-3 max-h-[600px] overflow-y-auto pr-1">
+                <div wire:key="ng-breakdown-list-{{ $plant }}-{{ $viewType }}-{{ $year }}-{{ $month }}-{{ $week }}-{{ $selectedDate }}-{{ $machineUserId }}-{{ $itemCode }}"
+                     class="space-y-3 max-h-[600px] overflow-y-auto pr-1">
                     @forelse($ngBreakdown as $ngIndex => $ng)
-                        <div x-data="{ open: false, selectedModel: 'ALL', openModel: null }" 
+                        <div wire:key="ng-card-{{ $plant }}-{{ $ngIndex }}-{{ md5($ng['name']) }}"
+                             x-data="{ open: false, selectedModel: 'ALL', openModel: null }" 
                              class="border-l-4 border-red-500 bg-white rounded-r-lg transition border border-gray-100 shadow-2xs">
                             <div class="p-3 cursor-pointer hover:bg-gray-50/80 transition" @click="open = !open">
                                 <div class="flex justify-between items-center gap-2">
@@ -979,137 +981,134 @@
                             </div>
 
                             {{-- DROPDOWN ACCORDION DETAIL: Model apa saja & Remark per data NG --}}
-                            <template x-if="open">
-                                <div class="border-t border-gray-100 bg-gray-50/60 p-3 space-y-3">
-                                    @if(empty($ng['models']))
-                                        <div class="text-center py-3 text-xs text-gray-400">
-                                            Tidak ada detail model untuk jenis NG ini.
-                                        </div>
-                                    @else
-                                        {{-- 1. Filter Dropdown Model --}}
-                                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                                            <label class="text-[11px] font-bold text-gray-600 flex items-center gap-1">
-                                                <span>🔍 Filter Model:</span>
-                                            </label>
-                                            <select x-model="selectedModel" 
-                                                    class="text-xs bg-white border border-gray-300 rounded-lg px-2.5 py-1 font-semibold text-gray-800 shadow-2xs focus:ring-1 focus:ring-red-400 outline-none max-w-xs">
-                                                <option value="ALL">Semua Model ({{ $ng['models_count'] }} Model — {{ number_format($ng['total']) }} pcs)</option>
-                                                @foreach($ng['models'] as $mItem)
-                                                    <option value="{{ $mItem['item_code'] }}">
-                                                        {{ $mItem['item_code'] }} - {{ \Illuminate\Support\Str::limit($mItem['item_name'], 25) }} ({{ number_format($mItem['total']) }} pcs)
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-
-                                        {{-- 2. List Model & Remarks --}}
-                                        <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                            <div x-show="open" x-cloak class="border-t border-gray-100 bg-gray-50/60 p-3 space-y-3">
+                                @if(empty($ng['models']))
+                                    <div class="text-center py-3 text-xs text-gray-400">
+                                        Tidak ada detail model untuk jenis NG ini.
+                                    </div>
+                                @else
+                                    {{-- 1. Filter Dropdown Model --}}
+                                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                                        <label class="text-[11px] font-bold text-gray-600 flex items-center gap-1">
+                                            <span>🔍 Filter Model:</span>
+                                        </label>
+                                        <select x-model="selectedModel" 
+                                                class="text-xs bg-white border border-gray-300 rounded-lg px-2.5 py-1 font-semibold text-gray-800 shadow-2xs focus:ring-1 focus:ring-red-400 outline-none max-w-xs">
+                                            <option value="ALL">Semua Model ({{ $ng['models_count'] }} Model — {{ number_format($ng['total']) }} pcs)</option>
                                             @foreach($ng['models'] as $mItem)
-                                                @php $itemCodeJs = json_encode((string) $mItem['item_code']); @endphp
-                                                <div x-show="selectedModel === 'ALL' || selectedModel === {{ $itemCodeJs }}" 
-                                                     class="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-2xs transition">
-                                                    
-                                                    {{-- Header Model: Selalu ditutup secara default, klik untuk buka/tutup (dropdown) --}}
-                                                    <button type="button" 
-                                                            @click="openModel = (openModel === {{ $itemCodeJs }} ? null : {{ $itemCodeJs }})"
-                                                            class="w-full p-2.5 flex items-center justify-between gap-2 hover:bg-gray-50/90 text-left transition select-none group">
-                                                        <div class="flex items-center gap-2 min-w-0">
-                                                            <span class="w-5 h-5 rounded flex items-center justify-center text-gray-400 group-hover:text-gray-700 bg-gray-100 transition-transform duration-200 shrink-0"
-                                                                  :class="{ 'rotate-180 bg-red-50 text-red-600': openModel === {{ $itemCodeJs }} || selectedModel === {{ $itemCodeJs }} }">
-                                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                                                                </svg>
-                                                            </span>
-                                                            <div class="truncate">
-                                                                <div class="font-mono font-black text-xs text-gray-900 flex items-center gap-1.5">
-                                                                    <span>{{ $mItem['item_code'] }}</span>
-                                                                    <span class="text-[10px] font-normal text-gray-400">({{ $mItem['total_records'] ?? count($mItem['records']) }} data)</span>
-                                                                </div>
-                                                                <div class="text-[11px] text-gray-600 font-medium truncate" title="{{ $mItem['item_name'] }}">
-                                                                    {{ $mItem['item_name'] }}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="text-right shrink-0 flex items-center gap-2">
-                                                            <div>
-                                                                <span class="inline-block px-2 py-0.5 rounded text-xs font-black bg-red-100 text-red-800 font-mono">
-                                                                    {{ number_format($mItem['total']) }} pcs
-                                                                </span>
-                                                                @if($ng['total'] > 0)
-                                                                    <div class="text-[10px] text-gray-400 font-semibold mt-0.5">
-                                                                        {{ number_format(($mItem['total'] / $ng['total']) * 100, 1) }}%
-                                                                    </div>
-                                                                @endif
-                                                            </div>
-                                                        </div>
-                                                    </button>
-
-                                                    {{-- Detail Table: Ditutup secara default, hanya di-mount saat diklik atau dipilih --}}
-                                                    <template x-if="openModel === {{ $itemCodeJs }} || selectedModel === {{ $itemCodeJs }}">
-                                                        <div class="border-t border-gray-100 p-2.5 bg-gray-50/60">
-                                                            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5 flex items-center justify-between">
-                                                                <span>📜 Data &amp; Remark ({{ $mItem['total_records'] ?? count($mItem['records']) }} data):</span>
-                                                                <button type="button" @click.stop="openModel = null" class="text-gray-400 hover:text-red-500 text-[10px] font-semibold flex items-center gap-0.5">
-                                                                    <span>Tutup Detail</span>
-                                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
-                                                                </button>
-                                                            </div>
-                                                            <div class="overflow-x-auto max-h-56 border border-gray-200 rounded">
-                                                                <table class="w-full text-[11px] text-left">
-                                                                    <thead class="bg-gray-100/90 text-[10px] text-gray-600 uppercase font-bold border-b border-gray-200 sticky top-0">
-                                                                        <tr>
-                                                                            <th class="py-1.5 px-2">Tanggal / Jam</th>
-                                                                            <th class="py-1.5 px-2">Mesin / Shift</th>
-                                                                            <th class="py-1.5 px-2 text-right">Qty NG</th>
-                                                                            <th class="py-1.5 px-2 min-w-[120px]">Remark Produksi</th>
-                                                                            <th class="py-1.5 px-2 min-w-[120px]">Remark NG</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody class="divide-y divide-gray-100 bg-white">
-                                                                        @foreach($mItem['records'] as $rec)
-                                                                            <tr class="hover:bg-gray-50/70 align-top">
-                                                                                <td class="py-1.5 px-2 whitespace-nowrap text-gray-700 font-medium">
-                                                                                    {{ $rec['date'] }}
-                                                                                    <span class="text-gray-400 block text-[10px] font-mono">{{ $rec['hour'] }}</span>
-                                                                                </td>
-                                                                                <td class="py-1.5 px-2 whitespace-nowrap">
-                                                                                    <span class="font-mono font-bold text-gray-900">{{ $rec['machine'] }}</span>
-                                                                                    <span class="text-gray-400 block text-[10px]">Shift {{ $rec['shift'] }}</span>
-                                                                                </td>
-                                                                                <td class="py-1.5 px-2 text-right font-mono font-black text-red-600 whitespace-nowrap">
-                                                                                    {{ number_format($rec['quantity']) }}
-                                                                                </td>
-                                                                                <td class="py-1.5 px-2 text-gray-800">
-                                                                                    @if(!empty($rec['hourly_remark']))
-                                                                                        <span class="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium leading-relaxed">
-                                                                                            🏭 {{ $rec['hourly_remark'] }}
-                                                                                        </span>
-                                                                                    @else
-                                                                                        <span class="text-gray-300 italic text-[10px]">-</span>
-                                                                                    @endif
-                                                                                </td>
-                                                                                <td class="py-1.5 px-2 text-gray-800">
-                                                                                    @if(!empty($rec['ng_remark']))
-                                                                                        <span class="inline-block px-1.5 py-0.5 rounded bg-red-50 text-red-900 border border-red-200 text-[10px] font-bold leading-relaxed">
-                                                                                            ⚠️ {{ $rec['ng_remark'] }}
-                                                                                        </span>
-                                                                                    @else
-                                                                                        <span class="text-gray-300 italic text-[10px]">-</span>
-                                                                                    @endif
-                                                                                </td>
-                                                                            </tr>
-                                                                        @endforeach
-                                                                    </tbody>
-                                                                </table>
-                                                            </div>
-                                                        </div>
-                                                    </template>
-                                                </div>
+                                                <option value="{{ $mItem['item_code'] }}">
+                                                    {{ $mItem['item_code'] }} - {{ \Illuminate\Support\Str::limit($mItem['item_name'], 25) }} ({{ number_format($mItem['total']) }} pcs)
+                                                </option>
                                             @endforeach
-                                        </div>
-                                    @endif
-                                </div>
-                            </template>
+                                        </select>
+                                    </div>
+
+                                    {{-- 2. List Model & Remarks --}}
+                                    <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                                        @foreach($ng['models'] as $mItem)
+                                            @php $itemCodeJs = json_encode((string) $mItem['item_code']); @endphp
+                                            <div wire:key="ng-model-{{ $plant }}-{{ $ngIndex }}-{{ md5($mItem['item_code']) }}"
+                                                 x-show="selectedModel === 'ALL' || selectedModel === {{ $itemCodeJs }}" 
+                                                 class="bg-white rounded-lg border border-gray-200 overflow-hidden shadow-2xs transition">
+                                                
+                                                {{-- Header Model: Selalu ditutup secara default, klik untuk buka/tutup (dropdown) --}}
+                                                <button type="button" 
+                                                        @click="openModel = (openModel === {{ $itemCodeJs }} ? null : {{ $itemCodeJs }})"
+                                                        class="w-full p-2.5 flex items-center justify-between gap-2 hover:bg-gray-50/90 text-left transition select-none group">
+                                                    <div class="flex items-center gap-2 min-w-0">
+                                                        <span class="w-5 h-5 rounded flex items-center justify-center text-gray-400 group-hover:text-gray-700 bg-gray-100 transition-transform duration-200 shrink-0"
+                                                              :class="{ 'rotate-180 bg-red-50 text-red-600': openModel === {{ $itemCodeJs }} || selectedModel === {{ $itemCodeJs }} }">
+                                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                                            </svg>
+                                                        </span>
+                                                        <div class="truncate">
+                                                            <div class="font-mono font-black text-xs text-gray-900 flex items-center gap-1.5">
+                                                                <span>{{ $mItem['item_code'] }}</span>
+                                                                <span class="text-[10px] font-normal text-gray-400">({{ $mItem['total_records'] ?? count($mItem['records']) }} data)</span>
+                                                            </div>
+                                                            <div class="text-[11px] text-gray-600 font-medium truncate" title="{{ $mItem['item_name'] }}">
+                                                                {{ $mItem['item_name'] }}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="text-right shrink-0 flex items-center gap-2">
+                                                        <div>
+                                                            <span class="inline-block px-2 py-0.5 rounded text-xs font-black bg-red-100 text-red-800 font-mono">
+                                                                {{ number_format($mItem['total']) }} pcs
+                                                            </span>
+                                                            @if($ng['total'] > 0)
+                                                                <div class="text-[10px] text-gray-400 font-semibold mt-0.5">
+                                                                    {{ number_format(($mItem['total'] / $ng['total']) * 100, 1) }}%
+                                                                </div>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+                                                </button>
+
+                                                {{-- Detail Table: Ditutup secara default, hanya dibuka saat diklik atau dipilih --}}
+                                                <div x-show="openModel === {{ $itemCodeJs }} || selectedModel === {{ $itemCodeJs }}" x-cloak class="border-t border-gray-100 p-2.5 bg-gray-50/60">
+                                                    <div class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5 flex items-center justify-between">
+                                                        <span>📜 Data &amp; Remark ({{ $mItem['total_records'] ?? count($mItem['records']) }} data):</span>
+                                                        <button type="button" @click.stop="openModel = null" class="text-gray-400 hover:text-red-500 text-[10px] font-semibold flex items-center gap-0.5">
+                                                            <span>Tutup Detail</span>
+                                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
+                                                        </button>
+                                                    </div>
+                                                    <div class="overflow-x-auto max-h-56 border border-gray-200 rounded">
+                                                        <table class="w-full text-[11px] text-left">
+                                                            <thead class="bg-gray-100/90 text-[10px] text-gray-600 uppercase font-bold border-b border-gray-200 sticky top-0">
+                                                                <tr>
+                                                                    <th class="py-1.5 px-2">Tanggal / Jam</th>
+                                                                    <th class="py-1.5 px-2">Mesin / Shift</th>
+                                                                    <th class="py-1.5 px-2 text-right">Qty NG</th>
+                                                                    <th class="py-1.5 px-2 min-w-[120px]">Remark Produksi</th>
+                                                                    <th class="py-1.5 px-2 min-w-[120px]">Remark NG</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody class="divide-y divide-gray-100 bg-white">
+                                                                @foreach($mItem['records'] as $rec)
+                                                                    <tr class="hover:bg-gray-50/70 align-top">
+                                                                        <td class="py-1.5 px-2 whitespace-nowrap text-gray-700 font-medium">
+                                                                            {{ $rec['date'] }}
+                                                                            <span class="text-gray-400 block text-[10px] font-mono">{{ $rec['hour'] }}</span>
+                                                                        </td>
+                                                                        <td class="py-1.5 px-2 whitespace-nowrap">
+                                                                            <span class="font-mono font-bold text-gray-900">{{ $rec['machine'] }}</span>
+                                                                            <span class="text-gray-400 block text-[10px]">Shift {{ $rec['shift'] }}</span>
+                                                                        </td>
+                                                                        <td class="py-1.5 px-2 text-right font-mono font-black text-red-600 whitespace-nowrap">
+                                                                            {{ number_format($rec['quantity']) }}
+                                                                        </td>
+                                                                        <td class="py-1.5 px-2 text-gray-800">
+                                                                            @if(!empty($rec['hourly_remark']))
+                                                                                <span class="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-medium leading-relaxed">
+                                                                                    🏭 {{ $rec['hourly_remark'] }}
+                                                                                </span>
+                                                                            @else
+                                                                                <span class="text-gray-300 italic text-[10px]">-</span>
+                                                                            @endif
+                                                                        </td>
+                                                                        <td class="py-1.5 px-2 text-gray-800">
+                                                                            @if(!empty($rec['ng_remark']))
+                                                                                <span class="inline-block px-1.5 py-0.5 rounded bg-red-50 text-red-900 border border-red-200 text-[10px] font-bold leading-relaxed">
+                                                                                    ⚠️ {{ $rec['ng_remark'] }}
+                                                                                </span>
+                                                                            @else
+                                                                                <span class="text-gray-300 italic text-[10px]">-</span>
+                                                                            @endif
+                                                                        </td>
+                                                                    </tr>
+                                                                @endforeach
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
                         </div>
                     @empty
                         <div class="text-center py-8 text-gray-500">

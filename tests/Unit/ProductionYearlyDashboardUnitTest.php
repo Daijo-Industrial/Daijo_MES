@@ -185,4 +185,74 @@ class ProductionYearlyDashboardUnitTest extends TestCase
         $this->assertSame($monthlyTarget, $yearlyTarget, 'Monthly and Yearly Target must be identical');
         $this->assertSame($monthlyActual, $yearlyActual, 'Monthly and Yearly Actual must be identical');
     }
+
+    public function test_yearly_top_defects_includes_affected_models_breakdown(): void
+    {
+        $service = app(\App\Services\ProductionDashboardService::class);
+        $role = \App\Models\Role::firstOrCreate(['name' => 'OPERATOR']);
+        $machine = \App\Models\User::firstOrCreate(
+            ['name' => '0450J'],
+            ['email' => '0450j_defect@test.com', 'password' => 'secret', 'role_id' => $role->id, 'is_active' => true]
+        );
+
+        $ngGas = \App\Models\ProductionNgType::firstOrCreate(['ng_type' => 'GASMARK']);
+
+        // Create 2 models with GASMARK NG
+        $dic1 = \App\Models\DailyItemCode::create([
+            'user_id' => $machine->id,
+            'start_date' => '2026-10-10',
+            'item_code' => 'YEARLY-MOD-A',
+            'shift' => 1,
+        ]);
+        $hr1 = \App\Models\HourlyRemark::create([
+            'dic_id' => $dic1->id,
+            'start_time' => '08:00',
+            'end_time' => '09:00',
+            'target' => 100,
+            'actual_production' => 80,
+            'pic' => 'Op 1',
+        ]);
+        \App\Models\ProductionNgDetail::create([
+            'hourly_remark_id' => $hr1->id,
+            'ng_type_id' => $ngGas->id,
+            'ng_quantity' => 25,
+        ]);
+
+        $dic2 = \App\Models\DailyItemCode::create([
+            'user_id' => $machine->id,
+            'start_date' => '2026-11-12',
+            'item_code' => 'YEARLY-MOD-B',
+            'shift' => 2,
+        ]);
+        $hr2 = \App\Models\HourlyRemark::create([
+            'dic_id' => $dic2->id,
+            'start_time' => '16:00',
+            'end_time' => '17:00',
+            'target' => 200,
+            'actual_production' => 150,
+            'pic' => 'Op 2',
+        ]);
+        \App\Models\ProductionNgDetail::create([
+            'hourly_remark_id' => $hr2->id,
+            'ng_type_id' => $ngGas->id,
+            'ng_quantity' => 75,
+        ]);
+
+        $yearly = $service->getYearlyDashboardData(2026, 'kbn', $machine->id, true);
+        $gas = collect($yearly['top_defects'])->firstWhere('type_name', 'GASMARK');
+
+        $this->assertNotNull($gas);
+        $this->assertSame(100, $gas['quantity']);
+        $this->assertSame(2, $gas['models_count']);
+        $this->assertCount(2, $gas['models']);
+
+        // Sorted descending by NG quantity
+        $this->assertSame('YEARLY-MOD-B', $gas['models'][0]['item_code']);
+        $this->assertSame(75, $gas['models'][0]['quantity']);
+        $this->assertSame(75.0, $gas['models'][0]['percentage']);
+
+        $this->assertSame('YEARLY-MOD-A', $gas['models'][1]['item_code']);
+        $this->assertSame(25, $gas['models'][1]['quantity']);
+        $this->assertSame(25.0, $gas['models'][1]['percentage']);
+    }
 }
