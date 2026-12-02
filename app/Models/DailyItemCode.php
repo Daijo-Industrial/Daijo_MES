@@ -117,6 +117,11 @@ class DailyItemCode extends Model
         return $this->hasMany(ProductionOutputLog::class, 'dic_id', 'id');
     }
 
+    public function inspectionReports()
+    {
+        return $this->hasMany(\App\Models\Inspection\InspectionReport::class, 'dic_id', 'id');
+    }
+
     public function getEffectiveCavityAttribute(): int
     {
         if (! is_null($this->temporal_cavity) && (int) $this->temporal_cavity > 0) {
