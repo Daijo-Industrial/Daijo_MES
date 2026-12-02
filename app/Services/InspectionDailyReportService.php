@@ -375,16 +375,7 @@ class InspectionDailyReportService
             $query->select(['id', 'document_number', 'inspection_date', 'shift', 'customer', 'machine_number', 'inspector', 'created_at'])
                 ->with(['detailInspectionReports' => fn ($q) => $q->select(['id', 'inspection_report_document_number', 'period', 'start_datetime'])->orderBy('period')]);
         } else {
-            $query->with([
-                'quantityData',
-                'problemData',
-                'dimensionData',
-                'detailInspectionReports' => fn ($q) => $q->orderBy('period'),
-                'detailInspectionReports.firstInspections',
-                'detailInspectionReports.secondInspections.samplingData',
-                'detailInspectionReports.secondInspections.packagingData',
-                'detailInspectionReports.judgementData',
-            ]);
+            $query->with($this->matrixRelations());
         }
 
         return $query
@@ -1048,9 +1039,130 @@ class InspectionDailyReportService
     }
 
     /**
+     * Eager-loading relations required to build a 1-line matrix row without N+1 queries.
+     *
+     * @return array<int|string, mixed>
+     */
+    public function matrixRelations(): array
+    {
+        return [
+            'quantityData',
+            'problemData',
+            'dimensionData',
+            'detailInspectionReports' => fn ($q) => $q->orderBy('period'),
+            'detailInspectionReports.firstInspections',
+            'detailInspectionReports.secondInspections.samplingData',
+            'detailInspectionReports.secondInspections.packagingData',
+            'detailInspectionReports.judgementData',
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function matrixCsvHeaders(): array
+    {
+        return [
+            'Date',
+            'Document No',
+            'Status',
+            'Shift',
+            'Customer',
+            'Machine No',
+            'Part Number',
+            'Part Name',
+            'Operator',
+            'Inspector',
+            'Std Cycle Time (s)',
+            'Avg Actual Cycle Time (s)',
+            'Periods Filled',
+            'Output Qty',
+            'Pass Qty',
+            'Reject Qty',
+            'Pass Rate (%)',
+            'Reject Rate (%)',
+            'Sampling Qty',
+            'NG Sample Qty',
+            'NG Sample Rate (%)',
+            'Problem Count',
+            'Loss Time (min)',
+            'FPI NG',
+            'Dimension NG',
+            'Sampling NG',
+            'Packaging NG',
+            'Inspector Signed',
+            'Leader Signed',
+            'Head Signed',
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<int, string|int|float>
+     */
+    public function formatMatrixCsvRow(array $row, string $dateLabel): array
+    {
+        $periods = is_array($row['periods_filled'] ?? null) ? $row['periods_filled'] : [];
+        $periodsStr = empty($periods)
+            ? 'None'
+            : implode(',', array_map(fn (mixed $p): string => 'P' . (is_scalar($p) ? (string) $p : ''), $periods));
+
+        $signatures = is_array($row['signatures'] ?? null) ? $row['signatures'] : [];
+        $shiftDisplay = is_string($row['shift_name'] ?? null) && $row['shift_name'] !== ''
+            ? $row['shift_name']
+            : (is_numeric($row['shift'] ?? null) ? 'Shift ' . (int) $row['shift'] : '');
+
+        return [
+            $this->csvSafe($dateLabel),
+            $this->csvSafe($row['document_number'] ?? ''),
+            $this->csvSafe(ucfirst(is_scalar($row['status'] ?? null) ? (string) $row['status'] : '')),
+            $this->csvSafe($shiftDisplay),
+            $this->csvSafe($row['customer'] ?? ''),
+            $this->csvSafe($row['machine_number'] ?? ''),
+            $this->csvSafe($row['part_number'] ?? ''),
+            $this->csvSafe($row['part_name'] ?? ''),
+            $this->csvSafe($row['operator'] ?? ''),
+            $this->csvSafe($row['inspector'] ?? ''),
+            is_numeric($row['std_cycle_time'] ?? null) ? (float) $row['std_cycle_time'] : '',
+            is_numeric($row['avg_actual_cycle_time'] ?? null) ? (float) $row['avg_actual_cycle_time'] : '',
+            $this->csvSafe($periodsStr),
+            is_numeric($row['output_quantity'] ?? null) ? (int) $row['output_quantity'] : 0,
+            is_numeric($row['pass_quantity'] ?? null) ? (int) $row['pass_quantity'] : 0,
+            is_numeric($row['reject_quantity'] ?? null) ? (int) $row['reject_quantity'] : 0,
+            is_numeric($row['pass_rate'] ?? null) ? (float) $row['pass_rate'] : 0.0,
+            is_numeric($row['reject_rate'] ?? null) ? (float) $row['reject_rate'] : 0.0,
+            is_numeric($row['sampling_quantity'] ?? null) ? (int) $row['sampling_quantity'] : 0,
+            is_numeric($row['ng_sample_quantity'] ?? null) ? (int) $row['ng_sample_quantity'] : 0,
+            is_numeric($row['ng_sample_rate'] ?? null) ? (float) $row['ng_sample_rate'] : 0.0,
+            is_numeric($row['problem_count'] ?? null) ? (int) $row['problem_count'] : 0,
+            is_numeric($row['loss_time'] ?? null) ? (int) $row['loss_time'] : 0,
+            is_numeric($row['fpi_ng_count'] ?? null) ? (int) $row['fpi_ng_count'] : 0,
+            is_numeric($row['dim_ng_count'] ?? null) ? (int) $row['dim_ng_count'] : 0,
+            is_numeric($row['sample_ng_count'] ?? null) ? (int) $row['sample_ng_count'] : 0,
+            is_numeric($row['pkg_ng_count'] ?? null) ? (int) $row['pkg_ng_count'] : 0,
+            ! empty($signatures['inspector']) ? 'Yes' : 'No',
+            ! empty($signatures['leader']) ? 'Yes' : 'No',
+            ! empty($signatures['head']) ? 'Yes' : 'No',
+        ];
+    }
+
+    /**
+     * Neutralize spreadsheet formula prefixes (=, +, -, @, tab, CR) on exported text cells.
+     */
+    public function csvSafe(mixed $value): string
+    {
+        $str = is_scalar($value) ? (string) $value : '';
+        if ($str !== '' && preg_match('/^(?:[\t\r\n]|\s*[=+\-@])/', $str) === 1) {
+            return "'" . $str;
+        }
+
+        return $str;
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private function mapReportToMatrixRow(InspectionReport $report): array
+    public function mapReportToMatrixRow(InspectionReport $report): array
     {
         $metrics = $this->extractReportMetrics($report);
         $filledPeriods = $report->detailInspectionReports->pluck('period')->unique()->sort()->values()->all();

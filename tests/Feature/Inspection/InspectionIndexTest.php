@@ -3,10 +3,19 @@
 namespace Tests\Feature\Inspection;
 
 use App\Livewire\Inspection\InspectionIndex;
+use App\Models\Inspection\DetailInspectionReport;
+use App\Models\Inspection\FirstInspection;
+use App\Models\Inspection\InspectionDimension;
+use App\Models\Inspection\InspectionJudgement;
+use App\Models\Inspection\InspectionPackaging;
+use App\Models\Inspection\InspectionQuantity;
 use App\Models\Inspection\InspectionReport;
+use App\Models\Inspection\InspectionSampling;
+use App\Models\Inspection\SecondInspection;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -608,5 +617,504 @@ class InspectionIndexTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseHas('inspection_reports', ['id' => $report->id]);
+    }
+
+    public function test_renders_daily_matrix_metrics_cycle_time_periods_gates_signatures_and_draft_fallback(): void
+    {
+        $submitted = InspectionReport::create([
+            'document_number' => 'INSP-MTX-SUB',
+            'customer' => 'PT Matrix',
+            'inspection_date' => '2026-11-20',
+            'part_number' => 'PN-MTX-1',
+            'part_name' => 'Matrix Submitted Part',
+            'weight' => 100.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 30.0,
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => 'CAV-1',
+            'machine_number' => 'MC-10',
+            'shift' => 1,
+            'operator' => 'Op1',
+            'inspector' => 'Siti',
+            'status' => 'submitted',
+            'inspector_autograph' => 'Siti',
+            'leader_autograph' => 'Leader',
+            'head_autograph' => null,
+        ]);
+
+        InspectionQuantity::create([
+            'inspection_report_document_number' => $submitted->document_number,
+            'output_quantity' => 1000,
+            'pass_quantity' => 980,
+            'pass_rate' => 98.0,
+            'reject_quantity' => 20,
+            'reject_rate' => 2.0,
+            'sampling_quantity' => 50,
+            'ng_sample_quantity' => 2,
+            'ng_sample_rate' => 4.0,
+        ]);
+
+        $d1 = DetailInspectionReport::create([
+            'inspection_report_document_number' => $submitted->document_number,
+            'document_number' => 'DIR-MTX-P1',
+            'period' => 1,
+            'start_datetime' => '2026-11-20 07:30:00',
+            'end_datetime' => '2026-11-20 09:30:00',
+        ]);
+        FirstInspection::create([
+            'detail_inspection_report_document_number' => $d1->document_number,
+            'appearance' => 'NG',
+            'remarks' => 'Flash',
+            'weight' => 100.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 31.0,
+            'fitting_test' => 'OK',
+        ]);
+
+        $d2 = DetailInspectionReport::create([
+            'inspection_report_document_number' => $submitted->document_number,
+            'document_number' => 'DIR-MTX-P2',
+            'period' => 2,
+            'start_datetime' => '2026-11-20 09:30:00',
+            'end_datetime' => '2026-11-20 11:30:00',
+        ]);
+        FirstInspection::create([
+            'detail_inspection_report_document_number' => $d2->document_number,
+            'appearance' => 'OK',
+            'weight' => 100.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 32.0,
+            'fitting_test' => 'OK',
+        ]);
+
+        InspectionDimension::create([
+            'inspection_report_document_number' => $submitted->document_number,
+            'lower_limit' => 10.0,
+            'upper_limit' => 10.5,
+            'limit_uom' => 'mm',
+            'actual_value' => 10.9,
+            'judgement' => 'NG',
+            'area' => 'Width',
+            'remarks' => 'Oversize',
+        ]);
+
+        $sec1 = SecondInspection::create([
+            'detail_inspection_report_document_number' => $d1->document_number,
+            'document_number' => 'SEC-MTX-P1',
+            'lot_size_quantity' => 500,
+        ]);
+        InspectionSampling::create([
+            'second_inspection_document_number' => $sec1->document_number,
+            'quantity' => 50,
+            'box_label' => 'BOX-1',
+            'appearance' => 'NG',
+            'ng_quantity' => 2,
+            'remarks' => 'Burn mark',
+        ]);
+        InspectionPackaging::create([
+            'second_inspection_document_number' => $sec1->document_number,
+            'snp' => 50,
+            'box_label' => 'BOX-1',
+            'judgement' => 'NG',
+            'remarks' => 'Torn partition',
+        ]);
+
+        $draft = InspectionReport::create([
+            'document_number' => 'INSP-MTX-DFT',
+            'customer' => 'PT Draft',
+            'inspection_date' => '2026-11-21',
+            'part_number' => 'PN-MTX-2',
+            'part_name' => 'Matrix Draft Part',
+            'weight' => 80.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 24.0,
+            'material' => 'ABS',
+            'color' => 'WHITE',
+            'tool_number_or_cav_number' => 'CAV-2',
+            'machine_number' => 'MC-11',
+            'shift' => 2,
+            'operator' => 'Op2',
+            'inspector' => 'Budi',
+            'status' => 'draft',
+        ]);
+        $draftDetail = DetailInspectionReport::create([
+            'inspection_report_document_number' => $draft->document_number,
+            'document_number' => 'DIR-DFT-P1',
+            'period' => 1,
+            'start_datetime' => '2026-11-21 15:30:00',
+            'end_datetime' => '2026-11-21 17:30:00',
+        ]);
+        SecondInspection::create([
+            'detail_inspection_report_document_number' => $draftDetail->document_number,
+            'document_number' => 'SEC-DFT-P1',
+            'lot_size_quantity' => 400,
+        ]);
+        InspectionJudgement::create([
+            'detail_inspection_report_document_number' => $draftDetail->document_number,
+            'pass_quantity' => 380,
+            'reject_quantity' => 20,
+        ]);
+
+        Livewire::actingAs($this->user)
+            ->withQueryParams(['preset' => 'all'])
+            ->test(InspectionIndex::class)
+            ->call('loadData')
+            ->assertDontSee('>Columns<', false)
+            ->assertSee('INSP-MTX-SUB')
+            ->assertSee('Std 30s')
+            ->assertSee('Act 31.5s')
+            ->assertSee('1,000')
+            ->assertSee('2.0%')
+            ->assertSee('4 NG')
+            ->assertSee('S1')
+            ->assertSee('Submitted')
+            ->assertSee('INSP-MTX-DFT')
+            ->assertSee('400')
+            ->assertSee('5.0%')
+            ->assertSee('S2')
+            ->assertSee('Lanjutkan');
+    }
+
+    public function test_sorts_reports_by_output_reject_date_shift_machine_and_part_number(): void
+    {
+        $rLow = InspectionReport::create([
+            'document_number' => 'INSP-SORT-LOW',
+            'customer' => 'Cust B',
+            'inspection_date' => '2026-11-10',
+            'part_number' => 'PN-B',
+            'part_name' => 'Part B',
+            'weight' => 50.0,
+            'weight_uom' => 'g',
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'MC-02',
+            'shift' => 2,
+            'operator' => 'Op1',
+            'inspector' => 'Insp1',
+            'status' => 'submitted',
+        ]);
+        InspectionQuantity::create([
+            'inspection_report_document_number' => $rLow->document_number,
+            'output_quantity' => 200,
+            'pass_quantity' => 150,
+            'pass_rate' => 75.0,
+            'reject_quantity' => 50,
+            'reject_rate' => 25.0,
+            'sampling_quantity' => 20,
+            'ng_sample_quantity' => 1,
+            'ng_sample_rate' => 5.0,
+        ]);
+
+        $rHigh = InspectionReport::create([
+            'document_number' => 'INSP-SORT-HIGH',
+            'customer' => 'Cust A',
+            'inspection_date' => '2026-11-12',
+            'part_number' => 'PN-A',
+            'part_name' => 'Part A',
+            'weight' => 50.0,
+            'weight_uom' => 'g',
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'MC-01',
+            'shift' => 1,
+            'operator' => 'Op1',
+            'inspector' => 'Insp2',
+            'status' => 'submitted',
+        ]);
+        InspectionQuantity::create([
+            'inspection_report_document_number' => $rHigh->document_number,
+            'output_quantity' => 900,
+            'pass_quantity' => 895,
+            'pass_rate' => 99.44,
+            'reject_quantity' => 5,
+            'reject_rate' => 0.56,
+            'sampling_quantity' => 20,
+            'ng_sample_quantity' => 0,
+            'ng_sample_rate' => 0.0,
+        ]);
+
+        $rZero = InspectionReport::create([
+            'document_number' => 'INSP-SORT-ZERO',
+            'customer' => 'Cust C',
+            'inspection_date' => '2026-11-11',
+            'part_number' => 'PN-C',
+            'part_name' => 'Part C',
+            'weight' => 50.0,
+            'weight_uom' => 'g',
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'MC-03',
+            'shift' => 3,
+            'operator' => 'Op1',
+            'inspector' => 'Insp3',
+            'status' => 'draft',
+        ]);
+
+        Livewire::actingAs($this->user)
+            ->withQueryParams(['preset' => 'all'])
+            ->test(InspectionIndex::class)
+            ->call('loadData')
+            ->call('sortBy', 'output_quantity')
+            ->assertSeeInOrder([$rZero->document_number, $rLow->document_number, $rHigh->document_number])
+            ->call('sortBy', 'output_quantity')
+            ->assertSeeInOrder([$rHigh->document_number, $rLow->document_number, $rZero->document_number])
+            ->call('sortBy', 'reject_quantity')
+            ->assertSeeInOrder([$rZero->document_number, $rHigh->document_number, $rLow->document_number])
+            ->call('sortBy', 'reject_quantity')
+            ->assertSeeInOrder([$rLow->document_number, $rHigh->document_number, $rZero->document_number])
+            ->call('sortBy', 'inspection_date')
+            ->assertSeeInOrder([$rLow->document_number, $rZero->document_number, $rHigh->document_number])
+            ->call('sortBy', 'shift')
+            ->assertSeeInOrder([$rHigh->document_number, $rLow->document_number, $rZero->document_number])
+            ->call('sortBy', 'machine_number')
+            ->assertSeeInOrder([$rHigh->document_number, $rLow->document_number, $rZero->document_number])
+            ->call('sortBy', 'part_number')
+            ->assertSeeInOrder([$rHigh->document_number, $rLow->document_number, $rZero->document_number]);
+    }
+
+    public function test_export_csv_includes_enriched_matrix_columns_and_formula_neutralization(): void
+    {
+        $report = InspectionReport::create([
+            'document_number' => 'INSP-CSV-01',
+            'customer' => '=CMD()',
+            'inspection_date' => '2026-11-25',
+            'part_number' => 'PN-CSV-1',
+            'part_name' => '+SUM(A1:A2)',
+            'weight' => 100.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 25.0,
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'MC-05',
+            'shift' => 1,
+            'operator' => 'Op-CSV',
+            'inspector' => 'Siti',
+            'status' => 'submitted',
+            'inspector_autograph' => 'Siti',
+            'leader_autograph' => null,
+            'head_autograph' => 'Head',
+        ]);
+
+        InspectionQuantity::create([
+            'inspection_report_document_number' => $report->document_number,
+            'output_quantity' => 500,
+            'pass_quantity' => 495,
+            'pass_rate' => 99.0,
+            'reject_quantity' => 5,
+            'reject_rate' => 1.0,
+            'sampling_quantity' => 32,
+            'ng_sample_quantity' => 1,
+            'ng_sample_rate' => 3.13,
+        ]);
+
+        $d1 = DetailInspectionReport::create([
+            'inspection_report_document_number' => $report->document_number,
+            'document_number' => 'DIR-CSV-P1',
+            'period' => 1,
+            'start_datetime' => '2026-11-25 07:30:00',
+            'end_datetime' => '2026-11-25 09:30:00',
+        ]);
+        FirstInspection::create([
+            'detail_inspection_report_document_number' => $d1->document_number,
+            'appearance' => 'OK',
+            'weight' => 100.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 26.5,
+            'fitting_test' => 'OK',
+        ]);
+
+        Carbon::setTestNow(Carbon::parse('2026-11-25 10:15:30'));
+
+        try {
+            $csvResponse = Livewire::actingAs($this->user)
+                ->withQueryParams(['preset' => 'all'])
+                ->test(InspectionIndex::class)
+                ->call('exportCsv');
+
+            $csvResponse->assertFileDownloaded('inspection-reports-20261125-101530.csv');
+
+            $csvContent = $csvResponse->effects['download']['content'] ?? null;
+            $this->assertIsString($csvContent);
+            $decoded = base64_decode($csvContent, true);
+            $csvText = $decoded !== false ? $decoded : $csvContent;
+
+            $this->assertStringContainsString('Std Cycle Time (s)', $csvText);
+            $this->assertStringContainsString('Avg Actual Cycle Time (s)', $csvText);
+            $this->assertStringContainsString('Periods Filled', $csvText);
+            $this->assertStringContainsString('Output Qty', $csvText);
+            $this->assertStringContainsString('FPI NG', $csvText);
+            $this->assertStringContainsString("'=CMD()", $csvText);
+            $this->assertStringContainsString("'+SUM(A1:A2)", $csvText);
+            $this->assertStringContainsString('25,26.5,P1,500,495,5,99,1,32,1,3.1', $csvText);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_shift_filter_options_and_active_pill_use_mes_config_shifts(): void
+    {
+        config([
+            'mes.shifts' => [
+                1 => ['name' => 'Morning Shift', 'start' => '07:00', 'end' => '15:00'],
+                2 => ['name' => 'Evening Shift', 'start' => '15:00', 'end' => '23:00'],
+            ],
+        ]);
+
+        InspectionReport::create([
+            'document_number' => 'INSP-SHFT-1',
+            'customer' => 'Cust A',
+            'inspection_date' => '2026-11-20',
+            'part_number' => 'PN-1',
+            'part_name' => 'Part 1',
+            'weight' => 50.0,
+            'weight_uom' => 'g',
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'MC-01',
+            'shift' => 1,
+            'operator' => 'Op1',
+            'inspector' => 'Insp1',
+            'status' => 'submitted',
+        ]);
+
+        InspectionReport::create([
+            'document_number' => 'INSP-SHFT-2',
+            'customer' => 'Cust B',
+            'inspection_date' => '2026-11-20',
+            'part_number' => 'PN-2',
+            'part_name' => 'Part 2',
+            'weight' => 50.0,
+            'weight_uom' => 'g',
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'MC-02',
+            'shift' => 2,
+            'operator' => 'Op2',
+            'inspector' => 'Insp2',
+            'status' => 'submitted',
+        ]);
+
+        Livewire::actingAs($this->user)
+            ->withQueryParams(['preset' => 'all'])
+            ->test(InspectionIndex::class)
+            ->call('loadData')
+            ->assertSee('Morning Shift')
+            ->assertSee('Evening Shift')
+            ->assertDontSee('Shift 3')
+            ->set('draftFilters.shift', '2')
+            ->call('applyFilters')
+            ->assertSee('INSP-SHFT-2')
+            ->assertDontSee('INSP-SHFT-1');
+    }
+
+    public function test_url_query_parameters_are_sanitized_and_per_page_is_clamped(): void
+    {
+        Livewire::actingAs($this->user)
+            ->withQueryParams([
+                'perPage' => 99999,
+                'preset' => 'all',
+                'f' => [
+                    'date_from' => 'not-a-date',
+                    'date_to' => '2026-02-30',
+                    'document_number' => ['nested-array'],
+                    'status' => 'draft',
+                ],
+            ])
+            ->test(InspectionIndex::class)
+            ->call('loadData')
+            ->assertSet('perPage', 10)
+            ->assertSet('filters.date_from', '')
+            ->assertSet('filters.date_to', '')
+            ->assertSet('filters.document_number', '')
+            ->assertSet('filters.status', 'draft')
+            ->set('perPage', 0)
+            ->assertSet('perPage', 10);
+
+        Livewire::actingAs($this->user)
+            ->withQueryParams([
+                'preset' => 'bad_preset',
+            ])
+            ->test(InspectionIndex::class)
+            ->assertSet('preset', 'this_week');
+    }
+
+    public function test_handles_empty_draft_exports_while_sorted_by_output_and_neutralizes_whitespace_formulas(): void
+    {
+        InspectionReport::create([
+            'document_number' => 'INSP-EMPTY-DFT',
+            'customer' => ' =CMD()',
+            'inspection_date' => '2026-11-26',
+            'part_number' => 'PN-EMPTY',
+            'part_name' => "\n+SUM(1,2)",
+            'weight' => 50.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => null,
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'MC-99',
+            'shift' => 1,
+            'operator' => 'Op1',
+            'inspector' => 'Insp1',
+            'status' => 'draft',
+        ]);
+
+        $submitted = InspectionReport::create([
+            'document_number' => 'INSP-FULL-SRT',
+            'customer' => 'PT Clean',
+            'inspection_date' => '2026-11-26',
+            'part_number' => 'PN-FULL',
+            'part_name' => 'Full Part',
+            'weight' => 50.0,
+            'weight_uom' => 'g',
+            'production_cycle_time' => 28.0,
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'MC-08',
+            'shift' => 2,
+            'operator' => 'Op2',
+            'inspector' => 'Insp2',
+            'status' => 'submitted',
+        ]);
+
+        InspectionQuantity::create([
+            'inspection_report_document_number' => $submitted->document_number,
+            'output_quantity' => 750,
+            'pass_quantity' => 740,
+            'pass_rate' => 98.7,
+            'reject_quantity' => 10,
+            'reject_rate' => 1.3,
+            'sampling_quantity' => 32,
+            'ng_sample_quantity' => 0,
+            'ng_sample_rate' => 0.0,
+        ]);
+
+        $csvResponse = Livewire::actingAs($this->user)
+            ->withQueryParams(['preset' => 'all'])
+            ->test(InspectionIndex::class)
+            ->call('loadData')
+            ->assertSee('INSP-EMPTY-DFT')
+            ->assertSee('Draft')
+            ->call('sortBy', 'output_quantity')
+            ->assertSeeInOrder(['INSP-EMPTY-DFT', 'INSP-FULL-SRT'])
+            ->call('exportCsv');
+
+        $csvContent = $csvResponse->effects['download']['content'] ?? null;
+        $this->assertIsString($csvContent);
+        $decoded = base64_decode($csvContent, true);
+        $csvText = $decoded !== false ? $decoded : $csvContent;
+
+        $this->assertStringContainsString("' =CMD()", $csvText);
+        $this->assertStringContainsString("'\n+SUM(1,2)", $csvText);
+        $this->assertStringContainsString('INSP-EMPTY-DFT', $csvText);
+        $this->assertStringContainsString('INSP-FULL-SRT', $csvText);
     }
 }
