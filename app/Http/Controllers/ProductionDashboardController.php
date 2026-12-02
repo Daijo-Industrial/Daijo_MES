@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DailyItemCode;
 use App\Models\Delivery\sapInventoryFg;
 use App\Models\HourlyRemark;
+use App\Models\Inspection\InspectionReport;
 use App\Models\MachineJob;
 use App\Models\MasterListItem;
 use App\Models\MasterMachine;
@@ -104,6 +105,25 @@ class ProductionDashboardController extends Controller
             }
         }
 
+        // Batch pre-fetch IPQC InspectionReports strictly by dic_id
+        $dicIds = $machineJobs->flatMap(function ($mj) {
+            return $mj->dailyItemCode->pluck('id');
+        })->filter()->unique()->values()->all();
+
+        $ipqcReportsByDic = collect();
+        if (! empty($dicIds)) {
+            $ipqcReportsByDic = InspectionReport::with([
+                'detailInspectionReports' => function ($query) {
+                    $query->orderBy('period')->with(['firstInspections', 'judgementData']);
+                },
+            ])
+                ->whereIn('dic_id', $dicIds)
+                ->orderBy('shift')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('dic_id');
+        }
+
         $structuredData = [];
 
         foreach ($machineJobs as $machineJob) {
@@ -147,6 +167,7 @@ class ProductionDashboardController extends Controller
                     'daily_item_code' => [],
                     'hourly_production' => [],
                     'hourly_remarks' => [], // 🔹 Add hourly_remarks array
+                    'ipqc_reports' => [],
                 ];
             }
 
@@ -455,7 +476,52 @@ class ProductionDashboardController extends Controller
                 }
 
                 $structuredData[$userName]['daily_item_code'][] = $formattedDailyItem;
+
+                foreach ($ipqcReportsByDic->get($dailyItem->id, collect()) as $ipqcReport) {
+                    $periods = [];
+                    foreach ($ipqcReport->detailInspectionReports as $detail) {
+                        $first = $detail->firstInspections->first();
+                        $passQty = (int) $detail->judgementData->sum('pass_quantity');
+                        $rejectQty = (int) $detail->judgementData->sum('reject_quantity');
+
+                        $periods[] = [
+                            'period' => $detail->period,
+                            'start_time' => $detail->start_datetime
+                                ? Carbon::parse($detail->start_datetime)->timezone('Asia/Jakarta')->format('H:i')
+                                : '-',
+                            'end_time' => $detail->end_datetime
+                                ? Carbon::parse($detail->end_datetime)->timezone('Asia/Jakarta')->format('H:i')
+                                : '-',
+                            'pass_qty' => $passQty,
+                            'reject_qty' => $rejectQty,
+                            'appearance' => $first?->appearance ?? '-',
+                            'fitting_test' => $first?->fitting_test ?? '-',
+                            'weight' => $first?->weight !== null ? rtrim(rtrim(number_format((float) $first->weight, 2), '0'), '.') : '-',
+                            'weight_uom' => $first?->weight_uom ?? '',
+                            'actual_cycle_time' => InspectionReport::formatCycleTime($first?->production_cycle_time),
+                        ];
+                    }
+
+                    $structuredData[$userName]['ipqc_reports'][] = [
+                        'id' => $ipqcReport->id,
+                        'document_number' => $ipqcReport->document_number,
+                        'shift' => $ipqcReport->shift,
+                        'part_number' => $ipqcReport->part_number,
+                        'part_name' => $ipqcReport->part_name,
+                        'status' => $ipqcReport->status,
+                        'inspector' => $ipqcReport->inspector ?? '-',
+                        'std_cycle_time' => InspectionReport::formatCycleTime($ipqcReport->production_cycle_time),
+                        'total_pass' => array_sum(array_column($periods, 'pass_qty')),
+                        'total_reject' => array_sum(array_column($periods, 'reject_qty')),
+                        'periods' => $periods,
+                    ];
+                }
             }
+
+            $structuredData[$userName]['ipqc_reports'] = collect($structuredData[$userName]['ipqc_reports'])
+                ->sortBy([['shift', 'asc'], ['id', 'asc']])
+                ->values()
+                ->all();
 
             $structuredData[$userName]['hourly_remarks'] = collect($structuredData[$userName]['hourly_remarks'])
                 ->sort(function ($a, $b) {
