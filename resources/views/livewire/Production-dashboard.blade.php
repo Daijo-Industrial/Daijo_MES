@@ -270,6 +270,17 @@
                     <div>
                         <p class="text-sm font-medium text-gray-600">Total Target</p>
                         <p class="text-2xl font-bold text-gray-800 mt-2">{{ number_format($summary['total_target'] ?? 0) }}</p>
+                        @if(!empty($momComparison))
+                            @php
+                                $tDiff = $momComparison['target_diff'] ?? 0;
+                                $tPct = $momComparison['target_pct_change'];
+                            @endphp
+                            <p class="text-[11px] font-semibold mt-1.5 text-slate-600">
+                                {{ $tDiff >= 0 ? '+' : '' }}{{ number_format($tDiff) }}
+                                @if($tPct !== null) ({{ $tPct >= 0 ? '+' : '' }}{{ $tPct }}%) @endif
+                                <span class="text-slate-400 font-normal">vs {{ $momComparison['period_label'] }}</span>
+                            </p>
+                        @endif
                     </div>
                     <div class="bg-blue-100 p-3 rounded-full">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -285,6 +296,17 @@
                     <div>
                         <p class="text-sm font-medium text-gray-600">Total Actual</p>
                         <p class="text-2xl font-bold text-gray-800 mt-2">{{ number_format($summary['total_actual'] ?? 0) }}</p>
+                        @if(!empty($momComparison))
+                            @php
+                                $aDiff = $momComparison['actual_diff'] ?? 0;
+                                $aPct = $momComparison['actual_pct_change'];
+                            @endphp
+                            <p class="text-[11px] font-semibold mt-1.5 {{ $aDiff >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                                {{ $aDiff >= 0 ? '+' : '' }}{{ number_format($aDiff) }}
+                                @if($aPct !== null) ({{ $aPct >= 0 ? '+' : '' }}{{ $aPct }}%) @endif
+                                <span class="text-slate-400 font-normal">vs {{ $momComparison['period_label'] }}</span>
+                            </p>
+                        @endif
                     </div>
                     <div class="bg-green-100 p-3 rounded-full">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -300,6 +322,13 @@
                     <div>
                         <p class="text-sm font-medium text-gray-600">Achievement Rate</p>
                         <p class="text-2xl font-bold text-gray-800 mt-2">{{ number_format($summary['achievement_rate'] ?? 0, 1) }}%</p>
+                        @if(!empty($momComparison))
+                            @php $achDiff = $momComparison['achievement_diff'] ?? 0; @endphp
+                            <p class="text-[11px] font-semibold mt-1.5 {{ $achDiff >= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                                {{ $achDiff >= 0 ? '+' : '' }}{{ number_format($achDiff, 1) }}%
+                                <span class="text-slate-400 font-normal">vs {{ $momComparison['period_label'] }} ({{ number_format($momComparison['prev_achievement_rate'], 1) }}%)</span>
+                            </p>
+                        @endif
                     </div>
                     <div class="bg-purple-100 p-3 rounded-full">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -319,6 +348,13 @@
                         @if(($summary['total_adjuster_ng'] ?? 0) > 0)
                             <p class="text-[10px] text-gray-400 mt-0.5 font-medium">Prod: {{ number_format($summary['total_ng_production'] ?? 0) }} | Adj: {{ number_format($summary['total_adjuster_ng'] ?? 0) }}</p>
                         @endif
+                        @if(!empty($momComparison))
+                            @php $ngDiff = $momComparison['ng_rate_diff'] ?? 0; @endphp
+                            <p class="text-[11px] font-semibold mt-1 {{ $ngDiff <= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                                {{ $ngDiff >= 0 ? '+' : '' }}{{ number_format($ngDiff, 2) }}%
+                                <span class="text-slate-400 font-normal">vs {{ $momComparison['period_label'] }} ({{ number_format($momComparison['prev_ng_rate'], 2) }}%)</span>
+                            </p>
+                        @endif
                     </div>
                     <div class="bg-red-100 p-3 rounded-full">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -334,6 +370,13 @@
                     <div>
                         <p class="text-sm font-medium text-gray-600">Total Hasil Purging</p>
                         <p class="text-2xl font-bold text-orange-600 mt-2">{{ number_format($summary['total_purging'] ?? 0, 2) }} KG</p>
+                        @if(!empty($momComparison))
+                            @php $pDiff = $momComparison['purging_diff'] ?? 0; @endphp
+                            <p class="text-[11px] font-semibold mt-1 {{ $pDiff <= 0 ? 'text-emerald-700' : 'text-rose-700' }}">
+                                {{ $pDiff >= 0 ? '+' : '' }}{{ number_format($pDiff, 1) }} KG
+                                <span class="text-slate-400 font-normal">vs {{ $momComparison['period_label'] }}</span>
+                            </p>
+                        @endif
                         <button @click="showPurgingModal = true" class="text-xs text-blue-600 hover:text-blue-800 font-bold mt-2 outline-none focus:outline-none flex items-center">
                             Detail Data Purging
                             <svg class="w-3.5 h-3.5 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -945,6 +988,22 @@
                     <h2 class="text-xl font-bold text-gray-800">NG Breakdown</h2>
                     <span class="text-xs text-gray-400 font-medium">Klik jenis NG untuk lihat model &amp; remark</span>
                 </div>
+                @if(!empty($momComparison['defect_trends']))
+                    <div class="mb-3 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                            Perbandingan Top Defect vs {{ $momComparison['period_label'] }}
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach($momComparison['defect_trends'] as $dt)
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border {{ $dt['delta_share'] <= 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200' }}">
+                                    <span>{{ $dt['name'] }}:</span>
+                                    <span>{{ $dt['curr_share'] }}%</span>
+                                    <span>({{ $dt['delta_share'] >= 0 ? '+' : '' }}{{ $dt['delta_share'] }}%)</span>
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
                 <div wire:key="ng-breakdown-list-{{ $plant }}-{{ $viewType }}-{{ $year }}-{{ $month }}-{{ $week }}-{{ $selectedDate }}-{{ $machineUserId }}-{{ $itemCode }}"
                      class="space-y-3 max-h-[600px] overflow-y-auto pr-1">
                     @forelse($ngBreakdown as $ngIndex => $ng)
@@ -1455,41 +1514,61 @@
             const targetData = data.map(d => d.target);
             const actualData = data.map(d => d.actual);
             const ngRateData = data.map(d => d.ng_rate);
+            const hasPrevActual = data.some(d => typeof d.prev_actual !== 'undefined' && d.prev_actual !== null);
+            const prevActualData = hasPrevActual ? data.map(d => d.prev_actual ?? null) : [];
+
+            const datasets = [
+                {
+                    label: 'Target',
+                    data: targetData,
+                    backgroundColor: 'rgba(59, 130, 246, 0.7)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    borderWidth: 1,
+                    yAxisID: 'y',
+                },
+                {
+                    label: 'Actual',
+                    data: actualData,
+                    backgroundColor: 'rgba(34, 197, 94, 0.7)',
+                    borderColor: 'rgba(34, 197, 94, 1)',
+                    borderWidth: 1,
+                    yAxisID: 'y',
+                },
+                {
+                    label: 'NG Rate (%)',
+                    data: ngRateData,
+                    type: 'line',
+                    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                    borderColor: 'rgba(239, 68, 68, 1)',
+                    borderWidth: 2,
+                    fill: false,
+                    yAxisID: 'y1',
+                    tension: 0.4,
+                }
+            ];
+
+            if (hasPrevActual) {
+                datasets.push({
+                    label: 'Actual Bulan Lalu',
+                    data: prevActualData,
+                    type: 'line',
+                    backgroundColor: 'transparent',
+                    borderColor: 'rgba(100, 116, 139, 0.85)',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 2,
+                    fill: false,
+                    yAxisID: 'y',
+                    tension: 0.25,
+                });
+            }
 
             console.log('🆕 Creating new chart...');
             productionChart = new Chart(ctx, {
                 type: 'bar',
                 data: {
                     labels: labels,
-                    datasets: [
-                        {
-                            label: 'Target',
-                            data: targetData,
-                            backgroundColor: 'rgba(59, 130, 246, 0.7)',
-                            borderColor: 'rgba(59, 130, 246, 1)',
-                            borderWidth: 1,
-                            yAxisID: 'y',
-                        },
-                        {
-                            label: 'Actual',
-                            data: actualData,
-                            backgroundColor: 'rgba(34, 197, 94, 0.7)',
-                            borderColor: 'rgba(34, 197, 94, 1)',
-                            borderWidth: 1,
-                            yAxisID: 'y',
-                        },
-                        {
-                            label: 'NG Rate (%)',
-                            data: ngRateData,
-                            type: 'line',
-                            backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                            borderColor: 'rgba(239, 68, 68, 1)',
-                            borderWidth: 2,
-                            fill: false,
-                            yAxisID: 'y1',
-                            tension: 0.4,
-                        }
-                    ]
+                    datasets: datasets
                 },
                 options: {
                     responsive: true,

@@ -367,9 +367,37 @@ class ProductionDashboardService
             $productionResult['summary'] ?? []
         );
 
+        $chartData = $productionResult['chart_data'] ?? [];
+        $summary = $productionResult['summary'] ?? [];
+        $momComparison = null;
+
+        $isFullMonthRange = $startDate->day === 1
+            && $endDate->isSameDay($startDate->copy()->endOfMonth());
+
+        if ($isFullMonthRange) {
+            $momComparison = $this->computeMonthlyComparison(
+                $startDate,
+                $summary,
+                $ngBreakdown,
+                $itemCode,
+                $machineUserId,
+                $plant,
+                $plantMachineIds
+            );
+
+            if (! empty($momComparison['daily_actual_by_day'])) {
+                $prevDailyMap = $momComparison['daily_actual_by_day'];
+                foreach ($chartData as $idx => &$point) {
+                    $dayNum = $idx + 1;
+                    $point['prev_actual'] = $prevDailyMap[$dayNum] ?? 0;
+                }
+                unset($point);
+            }
+        }
+
         return [
-            'chart_data' => $productionResult['chart_data'] ?? [],
-            'summary' => $productionResult['summary'] ?? [],
+            'chart_data' => $chartData,
+            'summary' => $summary,
             'purging_details' => $productionResult['purging_details'] ?? [],
             'ng_breakdown' => $ngBreakdown,
             'ng_executive_summary' => $ngExecutiveSummary,
@@ -378,6 +406,199 @@ class ProductionDashboardService
             'machine_working_hours' => $machineWorkingHours,
             'shift_personnel_analysis' => $shiftPersonnelAnalysis,
             'adjuster_ng_trend' => $adjusterNgTrend,
+            'mom_comparison' => $momComparison,
+        ];
+    }
+
+    /**
+     * Compute Month-over-Month (MoM) comparison against the previous month.
+     * Uses Month-to-Date (same day cutoff) automatically for the current ongoing month.
+     */
+    protected function computeMonthlyComparison(
+        Carbon $currentMonthStart,
+        array $currentSummary,
+        array $currentNgBreakdown,
+        ?string $itemCode,
+        ?string $machineUserId,
+        ?string $plant,
+        ?array $plantMachineIds
+    ): array {
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $isCurrentOngoingMonth = $currentMonthStart->format('Y-m') === $nowWib->format('Y-m');
+
+        $prevMonthStart = $currentMonthStart->copy()->subMonthNoOverflow()->startOfMonth();
+        $prevMonthEndFull = $prevMonthStart->copy()->endOfMonth();
+
+        if ($isCurrentOngoingMonth) {
+            $cutoffDay = min($nowWib->day, $prevMonthEndFull->day);
+            $prevCompareEnd = $prevMonthStart->copy()->day($cutoffDay);
+            $periodMode = 'mtd';
+            $periodLabel = sprintf(
+                '%s (1-%d %s)',
+                $prevMonthStart->translatedFormat('M Y'),
+                $cutoffDay,
+                $prevMonthStart->translatedFormat('M')
+            );
+        } else {
+            $prevCompareEnd = $prevMonthEndFull;
+            $periodMode = 'full';
+            $periodLabel = $prevMonthStart->translatedFormat('M Y');
+        }
+
+        $prevStartStr = $prevMonthStart->format('Y-m-d');
+        $prevEndStr = $prevCompareEnd->format('Y-m-d');
+
+        // 1. Previous Month DailyItemCodes
+        $prevDicQuery = DailyItemCode::query()
+            ->with(['hourlyRemarks.ngDetails.ngType'])
+            ->whereBetween('start_date', [$prevStartStr, $prevEndStr]);
+
+        if ($itemCode) {
+            $prevDicQuery->where('item_code', $itemCode);
+        }
+        if ($machineUserId) {
+            $prevDicQuery->where('user_id', $machineUserId);
+        } elseif ($plantMachineIds !== null) {
+            $prevDicQuery->whereIn('user_id', $plantMachineIds);
+        }
+
+        $prevDics = $prevDicQuery->get();
+
+        // 2. Previous Month Adjuster NG
+        $prevWindowStartUtc = Carbon::parse($prevStartStr . ' 07:30:00', 'Asia/Jakarta')->setTimezone('UTC')->format('Y-m-d H:i:s');
+        $prevWindowEndUtc = Carbon::parse($prevEndStr . ' 07:30:00', 'Asia/Jakarta')->addDay()->setTimezone('UTC')->format('Y-m-d H:i:s');
+
+        $prevAdjustQuery = AdjustMachineLog::query()
+            ->with(['ngDetails.ngType'])
+            ->where('created_at', '>=', $prevWindowStartUtc)
+            ->where('created_at', '<', $prevWindowEndUtc);
+
+        if ($itemCode) {
+            $prevAdjustQuery->where('item_code', $itemCode);
+        }
+        if ($machineUserId) {
+            $prevAdjustQuery->where('user_id', $machineUserId);
+        } elseif ($plantMachineIds !== null) {
+            $prevAdjustQuery->whereIn('user_id', $plantMachineIds);
+        } elseif ($plant === 'karawang') {
+            $krwIds = User::where(fn ($q) => $q->where('name', 'LIKE', 'K%')->orWhere('name', 'LIKE', 'k%'))->pluck('id')->toArray();
+            $prevAdjustQuery->whereIn('user_id', $krwIds);
+        } elseif ($plant === 'kbn') {
+            $kbnIds = User::where(fn ($q) => $q->where('name', 'NOT LIKE', 'K%')->where('name', 'NOT LIKE', 'k%'))->pluck('id')->toArray();
+            $prevAdjustQuery->whereIn('user_id', $kbnIds);
+        }
+
+        $prevAdjustLogs = $prevAdjustQuery->get();
+
+        // 3. Aggregate Totals & Daily Actuals
+        $prevTarget = 0;
+        $prevActual = 0;
+        $prevProdNg = 0;
+        $prevNgByType = [];
+        $dailyActualByDay = [];
+
+        foreach ($prevDics as $dic) {
+            if (! $dic->user_id) {
+                continue;
+            }
+            $dayNum = Carbon::parse($dic->start_date)->day;
+            if (! isset($dailyActualByDay[$dayNum])) {
+                $dailyActualByDay[$dayNum] = 0;
+            }
+
+            foreach ($dic->hourlyRemarks as $hourly) {
+                $t = (int) ($hourly->target ?? 0);
+                $a = (int) ($hourly->actual_production ?? 0);
+                $prevTarget += $t;
+                $prevActual += $a;
+                $dailyActualByDay[$dayNum] += $a;
+
+                foreach ($hourly->ngDetails as $ngDetail) {
+                    $qty = (int) ($ngDetail->ng_quantity ?? 0);
+                    if ($qty > 0) {
+                        $prevProdNg += $qty;
+                        $typeName = trim((string) ($ngDetail->ngType?->ng_type ?? 'Unknown')) ?: 'Unknown';
+                        $prevNgByType[$typeName] = ($prevNgByType[$typeName] ?? 0) + $qty;
+                    }
+                }
+            }
+        }
+
+        $prevAdjustNg = 0;
+        foreach ($prevAdjustLogs as $adjLog) {
+            foreach ($adjLog->ngDetails as $ngDetail) {
+                $qty = (int) ($ngDetail->ng_quantity ?? 0);
+                if ($qty > 0) {
+                    $prevAdjustNg += $qty;
+                    $typeName = trim((string) ($ngDetail->ngType?->ng_type ?? 'Unknown')) ?: 'Unknown';
+                    $prevNgByType[$typeName] = ($prevNgByType[$typeName] ?? 0) + $qty;
+                }
+            }
+        }
+
+        $prevTotalNg = $prevProdNg + $prevAdjustNg;
+        $prevPurging = round((float) $prevDics->sum('resin_usage'), 2);
+        $prevAchRate = $prevTarget > 0 ? round(($prevActual / $prevTarget) * 100, 1) : 0.0;
+        $prevNgRate = ($prevActual + $prevTotalNg) > 0
+            ? round(($prevTotalNg / ($prevActual + $prevTotalNg)) * 100, 2)
+            : 0.0;
+
+        $currTarget = (int) ($currentSummary['total_target'] ?? 0);
+        $currActual = (int) ($currentSummary['total_actual'] ?? 0);
+        $currAchRate = (float) ($currentSummary['achievement_rate'] ?? 0);
+        $currTotalNg = (int) ($currentSummary['total_ng'] ?? 0);
+        $currNgRate = (float) ($currentSummary['ng_rate'] ?? 0);
+        $currPurging = round((float) ($currentSummary['total_purging'] ?? 0), 2);
+
+        $pctDelta = static function (float $curr, float $prev): ?float {
+            if ($prev == 0.0) {
+                return null;
+            }
+
+            return round((($curr - $prev) / $prev) * 100, 1);
+        };
+
+        // Top Defect Trends (compare top 5 current defects against previous month)
+        $defectTrends = [];
+        foreach (array_slice($currentNgBreakdown, 0, 5) as $currNg) {
+            $name = $currNg['name'];
+            $currQty = (int) $currNg['total'];
+            $prevQty = (int) ($prevNgByType[$name] ?? 0);
+            $currShare = $currTotalNg > 0 ? round(($currQty / $currTotalNg) * 100, 1) : 0.0;
+            $prevShare = $prevTotalNg > 0 ? round(($prevQty / $prevTotalNg) * 100, 1) : 0.0;
+
+            $defectTrends[] = [
+                'name' => $name,
+                'curr_qty' => $currQty,
+                'prev_qty' => $prevQty,
+                'delta_qty' => $currQty - $prevQty,
+                'curr_share' => $currShare,
+                'prev_share' => $prevShare,
+                'delta_share' => round($currShare - $prevShare, 1),
+            ];
+        }
+
+        return [
+            'period_mode' => $periodMode,
+            'period_label' => $periodLabel,
+            'prev_month_short' => $prevMonthStart->translatedFormat('M'),
+            'prev_target' => $prevTarget,
+            'target_diff' => $currTarget - $prevTarget,
+            'target_pct_change' => $pctDelta($currTarget, $prevTarget),
+            'prev_actual' => $prevActual,
+            'actual_diff' => $currActual - $prevActual,
+            'actual_pct_change' => $pctDelta($currActual, $prevActual),
+            'prev_achievement_rate' => $prevAchRate,
+            'achievement_diff' => round($currAchRate - $prevAchRate, 1),
+            'prev_ng' => $prevTotalNg,
+            'ng_qty_diff' => $currTotalNg - $prevTotalNg,
+            'prev_ng_rate' => $prevNgRate,
+            'ng_rate_diff' => round($currNgRate - $prevNgRate, 2),
+            'prev_purging' => $prevPurging,
+            'purging_diff' => round($currPurging - $prevPurging, 2),
+            'purging_pct_change' => $pctDelta($currPurging, $prevPurging),
+            'daily_actual_by_day' => $dailyActualByDay,
+            'defect_trends' => $defectTrends,
         ];
     }
 

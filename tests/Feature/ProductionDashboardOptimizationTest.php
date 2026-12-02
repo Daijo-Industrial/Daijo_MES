@@ -1261,4 +1261,96 @@ class ProductionDashboardOptimizationTest extends TestCase
             ->assertSee('MOD-ITEM-15')
             ->assertSee('MOD-ITEM-01');
     }
+
+    public function test_monthly_view_calculates_and_renders_mom_comparison_with_mtd_cutoff(): void
+    {
+        $service = app(ProductionDashboardService::class);
+        $machine = User::firstOrCreate(['name' => 'K0450A'], ['email' => 'k450_mom_test@example.com', 'password' => 'secret']);
+        $ngGas = ProductionNgType::firstOrCreate(['ng_type' => 'GASMARK']);
+
+        // Current ongoing month in WIB
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $currMonthStart = $nowWib->copy()->startOfMonth();
+        $currMonthEnd = $nowWib->copy()->endOfMonth();
+        $prevMonthStart = $currMonthStart->copy()->subMonthNoOverflow()->startOfMonth();
+
+        // Day 1 of previous month (within MTD cutoff)
+        $dicPrevMtd = DailyItemCode::create([
+            'user_id' => $machine->id,
+            'start_date' => $prevMonthStart->toDateString(),
+            'item_code' => 'MOM-ITEM-01',
+            'shift' => 1,
+            'resin_usage' => 10.0,
+        ]);
+        $hrPrevMtd = HourlyRemark::create([
+            'dic_id' => $dicPrevMtd->id,
+            'start_time' => '08:00',
+            'target' => 100,
+            'actual_production' => 80,
+        ]);
+        ProductionNgDetail::create([
+            'hourly_remark_id' => $hrPrevMtd->id,
+            'ng_type_id' => $ngGas->id,
+            'ng_quantity' => 20,
+        ]);
+
+        // Day 28 of previous month (OUTSIDE MTD cutoff if today is early in month, e.g. Dec 2)
+        if ($nowWib->day < 28) {
+            $dicPrevLate = DailyItemCode::create([
+                'user_id' => $machine->id,
+                'start_date' => $prevMonthStart->copy()->day(28)->toDateString(),
+                'item_code' => 'MOM-ITEM-01',
+                'shift' => 1,
+                'resin_usage' => 50.0,
+            ]);
+            HourlyRemark::create([
+                'dic_id' => $dicPrevLate->id,
+                'start_time' => '08:00',
+                'target' => 500,
+                'actual_production' => 400,
+            ]);
+        }
+
+        // Day 1 of current month
+        $dicCurr = DailyItemCode::create([
+            'user_id' => $machine->id,
+            'start_date' => $currMonthStart->toDateString(),
+            'item_code' => 'MOM-ITEM-01',
+            'shift' => 1,
+            'resin_usage' => 5.0,
+        ]);
+        $hrCurr = HourlyRemark::create([
+            'dic_id' => $dicCurr->id,
+            'start_time' => '08:00',
+            'target' => 100,
+            'actual_production' => 120,
+        ]);
+        ProductionNgDetail::create([
+            'hourly_remark_id' => $hrCurr->id,
+            'ng_type_id' => $ngGas->id,
+            'ng_quantity' => 10,
+        ]);
+
+        $data = $service->getAllDashboardData($currMonthStart, $currMonthEnd, null, (string) $machine->id, 'karawang', null, true);
+        $mom = $data['mom_comparison'];
+
+        $this->assertNotNull($mom);
+        $this->assertSame('mtd', $mom['period_mode']);
+        $this->assertSame(80, $mom['prev_actual']);
+        $this->assertSame(40, $mom['actual_diff']); // 120 - 80
+        $this->assertSame(50.0, $mom['actual_pct_change']); // +50%
+        $this->assertSame(-5.0, $mom['purging_diff']); // 5 - 10
+        $this->assertSame(80, $data['chart_data'][0]['prev_actual']);
+        $this->assertNotEmpty($mom['defect_trends']);
+        $this->assertSame('GASMARK', $mom['defect_trends'][0]['name']);
+
+        Livewire::test(ProductionDashboard::class)
+            ->set('viewType', 'monthly')
+            ->set('year', $nowWib->year)
+            ->set('month', $nowWib->month)
+            ->set('plant', 'karawang')
+            ->set('machineUserId', (string) $machine->id)
+            ->assertSee('Actual Bulan Lalu')
+            ->assertSee('Perbandingan Top Defect');
+    }
 }

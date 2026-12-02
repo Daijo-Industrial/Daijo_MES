@@ -194,6 +194,7 @@ class NavigationService
                     ['name' => 'wms.production-scan-crosscheck', 'label' => 'Crosscheck Scan Produksi', 'can' => ['view-production-links', 'view-store-links']],
                     ['name' => 'production.store-handover', 'label' => 'Kontrol Produksi - Store', 'can' => ['view-production-links', 'view-store-links']],
                     ['name' => 'production.material-station', 'label' => 'Station Material Produksi', 'can' => ['view-production-links']],
+                    ['name' => 'production.setup-anomalies', 'label' => 'Log Anomali Adjust & Mould', 'can' => ['view-production-links']],
                     ['name' => 'production.bom.index', 'label' => 'Production BOM', 'can' => ['view-production-links', 'view-warehouse-links']],
                     ['name' => 'daily-item-code.index', 'label' => 'Daily Production Plan', 'can' => ['view-production-links', 'view-ppic-links']],
                     ['name' => 'ppic.listup.index', 'label' => 'PPIC List Up Mesin', 'can' => ['view-ppic-links']],
