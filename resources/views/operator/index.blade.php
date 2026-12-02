@@ -166,16 +166,27 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
+                    <div class="flex items-center gap-1.5 pt-3 border-t border-slate-100">
                         <button type="button"
                                 onclick="selectOperatorForUpload({{ $user->id }})"
-                                class="flex-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition cursor-pointer">
+                                class="flex-1 px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition cursor-pointer">
                             {{ $hasPhoto ? 'Ganti Foto' : 'Upload Foto' }}
                         </button>
                         <a href="{{ route('operator.id-card', ['operator_id' => $user->id]) }}"
-                           class="flex-1 text-center px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">
+                           class="flex-1 text-center px-2 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">
                             Print ID Card
                         </a>
+                        <form action="{{ route('operator.destroy', $user->id) }}"
+                              method="POST"
+                              onsubmit="return confirm('Nonaktifkan {{ addslashes($user->name) }}? Data historis tetap aman dan masih bisa dipulihkan.');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit"
+                                    title="Nonaktifkan (Soft Delete)"
+                                    class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-lg text-xs font-semibold transition cursor-pointer">
+                                Hapus
+                            </button>
+                        </form>
                     </div>
                 </div>
             @endforeach
@@ -184,6 +195,38 @@
         <div id="empty-operator-state" class="hidden bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
             Tidak ada operator yang sesuai dengan pencarian/filter.
         </div>
+
+        {{-- Soft Deleted / Resigned Operators Section --}}
+        @if (isset($trashedUsers) && $trashedUsers->isNotEmpty())
+            <details class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+                <summary class="cursor-pointer text-sm font-semibold text-slate-700 flex items-center justify-between select-none">
+                    <span>Operator Nonaktif / Resign ({{ $trashedUsers->count() }})</span>
+                    <span class="text-xs font-medium text-slate-500">Klik untuk lihat / pulihkan</span>
+                </summary>
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-4 border-t border-slate-100">
+                    @foreach ($trashedUsers as $tUser)
+                        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-800 truncate" title="{{ $tUser->name }}">{{ $tUser->name }}</div>
+                                <div class="text-[11px] text-slate-500">
+                                    {{ $tUser->position ?: 'N/A' }}
+                                    @if ($tUser->deleted_at)
+                                        &middot; {{ $tUser->deleted_at->format('d/m/Y') }}
+                                    @endif
+                                </div>
+                            </div>
+                            <form action="{{ route('operator.restore', $tUser->id) }}" method="POST" class="shrink-0">
+                                @csrf
+                                <button type="submit"
+                                        class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-semibold transition cursor-pointer">
+                                    Pulihkan
+                                </button>
+                            </form>
+                        </div>
+                    @endforeach
+                </div>
+            </details>
+        @endif
     </div>
 
     <script>

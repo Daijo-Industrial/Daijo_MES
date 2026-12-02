@@ -129,4 +129,47 @@ class OperatorUserIdCardTest extends TestCase
         $this->assertNotNull($op->profile_picture);
         Storage::disk('public')->assertExists($op->profile_picture);
     }
+
+    public function test_soft_delete_and_restore_operator_user(): void
+    {
+        Http::fake([
+            '*/API_View_Master_Employee.php' => Http::response(['data' => []], 200),
+        ]);
+
+        $user = $this->getAdminUser();
+        $op = OperatorUser::create([
+            'name' => 'Resigned Adjuster Test',
+            'password' => 'pass111',
+            'department' => '390',
+            'position' => 'Adjuster',
+        ]);
+
+        // Soft delete
+        $delResponse = $this->actingAs($user)->delete(route('operator.destroy', $op->id));
+        $delResponse->assertRedirect();
+        $delResponse->assertSessionHas('success');
+
+        $this->assertSoftDeleted('operator_user', ['id' => $op->id]);
+
+        // Excluded from active ID Card list & shows in resigned section on /operator-users
+        $this->actingAs($user)->get(route('operator.id-card'))
+            ->assertOk()
+            ->assertDontSee('Resigned Adjuster Test');
+
+        $this->actingAs($user)->get(route('operator.index'))
+            ->assertOk()
+            ->assertSee('Operator Nonaktif / Resign')
+            ->assertSee('Pulihkan');
+
+        // Restore
+        $restoreResponse = $this->actingAs($user)->post(route('operator.restore', $op->id));
+        $restoreResponse->assertRedirect();
+        $restoreResponse->assertSessionHas('success');
+
+        $this->assertNotSoftDeleted('operator_user', ['id' => $op->id]);
+
+        $this->actingAs($user)->get(route('operator.id-card'))
+            ->assertOk()
+            ->assertSee('Resigned Adjuster Test');
+    }
 }
