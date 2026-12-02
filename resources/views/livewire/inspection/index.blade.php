@@ -104,26 +104,6 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                {{-- Column visibility dropdown --}}
-                <div x-data="{ open: false }" class="relative">
-                    <button @click="open = !open" type="button"
-                            class="inline-flex items-center px-3 py-1.5 border border-zinc-300 shadow-sm text-xs font-semibold rounded-lg text-zinc-700 bg-white hover:bg-zinc-50 transition">
-                        <svg class="w-3.5 h-3.5 mr-1 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/>
-                        </svg>
-                        Columns
-                    </button>
-                    <div x-show="open" @click.away="open = false" x-transition.opacity x-cloak
-                         class="origin-top-right absolute right-0 mt-2 w-48 rounded-lg shadow-lg bg-white ring-1 ring-black/5 divide-y divide-zinc-100 focus:outline-none z-20 p-2 space-y-1">
-                        @foreach ($showCol as $key => $val)
-                            <label class="flex items-center gap-2 px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-100 rounded cursor-pointer">
-                                <input type="checkbox" wire:model.live="showCol.{{ $key }}" class="rounded text-zinc-900 focus:ring-zinc-900 h-3.5 w-3.5">
-                                <span class="capitalize">{{ str_replace('_', ' ', $key) }}</span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-
                 <button wire:click="exportCsv" wire:loading.attr="disabled"
                         class="inline-flex items-center px-3 py-1.5 border border-zinc-300 shadow-sm text-xs font-semibold rounded-lg text-zinc-700 bg-white hover:bg-zinc-50 transition">
                     <svg class="w-3.5 h-3.5 mr-1 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -186,10 +166,23 @@
                     </span>
                 @endif
 
+                {{-- Shift Window Pill --}}
+                @if ($shiftWindow)
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-900 text-white border border-zinc-900">
+                        <span class="text-zinc-300 font-normal">Mode:</span> Shift Window (07:30)
+                        <button type="button" wire:click="removeFilter('shift_window')" class="text-zinc-300 hover:text-rose-300 ml-0.5" title="Nonaktifkan Shift Window">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </span>
+                @endif
+
                 {{-- Shift Pill --}}
                 @if (!empty($filters['shift']))
+                    @php
+                        $activeShiftLabel = $shiftNames[(int) $filters['shift']] ?? ('Shift ' . $filters['shift']);
+                    @endphp
                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-100 text-zinc-800 border border-zinc-300">
-                        <span class="text-zinc-500 font-normal">Shift:</span> Shift {{ $filters['shift'] }}
+                        <span class="text-zinc-500 font-normal">Shift:</span> {{ $activeShiftLabel }}
                         <button type="button" wire:click="removeFilter('shift')" class="text-zinc-400 hover:text-rose-600 ml-0.5" title="Hapus filter shift">
                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
                         </button>
@@ -306,6 +299,19 @@
                         {{ $presetLabel }}
                     </button>
                 @endforeach
+
+                <label for="insp-filter-shift-window"
+                       class="sm:ml-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 cursor-pointer select-none transition">
+                    <span class="relative inline-flex items-center">
+                        <input id="insp-filter-shift-window"
+                               type="checkbox"
+                               role="switch"
+                               wire:model="draftShiftWindow"
+                               class="sr-only peer">
+                        <span class="w-9 h-5 bg-zinc-300 rounded-full peer peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-zinc-400 peer-checked:bg-zinc-900 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full peer-checked:after:border-white"></span>
+                    </span>
+                    <span class="text-xs font-semibold text-zinc-700">Shift Window (07:30)</span>
+                </label>
             </div>
 
             {{-- Inputs Grid --}}
@@ -333,7 +339,7 @@
                             class="w-full text-xs rounded-lg border-zinc-300 py-2 focus:ring-zinc-900 focus:border-zinc-900 min-h-[38px]">
                         <option value="">Semua Shift</option>
                         @foreach ($shiftOptions as $opt)
-                            <option value="{{ $opt }}">Shift {{ $opt }}</option>
+                            <option value="{{ $opt }}">{{ $shiftNames[$opt] ?? ('Shift ' . $opt) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -420,227 +426,319 @@
     {{-- Table Card --}}
     <div class="bg-white rounded-xl shadow-sm border border-zinc-200 overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-zinc-200 text-sm">
+            <table class="w-full table-fixed divide-y divide-zinc-200 text-xs">
                 <thead class="bg-zinc-50">
-                    {{-- Sortable Header Row --}}
                     <tr>
-                        <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider w-12 cursor-pointer select-none hover:text-zinc-900"
+                        <th scope="col" style="width: 12%;"
+                            class="px-2 py-2.5 text-left text-[11px] font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
                             wire:click="sortBy('id')">
                             <div class="flex items-center gap-1">
-                                #
+                                <span>Document</span>
                                 @if ($sortField === 'id')
-                                    <svg class="w-3.5 h-3.5 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg class="w-3 h-3 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
                                     </svg>
                                 @endif
                             </div>
                         </th>
 
-                        @if ($showCol['document_number'])
-                            <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-700 uppercase tracking-wider">
-                                Document No.
-                            </th>
-                        @endif
-
-                    @if ($showCol['inspection_date'])
-                        <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
-                            wire:click="sortBy('inspection_date')">
+                        <th scope="col" style="width: 9%;"
+                            class="px-2 py-2.5 text-left text-[11px] font-semibold text-zinc-700 uppercase tracking-wider select-none">
                             <div class="flex items-center gap-1">
-                                Date
-                                @if ($sortField === 'inspection_date')
-                                    <svg class="w-3.5 h-3.5 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
-                                    </svg>
-                                @endif
+                                <button type="button" wire:click="sortBy('inspection_date')" class="inline-flex items-center gap-0.5 hover:text-zinc-900 cursor-pointer uppercase">
+                                    <span>Date</span>
+                                    @if ($sortField === 'inspection_date')
+                                        <svg class="w-3 h-3 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    @endif
+                                </button>
+                                <span class="text-zinc-300">/</span>
+                                <button type="button" wire:click="sortBy('shift')" class="inline-flex items-center gap-0.5 hover:text-zinc-900 cursor-pointer uppercase" title="Sort by Shift">
+                                    <span>S</span>
+                                    @if ($sortField === 'shift')
+                                        <svg class="w-3 h-3 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    @endif
+                                </button>
                             </div>
                         </th>
-                    @endif
 
-                    @if ($showCol['shift'])
-                        <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
-                            wire:click="sortBy('shift')">
-                            <div class="flex items-center gap-1">
-                                Shift
-                                @if ($sortField === 'shift')
-                                    <svg class="w-3.5 h-3.5 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
-                                    </svg>
-                                @endif
-                            </div>
-                        </th>
-                    @endif
-
-                    @if ($showCol['customer'])
-                        <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
-                            wire:click="sortBy('customer')">
-                            <div class="flex items-center gap-1">
-                                Customer
-                                @if ($sortField === 'customer')
-                                    <svg class="w-3.5 h-3.5 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
-                                    </svg>
-                                @endif
-                            </div>
-                        </th>
-                    @endif
-
-                    @if ($showCol['machine_number'])
-                        <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
+                        <th scope="col" style="width: 7%;"
+                            class="px-2 py-2.5 text-left text-[11px] font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
                             wire:click="sortBy('machine_number')">
                             <div class="flex items-center gap-1">
-                                Machine
+                                <span>Machine</span>
                                 @if ($sortField === 'machine_number')
-                                    <svg class="w-3.5 h-3.5 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg class="w-3 h-3 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
                                     </svg>
                                 @endif
                             </div>
                         </th>
-                    @endif
 
-                    @if ($showCol['part_number'])
-                        <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
-                            wire:click="sortBy('part_number')">
+                        <th scope="col" style="width: 12%;"
+                            class="px-2 py-2.5 text-left text-[11px] font-semibold text-zinc-700 uppercase tracking-wider select-none">
                             <div class="flex items-center gap-1">
-                                Part Number
-                                @if ($sortField === 'part_number')
-                                    <svg class="w-3.5 h-3.5 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <button type="button" wire:click="sortBy('part_number')" class="inline-flex items-center gap-0.5 hover:text-zinc-900 cursor-pointer uppercase">
+                                    <span>Part</span>
+                                    @if ($sortField === 'part_number')
+                                        <svg class="w-3 h-3 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    @endif
+                                </button>
+                                <span class="text-zinc-300">/</span>
+                                <button type="button" wire:click="sortBy('customer')" class="inline-flex items-center gap-0.5 hover:text-zinc-900 cursor-pointer uppercase">
+                                    <span>Cust</span>
+                                    @if ($sortField === 'customer')
+                                        <svg class="w-3 h-3 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    @endif
+                                </button>
+                            </div>
+                        </th>
+
+                        <th scope="col" style="width: 8%;"
+                            class="px-1.5 py-2.5 text-left text-[11px] font-semibold text-zinc-700 uppercase tracking-wider">
+                            Cycle (s)
+                        </th>
+
+                        <th scope="col" style="width: 8%;"
+                            class="px-1.5 py-2.5 text-left text-[11px] font-semibold text-zinc-700 uppercase tracking-wider">
+                            Periods
+                        </th>
+
+                        <th scope="col" style="width: 6%;"
+                            class="px-1.5 py-2.5 text-right text-[11px] font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
+                            wire:click="sortBy('output_quantity')">
+                            <div class="flex items-center justify-end gap-1">
+                                <span>Output</span>
+                                @if ($sortField === 'output_quantity')
+                                    <svg class="w-3 h-3 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
                                     </svg>
                                 @endif
                             </div>
                         </th>
-                    @endif
 
-                    @if ($showCol['inspector'])
-                        <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
-                            wire:click="sortBy('inspector')">
-                            <div class="flex items-center gap-1">
-                                Inspector
-                                @if ($sortField === 'inspector')
-                                    <svg class="w-3.5 h-3.5 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <th scope="col" style="width: 6%;"
+                            class="px-1.5 py-2.5 text-right text-[11px] font-semibold text-zinc-700 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900"
+                            wire:click="sortBy('reject_quantity')">
+                            <div class="flex items-center justify-end gap-1">
+                                <span>Reject</span>
+                                @if ($sortField === 'reject_quantity')
+                                    <svg class="w-3 h-3 text-zinc-800 transition-transform {{ $sortDir === 'asc' ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
                                     </svg>
                                 @endif
                             </div>
                         </th>
-                    @endif
 
-                    @if ($showCol['status'])
-                        <th scope="col" class="px-3 py-2.5 text-left text-xs font-semibold text-zinc-700 uppercase tracking-wider">Status</th>
-                    @endif
+                        <th scope="col" style="width: 7%;"
+                            class="px-1 py-2.5 text-center text-[11px] font-semibold text-zinc-700 uppercase tracking-wider">
+                            Gates NG
+                        </th>
 
-                    <th scope="col" class="px-3 py-2.5 text-right text-xs font-semibold text-zinc-500 uppercase tracking-wider w-24">Actions</th>
-                </tr>
-            </thead>
+                        <th scope="col" style="width: 6%;"
+                            class="px-1 py-2.5 text-center text-[11px] font-semibold text-zinc-700 uppercase tracking-wider">
+                            Sign
+                        </th>
+
+                        <th scope="col" style="width: 8%;"
+                            class="px-1 py-2.5 text-left text-[11px] font-semibold text-zinc-700 uppercase tracking-wider">
+                            Status
+                        </th>
+
+                        <th scope="col" style="width: 11%;"
+                            class="px-1.5 py-2.5 text-right text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                            Actions
+                        </th>
+                    </tr>
+                </thead>
 
                 <tbody class="divide-y divide-zinc-200 bg-white" wire:loading.class="opacity-50">
                     @if (!$ready)
                         {{-- Skeleton loading state --}}
                         @for ($i = 0; $i < min($perPage, 8); $i++)
                             <tr class="animate-pulse">
-                                <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-6"></div></td>
-                                @if ($showCol['document_number'])
-                                    <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-32"></div></td>
-                                @endif
-                                @if ($showCol['inspection_date'])
-                                    <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-24"></div></td>
-                                @endif
-                                @if ($showCol['shift'])
-                                    <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-12"></div></td>
-                                @endif
-                                @if ($showCol['customer'])
-                                    <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-32"></div></td>
-                                @endif
-                                @if ($showCol['machine_number'])
-                                    <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-14"></div></td>
-                                @endif
-                                @if ($showCol['part_number'])
-                                    <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-28"></div></td>
-                                @endif
-                                @if ($showCol['inspector'])
-                                    <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-20"></div></td>
-                                @endif
-                                @if ($showCol['status'])
-                                    <td class="px-3 py-2.5"><div class="h-4 bg-zinc-200 rounded w-16"></div></td>
-                                @endif
-                                <td class="px-3 py-2.5 text-right"><div class="h-6 bg-zinc-200 rounded w-14 ml-auto"></div></td>
+                                <td class="px-2 py-2.5"><div class="h-4 bg-zinc-200 rounded w-full"></div></td>
+                                <td class="px-2 py-2.5"><div class="h-4 bg-zinc-200 rounded w-full"></div></td>
+                                <td class="px-2 py-2.5"><div class="h-4 bg-zinc-200 rounded w-10"></div></td>
+                                <td class="px-2 py-2.5"><div class="h-4 bg-zinc-200 rounded w-full"></div></td>
+                                <td class="px-1.5 py-2.5"><div class="h-4 bg-zinc-200 rounded w-12"></div></td>
+                                <td class="px-1.5 py-2.5"><div class="h-4 bg-zinc-200 rounded w-16"></div></td>
+                                <td class="px-1.5 py-2.5"><div class="h-4 bg-zinc-200 rounded w-10 ml-auto"></div></td>
+                                <td class="px-1.5 py-2.5"><div class="h-4 bg-zinc-200 rounded w-10 ml-auto"></div></td>
+                                <td class="px-1.5 py-2.5"><div class="h-4 bg-zinc-200 rounded w-10 mx-auto"></div></td>
+                                <td class="px-1 py-2.5"><div class="h-4 bg-zinc-200 rounded w-12 mx-auto"></div></td>
+                                <td class="px-1.5 py-2.5"><div class="h-4 bg-zinc-200 rounded w-14"></div></td>
+                                <td class="px-2 py-2.5 text-right"><div class="h-6 bg-zinc-200 rounded w-14 ml-auto"></div></td>
                             </tr>
                         @endfor
                     @else
                         @forelse ($reports as $r)
+                            @php
+                                $row = $matrixById[$r->id] ?? [];
+                                $shiftId = (int) $r->shift;
+                                $shiftLabel = $row['shift_name'] ?? ($shiftNames[$shiftId] ?? ('Shift ' . $shiftId));
+                                $stdCycle = $row['std_cycle_time'] ?? null;
+                                $avgActualCycle = $row['avg_actual_cycle_time'] ?? null;
+                                $periodsFilled = $row['periods_filled'] ?? [];
+                                $outputQty = (int) ($row['output_quantity'] ?? 0);
+                                $rejectQty = (int) ($row['reject_quantity'] ?? 0);
+                                $rejectRate = (float) ($row['reject_rate'] ?? 0);
+                                $fpiNg = (int) ($row['fpi_ng_count'] ?? 0);
+                                $dimNg = (int) ($row['dim_ng_count'] ?? 0);
+                                $sampleNg = (int) ($row['sample_ng_count'] ?? 0);
+                                $pkgNg = (int) ($row['pkg_ng_count'] ?? 0);
+                                $gatesNg = $fpiNg + $dimNg + $sampleNg + $pkgNg;
+                                $gateTitle = "FPI NG: {$fpiNg} | Dim NG: {$dimNg} | Sampling NG: {$sampleNg} | Packaging NG: {$pkgNg}";
+                                $sigs = $row['signatures'] ?? ['inspector' => false, 'leader' => false, 'head' => false];
+                            @endphp
                             <tr class="hover:bg-zinc-50 transition" wire:key="report-{{ $r->id }}">
-                                <td class="px-3 py-2.5 text-xs font-mono font-medium text-zinc-600">{{ $r->id }}</td>
-
-                                @if ($showCol['document_number'])
-                                    <td class="px-3 py-2.5 text-xs font-mono font-semibold text-zinc-900">
-                                        <a href="{{ route('inspection-reports.show', $r->id) }}" wire:navigate class="hover:underline">
+                                {{-- 1. Document + Inspector --}}
+                                <td class="px-2 py-2.5 align-top">
+                                    @can('view', $r)
+                                        <a href="{{ route('inspection-reports.show', $r->id) }}" wire:navigate
+                                           class="block font-mono text-[11px] font-semibold text-zinc-900 hover:underline truncate"
+                                           title="{{ $r->document_number }}">
                                             {{ $r->document_number }}
                                         </a>
-                                    </td>
-                                @endif
-
-                                @if ($showCol['inspection_date'])
-                                    <td class="px-3 py-2.5 text-xs text-zinc-700 whitespace-nowrap">
-                                        {{ \Illuminate\Support\Carbon::parse($r->inspection_date)->format('Y-m-d') }}
-                                    </td>
-                                @endif
-
-                                @if ($showCol['shift'])
-                                    <td class="px-3 py-2.5 text-xs text-zinc-700 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-zinc-100 text-zinc-800">
-                                            Shift {{ $r->shift }}
+                                    @else
+                                        <span class="block font-mono text-[11px] font-semibold text-zinc-900 truncate"
+                                              title="{{ $r->document_number }}">
+                                            {{ $r->document_number }}
                                         </span>
-                                    </td>
-                                @endif
+                                    @endcan
+                                    <div class="text-[11px] text-zinc-500 truncate" title="{{ $r->inspector }}">
+                                        {{ $r->inspector ?: '-' }}
+                                    </div>
+                                </td>
 
-                                @if ($showCol['customer'])
-                                    <td class="px-3 py-2.5 text-xs text-zinc-900 font-medium">
-                                        {{ $r->customer }}
-                                    </td>
-                                @endif
+                                {{-- 2. Date & Shift --}}
+                                <td class="px-2 py-2.5 align-top whitespace-nowrap">
+                                    <div class="text-[11px] font-medium text-zinc-800">
+                                        {{ $r->inspection_date ? \Illuminate\Support\Carbon::parse($r->inspection_date)->format('Y-m-d') : '-' }}
+                                    </div>
+                                    <span class="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zinc-100 text-zinc-800 border border-zinc-200"
+                                          title="{{ $shiftLabel }}">
+                                        S{{ $shiftId }}
+                                    </span>
+                                </td>
 
-                                @if ($showCol['machine_number'])
-                                    <td class="px-3 py-2.5 text-xs font-mono text-zinc-700 whitespace-nowrap">
-                                        {{ $r->machine_number }}
-                                    </td>
-                                @endif
+                                {{-- 3. Machine --}}
+                                <td class="px-2 py-2.5 align-top font-mono text-[11px] font-medium text-zinc-800 truncate"
+                                    title="{{ $r->machine_number }}">
+                                    {{ $r->machine_number ?: '-' }}
+                                </td>
 
-                                @if ($showCol['part_number'])
-                                    <td class="px-3 py-2.5 text-xs text-zinc-700">
-                                        <div>{{ $r->part_number }}</div>
-                                        @if ($r->part_name)
-                                            <div class="text-[11px] text-zinc-400 truncate max-w-[180px]">{{ $r->part_name }}</div>
-                                        @endif
-                                    </td>
-                                @endif
+                                {{-- 4. Part / Customer --}}
+                                <td class="px-2 py-2.5 align-top">
+                                    <div class="text-[11px] font-semibold text-zinc-900 truncate"
+                                         title="{{ $r->part_name ?: $r->part_number }}">
+                                        {{ $r->part_number ?: '-' }}
+                                    </div>
+                                    <div class="text-[11px] text-zinc-500 truncate"
+                                         title="{{ $r->customer }}">
+                                        {{ $r->customer ?: '-' }}
+                                    </div>
+                                </td>
 
-                                @if ($showCol['inspector'])
-                                    <td class="px-3 py-2.5 text-xs text-zinc-700">
-                                        {{ $r->inspector }}
-                                    </td>
-                                @endif
+                                {{-- 5. Cycle (s) --}}
+                                <td class="px-1.5 py-2.5 align-top whitespace-nowrap">
+                                    <div class="text-[10px] font-mono font-medium text-zinc-800" title="Standard Cycle Time (s)">
+                                        Std {{ $stdCycle !== null ? \App\Models\Inspection\InspectionReport::formatCycleTime($stdCycle) . 's' : '-' }}
+                                    </div>
+                                    <div class="text-[10px] font-mono text-zinc-500" title="Average Actual Cycle Time (s)">
+                                        Act {{ $avgActualCycle !== null ? \App\Models\Inspection\InspectionReport::formatCycleTime($avgActualCycle) . 's' : '-' }}
+                                    </div>
+                                </td>
 
-                                @if ($showCol['status'])
-                                    <td class="px-3 py-2.5 text-xs">
-                                        @if ($r->status === 'draft')
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
-                                                Draft
+                                {{-- 6. Periods (P1-P4) --}}
+                                <td class="px-1 py-2.5 align-top">
+                                    <div class="flex items-center gap-0.5">
+                                        @foreach ([1, 2, 3, 4] as $p)
+                                            @php
+                                                $filled = in_array($p, $periodsFilled, true);
+                                            @endphp
+                                            <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded text-[9px] font-semibold border {{ $filled ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-zinc-50 text-zinc-400 border-zinc-200' }}"
+                                                  title="Period {{ $p }}: {{ $filled ? 'Filled' : 'Empty' }}">
+                                                {{ $p }}
                                             </span>
-                                        @else
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300">
-                                                Submitted
-                                            </span>
-                                        @endif
-                                    </td>
-                                @endif
+                                        @endforeach
+                                    </div>
+                                </td>
 
-                                <td class="px-3 py-2.5 text-right text-xs">
+                                {{-- 7. Output --}}
+                                <td class="px-1.5 py-2.5 align-top text-right whitespace-nowrap">
+                                    <div class="text-[11px] font-mono font-semibold text-zinc-900">
+                                        {{ number_format($outputQty) }}
+                                    </div>
+                                </td>
+
+                                {{-- 8. Reject --}}
+                                <td class="px-1.5 py-2.5 align-top text-right whitespace-nowrap">
+                                    <div class="text-[11px] font-mono font-semibold {{ $rejectQty > 0 ? 'text-rose-700' : 'text-zinc-700' }}">
+                                        {{ number_format($rejectQty) }}
+                                    </div>
+                                    <div class="text-[10px] font-mono {{ $rejectRate > 0 ? 'text-rose-600' : 'text-zinc-400' }}">
+                                        {{ number_format($rejectRate, 1) }}%
+                                    </div>
+                                </td>
+
+                                {{-- 9. Gates NG --}}
+                                <td class="px-1 py-2.5 align-top text-center whitespace-nowrap">
+                                    @if ($gatesNg > 0)
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-800 border border-rose-200"
+                                              title="{{ $gateTitle }}">
+                                            {{ $gatesNg }} NG
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                              title="{{ $gateTitle }}">
+                                            OK
+                                        </span>
+                                    @endif
+                                </td>
+
+                                {{-- 10. Sign (I/L/H) --}}
+                                <td class="px-1 py-2.5 align-top">
+                                    <div class="flex items-center justify-center gap-0.5">
+                                        @foreach (['I' => ['key' => 'inspector', 'label' => 'Inspector'], 'L' => ['key' => 'leader', 'label' => 'Leader'], 'H' => ['key' => 'head', 'label' => 'Head']] as $abbr => $meta)
+                                            @php
+                                                $signed = (bool) ($sigs[$meta['key']] ?? false);
+                                            @endphp
+                                            <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded text-[9px] font-semibold border {{ $signed ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-zinc-50 text-zinc-400 border-zinc-200' }}"
+                                                  title="{{ $meta['label'] }}: {{ $signed ? 'Signed' : 'Unsigned' }}">
+                                                {{ $abbr }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                </td>
+
+                                {{-- 11. Status --}}
+                                <td class="px-1 py-2.5 align-top whitespace-nowrap">
                                     @if ($r->status === 'draft')
-                                        <div class="inline-flex items-center gap-1.5 justify-end">
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-300">
+                                            Draft
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300">
+                                            Submitted
+                                        </span>
+                                    @endif
+                                </td>
+
+                                {{-- 12. Actions --}}
+                                <td class="px-1.5 py-2.5 align-top text-right whitespace-nowrap">
+                                    @if ($r->status === 'draft')
+                                        <div class="inline-flex items-center gap-0.5 justify-end">
                                             @can('update', $r)
                                                 <a href="{{ route('inspection-reports.edit', $r->id) }}" wire:navigate
-                                                   class="inline-flex items-center px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded text-xs transition">
+                                                   class="inline-flex items-center px-1.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold rounded text-[11px] transition">
                                                     Lanjutkan
                                                 </a>
                                             @endcan
@@ -648,19 +746,19 @@
                                                 <button type="button"
                                                         wire:click="deleteDraft({{ $r->id }})"
                                                         wire:confirm="Apakah Anda yakin ingin menghapus draft laporan {{ $r->document_number }} ini? Seluruh data yang belum disubmit akan dihapus permanen."
-                                                        class="inline-flex items-center gap-1 px-2 py-1 text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-transparent hover:border-rose-200 rounded text-xs font-semibold transition cursor-pointer"
+                                                        class="inline-flex items-center p-1 text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-transparent hover:border-rose-200 rounded transition cursor-pointer"
                                                         title="Hapus Draft">
                                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                                                     </svg>
-                                                    <span>Hapus</span>
+                                                    <span class="sr-only">Hapus</span>
                                                 </button>
                                             @endcan
                                         </div>
                                     @else
                                         @can('view', $r)
                                             <a href="{{ route('inspection-reports.show', $r->id) }}" wire:navigate
-                                               class="inline-flex items-center px-2.5 py-1 bg-zinc-100 text-zinc-800 hover:bg-zinc-200 font-semibold rounded text-xs transition">
+                                               class="inline-flex items-center px-2 py-0.5 bg-zinc-100 text-zinc-800 hover:bg-zinc-200 font-semibold rounded text-[11px] transition">
                                                 View
                                             </a>
                                         @endcan
@@ -669,7 +767,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="px-4 py-8 text-center text-sm text-zinc-500">
+                                <td colspan="12" class="px-4 py-8 text-center text-sm text-zinc-500">
                                     <svg class="mx-auto h-8 w-8 text-zinc-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                                     </svg>
