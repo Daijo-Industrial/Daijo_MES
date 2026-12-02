@@ -100,9 +100,19 @@
                 Rekap per SPK
             </button>
             <button type="button"
+                    wire:click="$set('viewMode', 'item')"
+                    style="font-size:12px; font-weight:700; padding:6px 14px; border:none; border-radius:4px; cursor:pointer; transition:all 0.15s ease; {{ $viewMode === 'item' ? 'background:#fff; color:#0F172A; box-shadow:0 1px 2px rgba(0,0,0,0.06);' : 'background:transparent; color:#64748B;' }}">
+                Rekap per Item
+            </button>
+            <button type="button"
                     wire:click="$set('viewMode', 'id')"
                     style="font-size:12px; font-weight:700; padding:6px 14px; border:none; border-radius:4px; cursor:pointer; transition:all 0.15s ease; {{ $viewMode === 'id' ? 'background:#fff; color:#0F172A; box-shadow:0 1px 2px rgba(0,0,0,0.06);' : 'background:transparent; color:#64748B;' }}">
                 Semua Baris (Per ID)
+            </button>
+            <button type="button"
+                    wire:click="$set('viewMode', 'verify')"
+                    style="font-size:12px; font-weight:700; padding:6px 14px; border:none; border-radius:4px; cursor:pointer; transition:all 0.15s ease; {{ $viewMode === 'verify' ? 'background:#0F172A; color:#fff; box-shadow:0 1px 2px rgba(0,0,0,0.06);' : 'background:transparent; color:#64748B;' }}">
+                Verifikasi SAP
             </button>
         </div>
 
@@ -249,7 +259,61 @@
                     @endforelse
                 </tbody>
             </table>
-        @else
+        @elseif($viewMode === 'item')
+            {{-- Mode: Rekap per Item (Distinct Item Code + Warehouse) --}}
+            <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;" class="table-fixed">
+                <thead>
+                    <tr style="background:#0F172A; color:#F8FAFC; text-transform:uppercase; font-size:10px; font-weight:700; letter-spacing:0.05em;">
+                        <th style="padding:10px 10px; width:5%; text-align:center;">No</th>
+                        <th style="padding:10px 10px; width:22%;">Item Code</th>
+                        <th style="padding:10px 10px; width:9%; text-align:center;">Gudang</th>
+                        <th style="padding:10px 10px; width:12%; text-align:right;">Total Qty</th>
+                        <th style="padding:10px 10px; width:28%;">SPK Terkait</th>
+                        <th style="padding:10px 10px; width:10%; text-align:center;">Batch</th>
+                        <th style="padding:10px 10px; width:14%; text-align:center;">Status SAP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($summaryData['by_item'] as $index => $row)
+                        <tr style="border-bottom:1px solid #F1F5F9;" class="hover:bg-slate-50 transition-colors">
+                            <td style="padding:10px 10px; text-align:center; color:#94A3B8; font-weight:600;">{{ $index + 1 }}</td>
+                            <td style="padding:10px 10px; font-weight:700; color:#0F172A; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $row['item_code'] }}">
+                                {{ $row['item_code'] }}
+                            </td>
+                            <td style="padding:10px 10px; text-align:center;">
+                                <span style="background:#F1F5F9; color:#334155; padding:2px 8px; border-radius:4px; font-weight:700; font-size:11px;">
+                                    {{ $row['warehouse'] }}
+                                </span>
+                            </td>
+                            <td style="padding:10px 10px; text-align:right; font-weight:700; font-size:13px; color:#0F172A;">
+                                {{ number_format($row['total_quantity']) }} <span style="font-size:10px; font-weight:600; color:#94A3B8;">pcs</span>
+                            </td>
+                            <td style="padding:10px 10px; font-family:monospace; font-size:11px; color:#475569; line-height:1.4; word-break:break-word;">
+                                {{ $row['spk_list_str'] }}
+                                <span style="display:inline-block; background:#F1F5F9; color:#334155; font-family:sans-serif; font-weight:700; font-size:10px; padding:1px 6px; border-radius:4px; margin-left:4px;">
+                                    {{ $row['spk_count'] }} SPK
+                                </span>
+                            </td>
+                            <td style="padding:10px 10px; text-align:center; font-weight:600; color:#475569;">
+                                {{ $row['batch_count'] }} batch
+                            </td>
+                            <td style="padding:10px 10px; text-align:center;">
+                                <span class="{{ $row['status_class'] }}"
+                                      style="display:inline-block; padding:3px 10px; border-radius:4px; font-size:11px; font-weight:700; border-width:1px; border-style:solid;">
+                                    {{ $row['status_label'] }}
+                                </span>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" style="padding:40px; text-align:center; color:#64748B; font-weight:600;">
+                                Tidak ada data item untuk tanggal {{ \Carbon\Carbon::parse($summaryData['target_date'])->format('d/m/Y') }}.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        @elseif($viewMode === 'id')
             {{-- Mode: Semua Baris (Per ID) --}}
             <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;" class="table-fixed">
                 <thead>
@@ -293,12 +357,193 @@
                     @endforelse
                 </tbody>
             </table>
+        @elseif($viewMode === 'verify')
+            {{-- Mode: Verifikasi Data MES vs SAP --}}
+            <div style="padding:16px; border-bottom:1px solid #E2E8F0; background:#F8FAFC;" class="no-print">
+                <div style="display:grid; grid-template-columns:2fr 1fr; gap:16px; align-items:start;">
+                    <div>
+                        <label for="sap-raw-textarea" style="display:block; font-size:11px; font-weight:700; text-transform:uppercase; color:#475569; margin-bottom:6px;">
+                            Paste Langsung Data dari SAP (Ctrl+C &rarr; Ctrl+V)
+                        </label>
+                        <textarea id="sap-raw-textarea"
+                                  wire:model="sapRawText"
+                                  rows="5"
+                                  placeholder="Copy baris dari SAP Receipt from Production lalu paste di sini...&#10;Contoh: 544	26120818	01.12.26	01.12.26	R1220910.	COVER MAIN PIPE	7.00000	FFI	Created from SPK 26037184 - MES ID: 579758"
+                                  style="width:100%; font-family:monospace; font-size:11px; padding:10px; border:1px solid #CBD5E1; border-radius:6px; background:#fff; outline:none;"></textarea>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:10px; background:#fff; border:1px solid #E2E8F0; border-radius:6px; padding:12px;">
+                        <div>
+                            <label for="sap-file-upload" style="display:block; font-size:11px; font-weight:700; text-transform:uppercase; color:#475569; margin-bottom:6px;">
+                                Atau Upload File Excel / CSV SAP
+                            </label>
+                            <input id="sap-file-upload"
+                                   type="file"
+                                   wire:model="sapFile"
+                                   accept=".xlsx,.xls,.csv,.txt,.tsv"
+                                   style="font-size:11px; width:100%;">
+                            <div wire:loading wire:target="sapFile" style="font-size:11px; color:#2563EB; font-weight:600; margin-top:4px;">
+                                Membaca file SAP...
+                            </div>
+                        </div>
+
+                        <div style="display:flex; gap:8px; margin-top:4px;">
+                            <button type="button"
+                                    wire:click="runSapVerification"
+                                    wire:loading.attr="disabled"
+                                    style="flex:1; background:#0F172A; color:#fff; border:none; padding:8px 12px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">
+                                Verifikasi Qty
+                            </button>
+                            @if($hasVerified || $sapRawText !== '')
+                                <button type="button"
+                                        wire:click="clearSapVerification"
+                                        style="background:#fff; color:#475569; border:1px solid #CBD5E1; padding:8px 12px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">
+                                    Reset
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                @if($verifyError)
+                    <div style="margin-top:10px; padding:10px 12px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; border-radius:6px; font-size:12px; font-weight:600;">
+                        {{ $verifyError }}
+                    </div>
+                @endif
+            </div>
+
+            @if($hasVerified)
+                @php
+                    $vStats = $verificationResult['stats'];
+                    $vRows = $verificationResult['rows'];
+                    $noIdRows = $verificationResult['no_id_rows'];
+                @endphp
+                {{-- Verification Stats & Filter Strip --}}
+                <div style="padding:14px 16px; border-bottom:1px solid #E2E8F0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:#fff;">
+                    <div style="display:flex; gap:18px; flex-wrap:wrap; align-items:center; font-size:12px;">
+                        <div>
+                            <span style="display:inline-block; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:700; background:#F1F5F9; color:#0F172A; border:1px solid #CBD5E1;">
+                                Mode: {{ ($verificationResult['match_mode'] ?? 'id') === 'item' ? 'Per Item Code' : 'Per MES ID' }}
+                            </span>
+                        </div>
+                        <div>
+                            <span style="color:#64748B;">Total Qty MES:</span>
+                            <strong style="color:#0F172A; font-size:14px;">{{ number_format($vStats['mes_total_qty']) }} pcs</strong>
+                        </div>
+                        <div>
+                            <span style="color:#64748B;">Total Qty SAP:</span>
+                            <strong style="color:#2563EB; font-size:14px;">{{ number_format($vStats['sap_total_qty']) }} pcs</strong>
+                        </div>
+                        <div>
+                            <span style="color:#64748B;">Selisih Total:</span>
+                            <strong style="font-size:14px; color:{{ abs($vStats['diff_total_qty']) < 0.0001 ? '#15803D' : '#B91C1C' }};">
+                                {{ $vStats['diff_total_qty'] > 0 ? '+' : '' }}{{ number_format($vStats['diff_total_qty']) }} pcs
+                            </strong>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;" class="no-print">
+                        @php
+                            $vTabs = [
+                                'all' => 'Semua (' . ($vStats['match_count'] + $vStats['mismatch_count'] + $vStats['only_mes_count'] + $vStats['only_sap_count']) . ')',
+                                'issues' => 'Bermasalah (' . ($vStats['mismatch_count'] + $vStats['only_mes_count'] + $vStats['only_sap_count']) . ')',
+                                'match' => 'Cocok (' . $vStats['match_count'] . ')',
+                                'mismatch' => 'Selisih Qty (' . $vStats['mismatch_count'] . ')',
+                                'only_mes' => 'Hanya di MES (' . $vStats['only_mes_count'] . ')',
+                                'only_sap' => 'Hanya di SAP (' . $vStats['only_sap_count'] . ')',
+                            ];
+                        @endphp
+                        @foreach($vTabs as $tabKey => $tabLabel)
+                            <button type="button"
+                                    wire:click="$set('verifyFilter', '{{ $tabKey }}')"
+                                    style="font-size:11px; font-weight:700; padding:5px 10px; border-radius:5px; cursor:pointer; border:1px solid {{ $verifyFilter === $tabKey ? '#0F172A' : '#CBD5E1' }}; background:{{ $verifyFilter === $tabKey ? '#0F172A' : '#fff' }}; color:{{ $verifyFilter === $tabKey ? '#fff' : '#334155' }};">
+                                {{ $tabLabel }}
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+
+                <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;" class="table-fixed">
+                    <thead>
+                        <tr style="background:#0F172A; color:#F8FAFC; text-transform:uppercase; font-size:10px; font-weight:700; letter-spacing:0.05em;">
+                            <th style="padding:10px 12px; width:45px; text-align:center;">No</th>
+                            <th style="padding:10px 12px; width:90px;">MES ID</th>
+                            <th style="padding:10px 12px; width:120px;">No. SPK</th>
+                            <th style="padding:10px 12px; width:160px;">Item Code</th>
+                            <th style="padding:10px 12px; width:75px; text-align:center;">Gudang</th>
+                            <th style="padding:10px 12px; width:120px;">Doc SAP</th>
+                            <th style="padding:10px 12px; width:100px; text-align:right;">Qty MES</th>
+                            <th style="padding:10px 12px; width:100px; text-align:right;">Qty SAP</th>
+                            <th style="padding:10px 12px; width:90px; text-align:right;">Selisih</th>
+                            <th style="padding:10px 12px;">Status Verifikasi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($vRows as $index => $vRow)
+                            @php
+                                $badgeBg = match($vRow['status']) {
+                                    'match' => 'background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0;',
+                                    'mismatch' => 'background:#FEF2F2; color:#991B1B; border:1px solid #FECACA;',
+                                    'only_mes' => 'background:#FFFBEB; color:#92400E; border:1px solid #FDE68A;',
+                                    default => 'background:#F1F5F9; color:#334155; border:1px solid #CBD5E1;',
+                                };
+                            @endphp
+                            <tr style="border-bottom:1px solid #F1F5F9;" class="hover:bg-slate-50 transition-colors">
+                                <td style="padding:9px 12px; text-align:center; color:#94A3B8; font-weight:600;">{{ $index + 1 }}</td>
+                                <td style="padding:9px 12px; font-family:monospace; font-weight:700; color:#0F172A;">{{ $vRow['mes_id'] !== null ? '#' . $vRow['mes_id'] : '—' }}</td>
+                                <td style="padding:9px 12px; font-family:monospace; font-weight:700; color:#0F172A;">{{ $vRow['spk_code'] }}</td>
+                                <td style="padding:9px 12px; font-weight:600; color:#334155; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $vRow['item_code'] }}">{{ $vRow['item_code'] }}</td>
+                                <td style="padding:9px 12px; text-align:center; font-weight:700; font-size:11px; color:#475569;">{{ $vRow['warehouse'] }}</td>
+                                <td style="padding:9px 12px; font-family:monospace; font-size:11px; color:#475569;">{{ $vRow['doc_nums_str'] }}</td>
+                                <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0F172A;">
+                                    {{ $vRow['mes_qty'] !== null ? number_format($vRow['mes_qty']) : '—' }}
+                                </td>
+                                <td style="padding:9px 12px; text-align:right; font-weight:700; color:#2563EB;">
+                                    {{ $vRow['sap_qty'] !== null ? number_format($vRow['sap_qty']) : '—' }}
+                                </td>
+                                <td style="padding:9px 12px; text-align:right; font-weight:700; color:{{ abs($vRow['diff']) < 0.0001 ? '#15803D' : '#B91C1C' }};">
+                                    {{ $vRow['diff'] > 0 ? '+' : '' }}{{ number_format($vRow['diff']) }}
+                                </td>
+                                <td style="padding:9px 12px;">
+                                    <span style="display:inline-block; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; {{ $badgeBg }}">
+                                        {{ $vRow['status_label'] }}
+                                    </span>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="10" style="padding:36px; text-align:center; color:#64748B; font-weight:600;">
+                                    Tidak ada baris hasil verifikasi untuk filter ini.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+
+                @if(!empty($noIdRows))
+                    <div style="padding:12px 16px; background:#FFFBEB; border-top:1px solid #FDE68A; font-size:11px; color:#92400E;">
+                        <strong>Catatan:</strong> {{ count($noIdRows) }} baris dari SAP tidak memiliki <code>MES ID</code> pada kolom Remarks (sehingga tidak bisa dicocokkan otomatis per ID).
+                    </div>
+                @endif
+            @else
+                <div style="padding:40px; text-align:center; color:#64748B; font-size:13px;">
+                    Paste tabel dari SAP Business One atau upload file Excel/CSV di atas lalu klik <strong>Verifikasi Qty</strong> untuk mencocokkan data MES tanggal <strong>{{ \Carbon\Carbon::parse($summaryData['target_date'])->format('d/m/Y') }}</strong>.
+                </div>
+            @endif
         @endif
 
         {{-- Footer Stats Bar --}}
+        @php
+            $footerDisplayCount = match ($viewMode) {
+                'spk' => count($summaryData['by_spk']),
+                'item' => count($summaryData['by_item']),
+                'verify' => $hasVerified ? count($verificationResult['rows']) : 0,
+                default => count($summaryData['by_id']),
+            };
+        @endphp
         <div style="background:#F8FAFC; border-top:1px solid #E8E4DC; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#64748B;">
             <div>
-                Menampilkan <strong>{{ count($viewMode === 'spk' ? $summaryData['by_spk'] : $summaryData['by_id']) }}</strong> data |
+                Menampilkan <strong>{{ $footerDisplayCount }}</strong> data |
                 Total: <strong>{{ number_format($summaryData['stats']['total_spk']) }} SPK</strong> /
                 <strong>{{ number_format($summaryData['stats']['total_qty']) }} pcs</strong>
             </div>

@@ -317,12 +317,20 @@
                     </label>
                     <select id="next_item_code" class="border border-gray-300 rounded-xl p-2 w-full text-xs shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
                         <option value="">-- Pilih Item Code --</option>
+                        <option value="NON-SCHEDULE" id="optNonSchedule" class="hidden">-- Tanpa Schedule (Perbaikan Umum / Non-Produksi) --</option>
                         @foreach($todayitems as $item)
                             <option value="{{ $item->item_code }}" {{ $item->item_code === $defaultNextItemCode ? 'selected' : '' }}>
                                 {{ $item->item_code }} - Shift {{ $item->shift }}
                             </option>
                         @endforeach
                     </select>
+                </div>
+
+                <div id="repairProblemContainer" class="mt-3 hidden">
+                    <label for="repair_start_problem" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                        Alasan Maintenance / Masalah Mesin:
+                    </label>
+                    <input type="text" id="repair_start_problem" class="border border-gray-300 rounded-xl p-2 w-full text-xs shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Perbaikan motor hidrolik, ganti heater, dll.">
                 </div>
 
 
@@ -2096,6 +2104,8 @@
             $(document).on('click', '#startMouldChange', function () {
                 $('#nikModal').removeClass('hidden').attr('data-action', 'mould');
                 $('#nextItemCodeContainer').removeClass('hidden');
+                $('#optNonSchedule').addClass('hidden');
+                $('#repairProblemContainer').addClass('hidden');
                 $('#nextItemCodeLabel').text('Pilih Item Code Selanjutnya:');
                 $('#next_item_code').val('{{ $defaultNextItemCode }}');
                 $('#setupMolderSelectContainer').removeClass('hidden');
@@ -2111,6 +2121,8 @@
             $(document).on('click', '#startAdjustMachine', function () {
                 $('#nikModal').removeClass('hidden').attr('data-action', 'adjust');
                 $('#nextItemCodeContainer').removeClass('hidden');
+                $('#optNonSchedule').addClass('hidden');
+                $('#repairProblemContainer').addClass('hidden');
                 $('#nextItemCodeLabel').text('Pilih Item Code:');
                 @if($itemCode)
                     $('#next_item_code').val('{{ $itemCode }}');
@@ -2130,11 +2142,16 @@
             $(document).on('click', '#startRepairMachine', function () {
                 $('#nikModal').removeClass('hidden').attr('data-action', 'repair');
                 $('#nextItemCodeContainer').removeClass('hidden');
-                $('#nextItemCodeLabel').text('Pilih Item Code:');
+                $('#optNonSchedule').removeClass('hidden');
+                $('#repairProblemContainer').removeClass('hidden');
+                $('#repair_start_problem').val('');
+                $('#nextItemCodeLabel').text('Pilih Item Code (Opsional / Tanpa Schedule):');
                 @if($itemCode)
                     $('#next_item_code').val('{{ $itemCode }}');
-                @else
+                @elseif($defaultNextItemCode)
                     $('#next_item_code').val('{{ $defaultNextItemCode }}');
+                @else
+                    $('#next_item_code').val('NON-SCHEDULE');
                 @endif
                 $('#maintenanceSelectContainer').removeClass('hidden');
                 $('#setupMolderSelectContainer').addClass('hidden');
@@ -2184,15 +2201,27 @@
                 let password = $('#password').val().trim();
                 let actionType = $('#nikModal').attr('data-action');
                 let nextItemCode = $('#next_item_code').val();
+                let repairProblem = ($('#repair_start_problem').val() || '').trim();
 
                 if (nik === '' || password === '') {
                     alert('Please enter both NIK and password.');
                     return;
                 }
 
-                if ((actionType === 'mould' || actionType === 'adjust' || actionType === 'repair') && !nextItemCode) {
+                if ((actionType === 'mould' || actionType === 'adjust') && !nextItemCode) {
                     alert('Please select item code.');
                     return;
+                }
+
+                if (actionType === 'repair') {
+                    if (!nextItemCode) {
+                        nextItemCode = 'NON-SCHEDULE';
+                    }
+                    if (nextItemCode === 'NON-SCHEDULE' && repairProblem === '') {
+                        alert('Silakan isi alasan maintenance / masalah mesin.');
+                        $('#repair_start_problem').focus();
+                        return;
+                    }
                 }
 
                 $.ajax({
@@ -2210,7 +2239,7 @@
                         } else if (actionType === 'adjust') {
                             startAdjustMachine(verifiedUser.name, nextItemCode);
                         } else if (actionType === 'repair') {
-                            startRepairMachine(verifiedUser.name, nextItemCode);
+                            startRepairMachine(verifiedUser.name, nextItemCode, repairProblem);
                         }
                     },
                     error: function (xhr) {
@@ -2324,12 +2353,12 @@
             });
 
             // Start Repair Machine Process
-            function startRepairMachine(picName, nextItemCode) {
+            function startRepairMachine(picName, nextItemCode, problem = '') {
                 $.ajax({
                     url: "{{ route('repair.machine.start') }}",
                     type: "POST",
                     headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-                    data: { pic_name: picName, item_code: nextItemCode },
+                    data: { pic_name: picName, item_code: nextItemCode, problem: problem },
                     success: function (response) {
                         alert(response.message);
                         localStorage.setItem('repairMachineOperator', JSON.stringify(response.operator));
@@ -4005,47 +4034,33 @@
                 </div>
 
                 <!-- Bottom Signatures & Time -->
-                <div class="mt-6 pt-6 border-t border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-2xl">
+                <div class="mt-6 pt-6 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-2xl">
                     <div>
-                        <label class="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                        <label for="maintPreparedBy" class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">
                             Prepared BY (PIC Maintenance) <span class="text-red-500">*</span>
                         </label>
-                        <input 
-                            type="text" 
-                            id="maintPreparedBy" 
-                            name="prepared_by" 
-                            required 
-                            placeholder="Ketik Nama PIC..." 
-                            oninput="this.value = this.value.toUpperCase()"
-                            class="w-full px-3 py-2 text-xs font-bold uppercase rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"
-                        >
-                        <span class="text-[9px] text-gray-400 italic">Otomatis CAPS LOCK</span>
+                        <select id="maintPreparedBy"
+                                name="prepared_by"
+                                required
+                                class="w-full px-3 py-2 text-xs font-bold uppercase rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                            <option value="">-- Pilih Nama Maintenance --</option>
+                            @foreach($maintenanceOperators as $maint)
+                                <option value="{{ strtoupper($maint->name) }}">
+                                    {{ strtoupper($maint->name) }}
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
-                            Approved BY (Atasan)
-                        </label>
-                        <input 
-                            type="text" 
-                            id="maintApprovedBy" 
-                            name="approved_by" 
-                            placeholder="Ketik Nama Atasan..." 
-                            oninput="this.value = this.value.toUpperCase()"
-                            class="w-full px-3 py-2 text-xs font-bold uppercase rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"
-                        >
-                        <span class="text-[9px] text-gray-400 italic">Otomatis CAPS LOCK</span>
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] font-black uppercase tracking-wider text-gray-500 mb-1">
+                        <label for="maintCheckTime" class="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">
                             Jam Pengecekan
                         </label>
                         <input 
                             type="time" 
                             id="maintCheckTime" 
                             name="check_time" 
-                            class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+                            class="w-full px-3 py-2 text-xs font-bold rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
                         >
                     </div>
                 </div>
@@ -4154,15 +4169,24 @@ document.addEventListener('DOMContentLoaded', function() {
                 const now = new Date();
                 const defaultTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
 
-                document.getElementById('maintPreparedBy').value = header ? (header.prepared_by || '') : '';
-                document.getElementById('maintApprovedBy').value = header ? (header.approved_by || '') : '';
+                const preparedSelect = document.getElementById('maintPreparedBy');
+                const savedPrepared = header && header.prepared_by ? header.prepared_by.toUpperCase().trim() : '';
+                if (preparedSelect) {
+                    if (savedPrepared && !Array.from(preparedSelect.options).some(o => o.value === savedPrepared)) {
+                        const opt = document.createElement('option');
+                        opt.value = savedPrepared;
+                        opt.textContent = savedPrepared;
+                        preparedSelect.appendChild(opt);
+                    }
+                    preparedSelect.value = savedPrepared;
+                }
                 document.getElementById('maintCheckTime').value = header ? (header.check_time || defaultTime) : defaultTime;
 
                 if (data.is_filled) {
                     alertEl.className = 'mb-6 p-4 rounded-2xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-between';
                     alertEl.innerHTML = `
                         <div class="flex items-center gap-2">
-                            <span>✅ Checklist hari ini (${data.display_date}) sudah terisi. Anda dapat mengedit & menyimpan ulang.</span>
+                            <span>Checklist hari ini (${data.display_date}) sudah terisi. Anda dapat mengedit &amp; menyimpan ulang.</span>
                         </div>
                     `;
                     alertEl.classList.remove('hidden');
@@ -4170,13 +4194,16 @@ document.addEventListener('DOMContentLoaded', function() {
                     alertEl.className = 'mb-6 p-4 rounded-2xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-between';
                     alertEl.innerHTML = `
                         <div class="flex items-center gap-2">
-                            <span>⚠️ Checklist hari ini (${data.display_date}) belum terisi. Silakan lengkapi form di bawah ini.</span>
+                            <span>Checklist hari ini (${data.display_date}) belum terisi. Silakan lengkapi form di bawah ini.</span>
                         </div>
                     `;
                     alertEl.classList.remove('hidden');
                 }
 
-                renderItems(data.items, detailsMap);
+                renderItems(data.items, detailsMap, {
+                    weekly_required: !!data.weekly_required,
+                    two_weeks_required: !!data.two_weeks_required
+                });
             })
             .catch(err => {
                 console.error(err);
@@ -4184,11 +4211,29 @@ document.addEventListener('DOMContentLoaded', function() {
             });
     }
 
-    function renderItems(items, detailsMap) {
+    window.toggleMaintRemark = function(itemId, show) {
+        const container = document.getElementById(`maintRemarkBox_${itemId}`);
+        if (!container) return;
+        if (show) {
+            container.classList.remove('hidden');
+        } else {
+            container.classList.add('hidden');
+        }
+    };
+
+    function escapeHtmlAttr(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function renderItems(items, detailsMap, scheduleMeta = {}) {
         const periods = ['Daily', 'Weekly', 'Two weeks'];
         const periodBadges = {
             'Daily': 'bg-blue-100 text-blue-800 border-blue-200',
-            'Weekly': 'bg-purple-100 text-purple-800 border-purple-200',
+            'Weekly': 'bg-slate-200 text-slate-800 border-slate-300',
             'Two weeks': 'bg-orange-100 text-orange-800 border-orange-200',
         };
 
@@ -4198,13 +4243,25 @@ document.addEventListener('DOMContentLoaded', function() {
             const periodItems = items.filter(i => i.period === p);
             if (periodItems.length === 0) return;
 
+            const isWeeklyReq = (p === 'Weekly' && scheduleMeta.weekly_required);
+            const isTwoWeeksReq = (p === 'Two weeks' && scheduleMeta.two_weeks_required);
+            const isMandatoryPeriod = (p === 'Daily' || isWeeklyReq || isTwoWeeksReq);
+
+            let mandatoryBadge = '';
+            if (isWeeklyReq) {
+                mandatoryBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">WAJIB HARI SENIN</span>`;
+            } else if (isTwoWeeksReq) {
+                mandatoryBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">WAJIB TGL 1 / 15 / 28</span>`;
+            }
+
             html += `
                 <div class="border border-gray-200 rounded-2xl overflow-hidden bg-white shadow-2xs mb-4">
-                    <div class="bg-gray-100/80 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between">
-                        <span class="text-xs font-black uppercase tracking-wider text-gray-700 flex items-center gap-2">
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-black border ${periodBadges[p] || 'bg-gray-100'}">${p}</span>
+                    <div class="bg-gray-100/80 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-xs font-bold uppercase tracking-wider text-gray-700 flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${periodBadges[p] || 'bg-gray-100'}">${p}</span>
                             <span>Pengecekan ${p} (${periodItems.length} Item)</span>
                         </span>
+                        ${mandatoryBadge}
                     </div>
                     <div class="divide-y divide-gray-100 text-xs">
             `;
@@ -4212,11 +4269,13 @@ document.addEventListener('DOMContentLoaded', function() {
             periodItems.forEach((item) => {
                 const detail = detailsMap[item.id];
                 const isNonDaily = (item.period === 'Weekly' || item.period === 'Two weeks');
-                const savedVal = detail ? detail.value : (item.input_type === 'numeric' ? '' : (isNonDaily ? '-' : 'OK'));
-                
+                const savedVal = detail ? detail.value : (item.input_type === 'numeric' ? '' : (isNonDaily ? (isMandatoryPeriod ? '' : '-') : 'OK'));
+                const savedRemark = detail && detail.remarks ? detail.remarks : '';
+                const isNgInitial = (savedVal === 'NG') || (detail && detail.is_normal === false) || savedRemark !== '';
+
                 let inputHtml = '';
                 if (item.input_type === 'ok_ng') {
-                    if (isNonDaily) {
+                    if (isNonDaily && !isMandatoryPeriod) {
                         const isSkip = (!detail && savedVal === '-') || savedVal === '-';
                         const isOk = (savedVal === 'OK');
                         const isNg = (savedVal === 'NG');
@@ -4224,39 +4283,40 @@ document.addEventListener('DOMContentLoaded', function() {
                         inputHtml = `
                             <div class="flex items-center gap-1.5">
                                 <label class="inline-flex items-center cursor-pointer">
-                                    <input type="radio" name="items[${item.id}][value]" value="-" ${isSkip ? 'checked' : ''} class="peer sr-only">
-                                    <span class="px-3 py-1.5 rounded-xl border text-xs font-black transition-all peer-checked:bg-slate-600 peer-checked:text-white peer-checked:border-slate-600 bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100">
+                                    <input type="radio" name="items[${item.id}][value]" value="-" ${isSkip ? 'checked' : ''} onchange="toggleMaintRemark(${item.id}, false)" class="peer sr-only">
+                                    <span class="px-3 py-1.5 rounded-xl border text-xs font-bold transition-all peer-checked:bg-slate-600 peer-checked:text-white peer-checked:border-slate-600 bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100">
                                         - (Lewati)
                                     </span>
                                 </label>
                                 <label class="inline-flex items-center cursor-pointer">
-                                    <input type="radio" name="items[${item.id}][value]" value="OK" ${isOk ? 'checked' : ''} class="peer sr-only">
-                                    <span class="px-3 py-1.5 rounded-xl border text-xs font-black transition-all peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100">
-                                        ✓ OK
+                                    <input type="radio" name="items[${item.id}][value]" value="OK" ${isOk ? 'checked' : ''} onchange="toggleMaintRemark(${item.id}, false)" class="peer sr-only">
+                                    <span class="px-3 py-1.5 rounded-xl border text-xs font-bold transition-all peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100">
+                                        OK
                                     </span>
                                 </label>
                                 <label class="inline-flex items-center cursor-pointer">
-                                    <input type="radio" name="items[${item.id}][value]" value="NG" ${isNg ? 'checked' : ''} class="peer sr-only">
-                                    <span class="px-3 py-1.5 rounded-xl border text-xs font-black transition-all peer-checked:bg-red-600 peer-checked:text-white peer-checked:border-red-600 bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100">
-                                        ✕ NG
+                                    <input type="radio" name="items[${item.id}][value]" value="NG" ${isNg ? 'checked' : ''} onchange="toggleMaintRemark(${item.id}, true)" class="peer sr-only">
+                                    <span class="px-3 py-1.5 rounded-xl border text-xs font-bold transition-all peer-checked:bg-red-600 peer-checked:text-white peer-checked:border-red-600 bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100">
+                                        NG
                                     </span>
                                 </label>
                             </div>
                         `;
                     } else {
-                        const isOk = (savedVal === 'OK' || savedVal === '' || !detail);
+                        const isOk = isNonDaily ? (savedVal === 'OK') : (savedVal === 'OK' || savedVal === '' || !detail);
+                        const isNg = (savedVal === 'NG');
                         inputHtml = `
                             <div class="flex items-center gap-2">
                                 <label class="inline-flex items-center cursor-pointer">
-                                    <input type="radio" name="items[${item.id}][value]" value="OK" ${isOk ? 'checked' : ''} class="peer sr-only">
-                                    <span class="px-4 py-1.5 rounded-xl border text-xs font-black transition-all peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100">
-                                        ✓ OK
+                                    <input type="radio" name="items[${item.id}][value]" value="OK" ${isOk ? 'checked' : ''} ${isNonDaily ? 'required' : ''} onchange="toggleMaintRemark(${item.id}, false)" class="peer sr-only">
+                                    <span class="px-4 py-1.5 rounded-xl border text-xs font-bold transition-all peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100">
+                                        OK
                                     </span>
                                 </label>
                                 <label class="inline-flex items-center cursor-pointer">
-                                    <input type="radio" name="items[${item.id}][value]" value="NG" ${!isOk ? 'checked' : ''} class="peer sr-only">
-                                    <span class="px-4 py-1.5 rounded-xl border text-xs font-black transition-all peer-checked:bg-red-600 peer-checked:text-white peer-checked:border-red-600 bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100">
-                                        ✕ NG
+                                    <input type="radio" name="items[${item.id}][value]" value="NG" ${isNg ? 'checked' : ''} ${isNonDaily ? 'required' : ''} onchange="toggleMaintRemark(${item.id}, true)" class="peer sr-only">
+                                    <span class="px-4 py-1.5 rounded-xl border text-xs font-bold transition-all peer-checked:bg-red-600 peer-checked:text-white peer-checked:border-red-600 bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100">
+                                        NG
                                     </span>
                                 </label>
                             </div>
@@ -4269,13 +4329,13 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <input 
                                     type="text" 
                                     name="items[${item.id}][value]" 
-                                    value="${savedVal}" 
+                                    value="${escapeHtmlAttr(savedVal)}" 
                                     placeholder="Nilai..." 
                                     required
-                                    oninput="validateNumericInput(this, '${item.item_name}')"
-                                    class="w-32 px-3 py-1.5 rounded-xl border border-gray-300 font-bold text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+                                    oninput="validateNumericInput(this, '${escapeHtmlAttr(item.item_name)}'); toggleMaintRemark(${item.id}, this.classList.contains('border-red-500'));"
+                                    class="w-32 px-3 py-1.5 rounded-xl border border-gray-300 font-bold text-xs focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
                                 >
-                                <span class="bg-gray-100 text-gray-700 font-black text-xs px-2.5 py-1 rounded-lg border border-gray-200">${item.unit || ''}</span>
+                                <span class="bg-gray-100 text-gray-700 font-bold text-xs px-2.5 py-1 rounded-lg border border-gray-200">${item.unit || ''}</span>
                             </div>
                             <span class="numeric-hint-tag text-[10px] font-bold text-gray-400">Standar: ${item.standard}</span>
                         </div>
@@ -4283,18 +4343,27 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 html += `
-                    <div class="p-3 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-gray-50/50 transition-colors ${isNonDaily && savedVal === '-' ? 'opacity-75' : ''}">
-                        <div class="flex-1">
-                            <div class="flex items-center gap-2">
-                                <span class="font-black text-gray-400 text-[10px] w-5">${item.sort_order}.</span>
-                                <span class="font-bold text-gray-800 text-xs">${item.item_name}</span>
+                    <div class="p-3 hover:bg-gray-50/50 transition-colors ${isNonDaily && savedVal === '-' ? 'opacity-75' : ''}">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-gray-400 text-[10px] w-5">${item.sort_order}.</span>
+                                    <span class="font-bold text-gray-800 text-xs">${item.item_name}</span>
+                                </div>
+                                <div class="ml-7 text-[10px] text-gray-400 font-medium">
+                                    Standar: <span class="text-gray-600 font-semibold">${item.standard}</span> | Kriteria: <span class="text-gray-600 font-semibold">${item.kriteria}</span>
+                                </div>
                             </div>
-                            <div class="ml-7 text-[10px] text-gray-400 font-medium">
-                                Standar: <span class="text-gray-600 font-semibold">${item.standard}</span> | Kriteria: <span class="text-gray-600 font-semibold">${item.kriteria}</span>
+                            <div class="ml-7 md:ml-0">
+                                ${inputHtml}
                             </div>
                         </div>
-                        <div class="ml-7 md:ml-0">
-                            ${inputHtml}
+                        <div id="maintRemarkBox_${item.id}" class="mt-2 ml-7 ${isNgInitial ? '' : 'hidden'}">
+                            <input type="text"
+                                   name="items[${item.id}][remarks]"
+                                   value="${escapeHtmlAttr(savedRemark)}"
+                                   placeholder="Tulis remark / catatan kondisi NG untuk ${escapeHtmlAttr(item.item_name)}..."
+                                   class="w-full px-3 py-1.5 text-xs rounded-lg border border-rose-300 bg-rose-50/50 text-slate-800 focus:outline-none focus:ring-1 focus:ring-rose-500">
                         </div>
                     </div>
                 `;
@@ -4315,13 +4384,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const submitBtn = document.getElementById('btnSaveMaintChecklist');
             submitBtn.disabled = true;
-            submitBtn.innerHTML = `<span>⏳ Menyimpan...</span>`;
+            submitBtn.innerHTML = `<span>Menyimpan...</span>`;
 
             const formData = new FormData(form);
             const payload = {
                 machine_id: machineId,
                 prepared_by: formData.get('prepared_by'),
-                approved_by: formData.get('approved_by'),
                 check_time: formData.get('check_time'),
                 items: {}
             };
@@ -4330,15 +4398,23 @@ document.addEventListener('DOMContentLoaded', function() {
             radioChecked.forEach(radio => {
                 const match = radio.name.match(/items\[(\d+)\]\[value\]/);
                 if (match) {
-                    payload.items[match[1]] = radio.value;
+                    payload.items[match[1]] = { value: radio.value, remarks: '' };
                 }
             });
 
-            const textInputs = form.querySelectorAll('input[type="text"][name^="items"]');
+            const textInputs = form.querySelectorAll('input[type="text"][name^="items"][name$="[value]"]');
             textInputs.forEach(input => {
                 const match = input.name.match(/items\[(\d+)\]\[value\]/);
                 if (match) {
-                    payload.items[match[1]] = input.value;
+                    payload.items[match[1]] = { value: input.value, remarks: '' };
+                }
+            });
+
+            const remarkInputs = form.querySelectorAll('input[type="text"][name^="items"][name$="[remarks]"]');
+            remarkInputs.forEach(input => {
+                const match = input.name.match(/items\[(\d+)\]\[remarks\]/);
+                if (match && payload.items[match[1]]) {
+                    payload.items[match[1]].remarks = input.value;
                 }
             });
 

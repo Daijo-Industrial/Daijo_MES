@@ -1677,14 +1677,15 @@ class DashboardController extends Controller
         $request->validate([
             'pic_name' => 'required|string|max:255',
             'item_code' => 'nullable|string|max:255',
+            'problem' => 'nullable|string|max:500',
         ]);
 
         $currentItemCode = MachineJob::where('user_id', $userId)->value('item_code');
         $operatorUser = OperatorUser::where('name', $request->pic_name)->first();
 
-        $nextItemCode = $request->item_code;
+        $nextItemCode = $request->item_code ? trim((string) $request->item_code) : null;
 
-        if (! $nextItemCode) {
+        if ($nextItemCode !== 'NON-SCHEDULE' && ! $nextItemCode) {
             if ($currentItemCode) {
                 $nextItemCode = $currentItemCode;
             } else {
@@ -1719,7 +1720,7 @@ class DashboardController extends Controller
                             ->orderBy('start_time', 'asc')
                             ->value('item_code');
 
-                        $nextItemCode = $undoneItem ?? null;
+                        $nextItemCode = $undoneItem ?? 'NON-SCHEDULE';
                     }
                 }
             }
@@ -1753,6 +1754,9 @@ class DashboardController extends Controller
 
         if (\Illuminate\Support\Facades\Schema::hasColumn('repair_machine_logs', 'item_code')) {
             $logData['item_code'] = $nextItemCode;
+        }
+        if ($request->filled('problem') && \Illuminate\Support\Facades\Schema::hasColumn('repair_machine_logs', 'problem')) {
+            $logData['problem'] = trim((string) $request->problem);
         }
 
         $repairmachine = RepairMachineLog::create($logData);
