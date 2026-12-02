@@ -151,8 +151,25 @@ class OperatorUserController extends Controller
     public function index()
     {
         $users = OperatorUser::orderBy('name')->get();
+        $trashedUsers = OperatorUser::onlyTrashed()->orderBy('name')->get();
 
-        return view('operator.index', compact('users'));
+        return view('operator.index', compact('users', 'trashedUsers'));
+    }
+
+    public function destroy(int $id)
+    {
+        $operator = OperatorUser::findOrFail($id);
+        $operator->delete();
+
+        return back()->with('success', "Operator {$operator->name} berhasil dinonaktifkan (soft delete).");
+    }
+
+    public function restore(int $id)
+    {
+        $operator = OperatorUser::onlyTrashed()->findOrFail($id);
+        $operator->restore();
+
+        return back()->with('success', "Operator {$operator->name} berhasil diaktifkan kembali.");
     }
 
     public function updateProfilePicture(Request $request)

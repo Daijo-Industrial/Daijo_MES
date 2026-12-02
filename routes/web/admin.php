@@ -44,6 +44,8 @@ Route::get('/operator-users/show-all', [OperatorUserController::class, 'showAllO
 Route::get('/operator/create', [OperatorUserController::class, 'createOperator'])->name('operator.create');
 Route::post('/operator/store', [OperatorUserController::class, 'storeOperator'])->name('operator.store');
 Route::put('/operator/update-profile-picture', [OperatorUserController::class, 'updateProfilePicture'])->name('operator.updateProfilePicture');
+Route::delete('/operator-users/{id}', [OperatorUserController::class, 'destroy'])->name('operator.destroy');
+Route::post('/operator-users/{id}/restore', [OperatorUserController::class, 'restore'])->name('operator.restore');
 Route::get('/operator-users', [OperatorUserController::class, 'index'])->name('operator.index');
 
 Route::get('/external-users', [UpdateDailyController::class, 'getUsers']);
