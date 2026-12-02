@@ -968,7 +968,7 @@ class InspectionFormTest extends TestCase
         session()->flush();
 
         Livewire::actingAs($this->user)
-            ->test(InspectionForm::class, ['report' => $report->id])
+            ->test(InspectionForm::class, ['report' => $report])
             ->assertOk()
             ->assertSet('inspection_report_document_number', 'INSP-RESUME-001');
 

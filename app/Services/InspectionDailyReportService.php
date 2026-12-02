@@ -137,18 +137,24 @@ class InspectionDailyReportService
      *
      * @param array<int, string> $availableDates
      */
+    public function getCurrentProductionDate(): string
+    {
+        $timezone = $this->getMesTimezone();
+        $now = Carbon::now($timezone);
+        $cutoffTime = $this->getDayCutoffTime();
+
+        return $now->format('H:i') < $cutoffTime
+            ? $now->copy()->subDay()->toDateString()
+            : $now->toDateString();
+    }
+
     public function resolveInitialDate(array $availableDates): string
     {
         if (empty($availableDates)) {
             return '';
         }
 
-        $timezone = $this->getMesTimezone();
-        $now = Carbon::now($timezone);
-        $cutoffTime = $this->getDayCutoffTime();
-        $currentProductionDate = $now->format('H:i') < $cutoffTime
-            ? $now->copy()->subDay()->toDateString()
-            : $now->toDateString();
+        $currentProductionDate = $this->getCurrentProductionDate();
 
         if (in_array($currentProductionDate, $availableDates, true)) {
             return $currentProductionDate;
@@ -336,6 +342,104 @@ class InspectionDailyReportService
         }
 
         return $inspDate;
+    }
+
+    /**
+     * Filter an InspectionReport query by MES production date range, accounting for overnight shifts.
+     *
+     * @param Builder<InspectionReport> $query
+     */
+    public function applyProductionDateRangeFilter(Builder $query, string $dateFrom, string $dateTo): void
+    {
+        if ($dateFrom === '' && $dateTo === '') {
+            return;
+        }
+
+        $overnightIds = $this->getOvernightShiftIds();
+
+        if (empty($overnightIds)) {
+            $query
+                ->when($dateFrom !== '', fn (Builder $q) => $q->whereDate('inspection_reports.inspection_date', '>=', $dateFrom))
+                ->when($dateTo !== '', fn (Builder $q) => $q->whereDate('inspection_reports.inspection_date', '<=', $dateTo));
+
+            return;
+        }
+
+        $boundaryDates = [];
+        if ($dateFrom !== '') {
+            $boundaryDates[] = $dateFrom;
+        }
+        if ($dateTo !== '') {
+            $boundaryDates[] = Carbon::parse($dateTo)->addDay()->toDateString();
+        }
+        $boundaryDates = array_values(array_unique($boundaryDates));
+
+        $matchingBoundaryIds = InspectionReport::query()
+            ->select(['id', 'document_number', 'inspection_date', 'shift', 'created_at'])
+            ->whereIn('shift', $overnightIds)
+            ->where(function (Builder $q) use ($boundaryDates): void {
+                foreach ($boundaryDates as $bDate) {
+                    $q->orWhereDate('inspection_date', $bDate);
+                }
+            })
+            ->with(['detailInspectionReports' => fn ($q) => $q->select(['id', 'inspection_report_document_number', 'period', 'start_datetime'])->orderBy('period')])
+            ->get()
+            ->filter(function (InspectionReport $report) use ($dateFrom, $dateTo): bool {
+                $prodDate = $this->resolveProductionDate($report);
+                if ($prodDate === '') {
+                    return false;
+                }
+                if ($dateFrom !== '' && $prodDate < $dateFrom) {
+                    return false;
+                }
+                if ($dateTo !== '' && $prodDate > $dateTo) {
+                    return false;
+                }
+
+                return true;
+            })
+            ->pluck('id')
+            ->all();
+
+        $query->where(function (Builder $q) use ($dateFrom, $dateTo, $overnightIds, $boundaryDates, $matchingBoundaryIds): void {
+            // Non-overnight shifts use inspection_date directly
+            $q->where(function (Builder $std) use ($dateFrom, $dateTo, $overnightIds): void {
+                $std->whereNotIn('inspection_reports.shift', $overnightIds)
+                    ->when($dateFrom !== '', fn (Builder $sub) => $sub->whereDate('inspection_reports.inspection_date', '>=', $dateFrom))
+                    ->when($dateTo !== '', fn (Builder $sub) => $sub->whereDate('inspection_reports.inspection_date', '<=', $dateTo));
+            });
+
+            // Overnight shifts: interior dates (always in range) + resolved boundary IDs
+            $q->orWhere(function (Builder $ov) use ($dateFrom, $dateTo, $overnightIds, $boundaryDates, $matchingBoundaryIds): void {
+                $ov->whereIn('inspection_reports.shift', $overnightIds)
+                    ->where(function (Builder $inner) use ($dateFrom, $dateTo, $boundaryDates, $matchingBoundaryIds): void {
+                        $hasInterior = false;
+
+                        if ($dateFrom !== '' && $dateTo !== '') {
+                            if ($dateFrom < $dateTo) {
+                                $hasInterior = true;
+                                $inner->where(function (Builder $range) use ($dateFrom, $dateTo): void {
+                                    $range->whereDate('inspection_reports.inspection_date', '>', $dateFrom)
+                                        ->whereDate('inspection_reports.inspection_date', '<=', $dateTo);
+                                });
+                            }
+                        } else {
+                            $hasInterior = true;
+                            $inner->where(function (Builder $range) use ($dateFrom, $dateTo): void {
+                                $range->when($dateFrom !== '', fn (Builder $sub) => $sub->whereDate('inspection_reports.inspection_date', '>', $dateFrom))
+                                    ->when($dateTo !== '', fn (Builder $sub) => $sub->whereDate('inspection_reports.inspection_date', '<=', $dateTo));
+                            });
+                        }
+
+                        if (! empty($matchingBoundaryIds)) {
+                            $method = $hasInterior ? 'orWhereIn' : 'whereIn';
+                            $inner->{$method}('inspection_reports.id', $matchingBoundaryIds);
+                        } elseif (! $hasInterior) {
+                            $inner->whereRaw('1 = 0');
+                        }
+                    });
+            });
+        });
     }
 
     /**

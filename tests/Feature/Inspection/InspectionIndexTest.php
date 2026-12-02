@@ -148,10 +148,12 @@ class InspectionIndexTest extends TestCase
 
     public function test_filter_bar_progressive_disclosure_and_batch_apply(): void
     {
+        $prodDate = app(\App\Services\InspectionDailyReportService::class)->getCurrentProductionDate();
+
         InspectionReport::create([
             'document_number' => 'INSP-SHIFT-1',
             'customer' => 'Customer A',
-            'inspection_date' => '2026-11-01',
+            'inspection_date' => $prodDate,
             'part_number' => 'PART-A',
             'part_name' => 'Part A',
             'weight' => 10.0,
@@ -169,7 +171,7 @@ class InspectionIndexTest extends TestCase
         InspectionReport::create([
             'document_number' => 'INSP-SHIFT-2',
             'customer' => 'Customer B',
-            'inspection_date' => '2026-11-01',
+            'inspection_date' => $prodDate,
             'part_number' => 'PART-B',
             'part_name' => 'Part B',
             'weight' => 10.0,
@@ -184,11 +186,11 @@ class InspectionIndexTest extends TestCase
             'status' => 'draft',
         ]);
 
-        // 1. Initially both current-month reports are visible (default preset: this_month)
+        // 1. Initially both today's production-day reports are visible (default preset: today)
         $test = Livewire::actingAs($this->user)
             ->test(InspectionIndex::class)
             ->call('loadData')
-            ->assertSet('preset', 'this_month')
+            ->assertSet('preset', 'today')
             ->assertSee('INSP-SHIFT-1')
             ->assertSee('INSP-SHIFT-2');
 
@@ -203,66 +205,158 @@ class InspectionIndexTest extends TestCase
             ->assertSee('INSP-SHIFT-1')
             ->assertSee('INSP-SHIFT-2');
 
-        // 4. Test Quick Date Presets & Reset back to this_month
+        // 4. Test Quick Date Presets & Reset back to today
         $test->call('setPreset', 'all')
             ->call('applyFilters')
             ->assertSet('preset', 'all')
             ->call('clearFilters')
-            ->assertSet('preset', 'this_month')
+            ->assertSet('preset', 'today')
             ->call('removeFilter', 'date')
             ->assertSet('preset', 'all');
     }
 
-    public function test_default_preset_is_this_month_and_filters_out_previous_month(): void
+    public function test_default_preset_is_today_and_covers_all_shift_windows(): void
     {
-        InspectionReport::create([
-            'document_number' => 'INSP-CURR-MONTH',
-            'customer' => 'Customer A',
-            'inspection_date' => now()->toDateString(),
-            'part_number' => 'PART-CURR',
-            'part_name' => 'Current Month Part',
-            'weight' => 10.0,
-            'weight_uom' => 'g',
-            'material' => 'PP',
-            'color' => 'BLACK',
-            'tool_number_or_cav_number' => '1',
-            'machine_number' => 'MC-01',
-            'shift' => 1,
-            'operator' => 'Op1',
-            'inspector' => 'Insp1',
-            'status' => 'submitted',
-        ]);
+        Carbon::setTestNow(Carbon::create(2026, 12, 2, 10, 0, 0, 'Asia/Jakarta'));
 
-        InspectionReport::create([
-            'document_number' => 'INSP-PREV-MONTH',
-            'customer' => 'Customer A',
-            'inspection_date' => now()->subMonthNoOverflow()->toDateString(),
-            'part_number' => 'PART-PREV',
-            'part_name' => 'Previous Month Part',
-            'weight' => 10.0,
-            'weight_uom' => 'g',
-            'material' => 'PP',
-            'color' => 'BLACK',
-            'tool_number_or_cav_number' => '1',
-            'machine_number' => 'MC-01',
-            'shift' => 1,
-            'operator' => 'Op1',
-            'inspector' => 'Insp1',
-            'status' => 'submitted',
-        ]);
+        try {
+            // Shift 1 on 2026-12-02 (belongs to 2026-12-02 production day)
+            InspectionReport::create([
+                'document_number' => 'INSP-TODAY-S1',
+                'customer' => 'Customer A',
+                'inspection_date' => '2026-12-02',
+                'part_number' => 'PART-CURR',
+                'part_name' => 'Current Day Shift 1',
+                'weight' => 10.0,
+                'weight_uom' => 'g',
+                'material' => 'PP',
+                'color' => 'BLACK',
+                'tool_number_or_cav_number' => '1',
+                'machine_number' => 'MC-01',
+                'shift' => 1,
+                'operator' => 'Op1',
+                'inspector' => 'Insp1',
+                'status' => 'submitted',
+            ]);
 
-        $test = Livewire::actingAs($this->user)
-            ->test(InspectionIndex::class)
-            ->call('loadData')
-            ->assertSet('preset', 'this_month')
-            ->assertSee('INSP-CURR-MONTH')
-            ->assertDontSee('INSP-PREV-MONTH');
+            // Overnight Shift 3 on 2026-12-03 02:00 (belongs to 2026-12-02 production day 07:30..07:30+1)
+            InspectionReport::create([
+                'document_number' => 'INSP-TODAY-S3',
+                'customer' => 'Customer A',
+                'inspection_date' => '2026-12-03',
+                'part_number' => 'PART-S3',
+                'part_name' => 'Current Day Shift 3',
+                'weight' => 10.0,
+                'weight_uom' => 'g',
+                'material' => 'PP',
+                'color' => 'BLACK',
+                'tool_number_or_cav_number' => '1',
+                'machine_number' => 'MC-02',
+                'shift' => 3,
+                'operator' => 'Op2',
+                'inspector' => 'Insp2',
+                'status' => 'submitted',
+            ]);
+            DetailInspectionReport::create([
+                'inspection_report_document_number' => 'INSP-TODAY-S3',
+                'document_number' => 'DTL-TODAY-S3',
+                'period' => 1,
+                'start_datetime' => '2026-12-03 02:00:00',
+                'end_datetime' => '2026-12-03 04:00:00',
+            ]);
 
-        $test->call('setPreset', 'last_month')
-            ->call('applyFilters')
-            ->assertSet('preset', 'last_month')
-            ->assertSee('INSP-PREV-MONTH')
-            ->assertDontSee('INSP-CURR-MONTH');
+            // Previous day's overnight Shift 3 on 2026-12-02 02:00 (belongs to 2026-12-01, NOT 2026-12-02)
+            InspectionReport::create([
+                'document_number' => 'INSP-YEST-S3',
+                'customer' => 'Customer A',
+                'inspection_date' => '2026-12-02',
+                'part_number' => 'PART-YEST-S3',
+                'part_name' => 'Yesterday Shift 3',
+                'weight' => 10.0,
+                'weight_uom' => 'g',
+                'material' => 'PP',
+                'color' => 'BLACK',
+                'tool_number_or_cav_number' => '1',
+                'machine_number' => 'MC-03',
+                'shift' => 3,
+                'operator' => 'Op3',
+                'inspector' => 'Insp3',
+                'status' => 'submitted',
+            ]);
+            DetailInspectionReport::create([
+                'inspection_report_document_number' => 'INSP-YEST-S3',
+                'document_number' => 'DTL-YEST-S3',
+                'period' => 1,
+                'start_datetime' => '2026-12-02 02:00:00',
+                'end_datetime' => '2026-12-02 04:00:00',
+            ]);
+
+            // Previous month report
+            InspectionReport::create([
+                'document_number' => 'INSP-PREV-MONTH',
+                'customer' => 'Customer A',
+                'inspection_date' => '2026-11-15',
+                'part_number' => 'PART-PREV',
+                'part_name' => 'Previous Month Part',
+                'weight' => 10.0,
+                'weight_uom' => 'g',
+                'material' => 'PP',
+                'color' => 'BLACK',
+                'tool_number_or_cav_number' => '1',
+                'machine_number' => 'MC-01',
+                'shift' => 1,
+                'operator' => 'Op1',
+                'inspector' => 'Insp1',
+                'status' => 'submitted',
+            ]);
+
+            // 1. Default: preset is 'today' with shiftWindow OFF (normal calendar date filter)
+            $test = Livewire::actingAs($this->user)
+                ->test(InspectionIndex::class)
+                ->call('loadData')
+                ->assertSet('preset', 'today')
+                ->assertSet('shiftWindow', false)
+                ->assertSee('INSP-TODAY-S1')
+                ->assertSee('INSP-YEST-S3')
+                ->assertDontSee('INSP-TODAY-S3')
+                ->assertDontSee('INSP-PREV-MONTH');
+
+            // 2. Toggle Shift Window ON via batch Apply Filter
+            $test->set('draftShiftWindow', true)
+                ->call('applyFilters')
+                ->assertSet('shiftWindow', true)
+                ->assertSee('Shift Window (07:30)')
+                ->assertSee('INSP-TODAY-S1')
+                ->assertSee('INSP-TODAY-S3')
+                ->assertDontSee('INSP-YEST-S3')
+                ->assertDontSee('INSP-PREV-MONTH');
+
+            // 3. Remove shift_window pill -> returns to normal calendar filter
+            $test->call('removeFilter', 'shift_window')
+                ->assertSet('shiftWindow', false)
+                ->assertSet('draftShiftWindow', false)
+                ->assertSee('INSP-TODAY-S1')
+                ->assertSee('INSP-YEST-S3')
+                ->assertDontSee('INSP-TODAY-S3');
+
+            // 4. Enable shiftWindow again then Reset via clearFilters()
+            $test->set('draftShiftWindow', true)
+                ->call('applyFilters')
+                ->assertSet('shiftWindow', true)
+                ->call('clearFilters')
+                ->assertSet('shiftWindow', false)
+                ->assertSet('draftShiftWindow', false)
+                ->assertSet('preset', 'today');
+
+            // 5. Switch to last_month
+            $test->call('setPreset', 'last_month')
+                ->call('applyFilters')
+                ->assertSet('preset', 'last_month')
+                ->assertSee('INSP-PREV-MONTH')
+                ->assertDontSee('INSP-TODAY-S1');
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_filter_by_machine_number_inspector_and_customer_dropdowns(): void
@@ -532,7 +626,7 @@ class InspectionIndexTest extends TestCase
         Livewire::actingAs($this->user)
             ->test(InspectionIndex::class)
             ->call('deleteDraft', $report->id)
-            ->assertSessionHas('success');
+            ->assertSee("Draft laporan {$docNum} berhasil dihapus.");
 
         $this->assertDatabaseMissing('inspection_reports', ['id' => $report->id]);
         $this->assertDatabaseMissing('detail_inspection_reports', ['document_number' => $detail->document_number]);
@@ -568,7 +662,7 @@ class InspectionIndexTest extends TestCase
         Livewire::actingAs($this->user)
             ->test(InspectionIndex::class)
             ->call('deleteDraft', $report->id)
-            ->assertSessionHas('error');
+            ->assertForbidden();
 
         $this->assertDatabaseHas('inspection_reports', ['id' => $report->id]);
     }
@@ -613,10 +707,68 @@ class InspectionIndexTest extends TestCase
 
         Livewire::actingAs($operator)
             ->test(InspectionIndex::class)
-            ->call('deleteDraft', $report->id)
             ->assertForbidden();
 
         $this->assertDatabaseHas('inspection_reports', ['id' => $report->id]);
+    }
+
+    public function test_read_only_user_can_view_and_export_but_cannot_create_or_delete_reports(): void
+    {
+        $viewerRole = Role::firstOrCreate(['name' => 'VIEWER']);
+        $viewerRole->givePermission('view-quality-links');
+        $viewer = User::factory()->create([
+            'role_id' => $viewerRole->id,
+            'email_verified_at' => now(),
+        ]);
+
+        $draft = InspectionReport::create([
+            'document_number' => 'INSP-VIEWER-DRAFT',
+            'customer' => 'Customer A',
+            'inspection_date' => now()->toDateString(),
+            'part_number' => 'PART-A',
+            'part_name' => 'Part A',
+            'weight' => 10.0,
+            'weight_uom' => 'g',
+            'material' => 'PP',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => '1',
+            'machine_number' => 'M1',
+            'shift' => 1,
+            'operator' => 'Op1',
+            'inspector' => 'QC-Insp',
+            'status' => 'draft',
+        ]);
+
+        $this->actingAs($viewer)
+            ->get(route('inspection-reports.index'))
+            ->assertOk();
+
+        Livewire::actingAs($viewer)
+            ->test(InspectionIndex::class)
+            ->call('exportCsv')
+            ->assertFileDownloaded();
+
+        Livewire::actingAs($viewer)
+            ->test(InspectionIndex::class)
+            ->call('handleCreateClick')
+            ->assertForbidden();
+
+        Livewire::actingAs($viewer)
+            ->test(InspectionIndex::class)
+            ->call('startNewReport')
+            ->assertForbidden();
+
+        Livewire::actingAs($viewer)
+            ->test(InspectionIndex::class)
+            ->call('continueDraft')
+            ->assertForbidden();
+
+        Livewire::actingAs($viewer)
+            ->test(InspectionIndex::class)
+            ->call('deleteDraft', $draft->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('inspection_reports', ['id' => $draft->id]);
     }
 
     public function test_renders_daily_matrix_metrics_cycle_time_periods_gates_signatures_and_draft_fallback(): void
@@ -1042,7 +1194,7 @@ class InspectionIndexTest extends TestCase
                 'preset' => 'bad_preset',
             ])
             ->test(InspectionIndex::class)
-            ->assertSet('preset', 'this_week');
+            ->assertSet('preset', 'today');
     }
 
     public function test_handles_empty_draft_exports_while_sorted_by_output_and_neutralizes_whitespace_formulas(): void

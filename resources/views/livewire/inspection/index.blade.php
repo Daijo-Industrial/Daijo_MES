@@ -166,6 +166,16 @@
                     </span>
                 @endif
 
+                {{-- Shift Window Pill --}}
+                @if ($shiftWindow)
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-zinc-900 text-white border border-zinc-900">
+                        <span class="text-zinc-300 font-normal">Mode:</span> Shift Window (07:30)
+                        <button type="button" wire:click="removeFilter('shift_window')" class="text-zinc-300 hover:text-rose-300 ml-0.5" title="Nonaktifkan Shift Window">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </span>
+                @endif
+
                 {{-- Shift Pill --}}
                 @if (!empty($filters['shift']))
                     @php
@@ -289,6 +299,19 @@
                         {{ $presetLabel }}
                     </button>
                 @endforeach
+
+                <label for="insp-filter-shift-window"
+                       class="sm:ml-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 cursor-pointer select-none transition">
+                    <span class="relative inline-flex items-center">
+                        <input id="insp-filter-shift-window"
+                               type="checkbox"
+                               role="switch"
+                               wire:model="draftShiftWindow"
+                               class="sr-only peer">
+                        <span class="w-9 h-5 bg-zinc-300 rounded-full peer peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-zinc-400 peer-checked:bg-zinc-900 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full peer-checked:after:border-white"></span>
+                    </span>
+                    <span class="text-xs font-semibold text-zinc-700">Shift Window (07:30)</span>
+                </label>
             </div>
 
             {{-- Inputs Grid --}}

@@ -52,8 +52,13 @@ class InspectionIndex extends Component
     /** @var array<string, string> */
     public array $draftFilters = [];
 
-    #[Url(as: 'preset', except: 'this_week')]
-    public string $preset = 'this_week';
+    #[Url(as: 'preset', except: 'today')]
+    public string $preset = 'today';
+
+    #[Url(as: 'sw', except: false)]
+    public bool $shiftWindow = false;
+
+    public bool $draftShiftWindow = false;
 
     public bool $ready = false;
 
@@ -108,7 +113,7 @@ class InspectionIndex extends Component
         $this->filters = $this->sanitizeFilters($this->filters);
 
         if (! in_array($this->preset, self::ALLOWED_PRESETS, true)) {
-            $this->preset = 'this_week';
+            $this->preset = 'today';
         }
 
         if ($this->filters['date_from'] === '' && $this->filters['date_to'] === '') {
@@ -122,11 +127,18 @@ class InspectionIndex extends Component
         }
 
         $this->draftFilters = $this->filters;
+        $this->draftShiftWindow = $this->shiftWindow;
     }
 
     private function resolvePresetDates(string $preset): array
     {
-        $now = Carbon::now();
+        if ($this->shiftWindow) {
+            $now = Carbon::parse(app(InspectionDailyReportService::class)->getCurrentProductionDate());
+        } else {
+            $timezone = config('mes.timezone');
+            $tz = is_string($timezone) && $timezone !== '' ? $timezone : 'Asia/Jakarta';
+            $now = Carbon::now($tz);
+        }
 
         return match ($preset) {
             'today' => [$now->toDateString(), $now->toDateString()],
@@ -197,6 +209,7 @@ class InspectionIndex extends Component
         }
 
         $this->filters = $this->draftFilters;
+        $this->shiftWindow = $this->draftShiftWindow;
         $this->determinePresetFromDates();
         $this->resetPage();
     }
@@ -209,6 +222,9 @@ class InspectionIndex extends Component
             $this->preset = 'all';
             $this->draftFilters['date_from'] = '';
             $this->draftFilters['date_to'] = '';
+        } elseif ($key === 'shift_window') {
+            $this->shiftWindow = false;
+            $this->draftShiftWindow = false;
         } elseif (array_key_exists($key, $this->filters)) {
             $this->filters[$key] = '';
             $this->draftFilters[$key] = '';
@@ -218,7 +234,8 @@ class InspectionIndex extends Component
 
     public function getHasActiveFiltersProperty(): bool
     {
-        return $this->preset !== 'this_month'
+        return $this->preset !== 'today'
+            || $this->shiftWindow
             || $this->filters['document_number'] !== ''
             || $this->filters['shift'] !== ''
             || $this->filters['customer'] !== ''
@@ -270,8 +287,10 @@ class InspectionIndex extends Component
 
     public function clearFilters(): void
     {
-        $this->preset = 'this_month';
-        [$from, $to] = $this->resolvePresetDates('this_month');
+        $this->shiftWindow = false;
+        $this->draftShiftWindow = false;
+        $this->preset = 'today';
+        [$from, $to] = $this->resolvePresetDates('today');
 
         $this->filters = [
             'document_number' => '',
@@ -320,7 +339,7 @@ class InspectionIndex extends Component
             ])
             ->with($service->matrixRelations());
 
-        $this->applyQueryFilters($query);
+        $this->applyQueryFilters($query, $service);
 
         if ($field === 'output_quantity' || $field === 'reject_quantity') {
             // Quantity sort uses persisted inspection_quantities (unsaved drafts without rows sort as 0).
@@ -348,7 +367,7 @@ class InspectionIndex extends Component
     /**
      * @param Builder<InspectionReport> $query
      */
-    private function applyQueryFilters(Builder $query): void
+    private function applyQueryFilters(Builder $query, InspectionDailyReportService $service): void
     {
         $filters = $this->sanitizeFilters($this->filters);
         $search = trim($this->search);
@@ -391,17 +410,23 @@ class InspectionIndex extends Component
                 fn (Builder $q) => $q->where('inspection_reports.shift', $filters['shift'])
             )
             ->when(
-                $filters['date_from'] !== '',
-                fn (Builder $q) => $q->whereDate('inspection_reports.inspection_date', '>=', $filters['date_from'])
-            )
-            ->when(
-                $filters['date_to'] !== '',
-                fn (Builder $q) => $q->whereDate('inspection_reports.inspection_date', '<=', $filters['date_to'])
-            )
-            ->when(
                 $filters['status'] !== '',
                 fn (Builder $q) => $q->where('inspection_reports.status', $filters['status'])
             );
+
+        if ($this->shiftWindow) {
+            $service->applyProductionDateRangeFilter($query, $filters['date_from'], $filters['date_to']);
+        } else {
+            $query
+                ->when(
+                    $filters['date_from'] !== '',
+                    fn (Builder $q) => $q->whereDate('inspection_reports.inspection_date', '>=', $filters['date_from'])
+                )
+                ->when(
+                    $filters['date_to'] !== '',
+                    fn (Builder $q) => $q->whereDate('inspection_reports.inspection_date', '<=', $filters['date_to'])
+                );
+        }
     }
 
     private function normalizePerPage(): void
