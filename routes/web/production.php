@@ -36,6 +36,7 @@ use App\Livewire\MasterListItemView;
 use App\Livewire\MasterMachineManager;
 use App\Livewire\Ppic\PpicListUpMachine;
 use App\Livewire\Production\ProductionMaterialStation;
+use App\Livewire\Production\SetupAnomalyManager;
 use App\Livewire\ProductionDashboard;
 use App\Livewire\ProductionStoreHandoverIndex;
 use App\Livewire\ProductionSummaryMonitor;
@@ -72,6 +73,7 @@ Route::get('/monitoring-spkdetail/{spk}', [MonitoringController::class, 'show'])
 
 // ROUTE UNTUK PERBANDINGAN & LOG PERUBAHAN SPK (SPK CHANGE TRACKING)
 Route::middleware(['auth', 'can:view-production-links'])->group(function () {
+    Route::get('/production/setup-anomalies', SetupAnomalyManager::class)->name('production.setup-anomalies');
     Route::get('/spk-changes', [SpkChangeLogController::class, 'index'])->name('spk.changes.index');
     Route::post('/spk-changes/sync', [SpkChangeLogController::class, 'triggerSync'])->name('spk.changes.sync');
     Route::get('/spk-changes/history/{spk}', [SpkChangeLogController::class, 'getHistory'])->name('spk.changes.history');

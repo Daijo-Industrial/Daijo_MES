@@ -397,6 +397,7 @@ class ProductionDashboard extends Component
             'machineWorkingHours' => $data['machine_working_hours'] ?? [],
             'shiftPersonnelAnalysis' => $data['shift_personnel_analysis'] ?? [],
             'adjusterNgTrend' => $data['adjuster_ng_trend'] ?? [],
+            'momComparison' => $data['mom_comparison'] ?? null,
         ]));
     }
 }
