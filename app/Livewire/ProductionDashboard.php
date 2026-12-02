@@ -271,6 +271,11 @@ class ProductionDashboard extends Component
 
     public function refreshData()
     {
+        $this->productionService->clearDashboardCache(
+            (int) $this->year,
+            $this->plant ?: null,
+            $this->machineUserId ? (int) $this->machineUserId : null
+        );
         $this->loadData(forceRefresh: true);
     }
 

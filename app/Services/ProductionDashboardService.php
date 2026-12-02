@@ -227,14 +227,19 @@ class ProductionDashboardService
 
         // Pre-fetch machine IDs for the selected plant for instant indexed queries (no slow whereHas subqueries)
         $plantMachineIds = null;
-        if ($plant === 'karawang') {
-            $plantMachineIds = User::where(function ($q) {
-                $q->where('name', 'LIKE', 'K%')->orWhere('name', 'LIKE', 'k%');
-            })->pluck('id')->toArray();
-        } elseif ($plant === 'kbn') {
-            $plantMachineIds = User::where(function ($q) {
-                $q->where('name', 'NOT LIKE', 'K%')->where('name', 'NOT LIKE', 'k%');
-            })->pluck('id')->toArray();
+        if ($plant) {
+            $registeredMachines = $this->getRegisteredMachines($plant);
+            if (! empty($registeredMachines)) {
+                $plantMachineIds = array_column($registeredMachines, 'id');
+            } elseif ($plant === 'karawang') {
+                $plantMachineIds = User::where(function ($q) {
+                    $q->where('name', 'LIKE', 'K%')->orWhere('name', 'LIKE', 'k%');
+                })->pluck('id')->toArray();
+            } elseif ($plant === 'kbn') {
+                $plantMachineIds = User::where(function ($q) {
+                    $q->where('name', 'NOT LIKE', 'K%')->where('name', 'NOT LIKE', 'k%');
+                })->pluck('id')->toArray();
+            }
         }
 
         // 1. Single database query for DailyItemCodes
@@ -479,7 +484,8 @@ class ProductionDashboardService
             // Monthly / Weekly View: Pre-group by start_date for O(1) lookups
             $dicsByDate = [];
             foreach ($dailyData as $daily) {
-                $dicsByDate[$daily->start_date][] = $daily;
+                $dateKey = Carbon::parse($daily->start_date)->format('Y-m-d');
+                $dicsByDate[$dateKey][] = $daily;
             }
 
             $period = CarbonPeriod::create($startDate, $endDate);
@@ -2317,6 +2323,15 @@ class ProductionDashboardService
         return $all;
     }
 
+    public function clearDashboardCache(?int $year = null, ?string $plant = null, ?int $machineUserId = null): void
+    {
+        $year = $year ?? now()->year;
+        Cache::forget("production_yearly_dashboard_v5_{$year}_{$plant}_{$machineUserId}");
+        Cache::forget("production_yearly_dashboard_v5_{$year}__");
+        Cache::forget("production_yearly_dashboard_v5_{$year}_kbn_");
+        Cache::forget("production_yearly_dashboard_v5_{$year}_karawang_");
+    }
+
     /**
      * Get aggregated annual production dashboard data designed specifically for Board of Directors (BOD).
      * Single unified pass across 12 months with machine breakdown and top defect analysis.
@@ -2330,7 +2345,7 @@ class ProductionDashboardService
         $cacheKey = "production_yearly_dashboard_v5_{$year}_{$plant}_{$machineUserId}";
 
         if ($forceRefresh) {
-            Cache::forget($cacheKey);
+            $this->clearDashboardCache($year, $plant, $machineUserId);
         }
 
         return Cache::remember($cacheKey, 300, function () use ($year, $plant, $machineUserId) {
@@ -2436,6 +2451,10 @@ class ProductionDashboardService
 
             // 5. Aggregate DailyItemCodes across months and machines
             foreach ($dailyData as $dic) {
+                if (! $dic->user_id) {
+                    continue;
+                }
+
                 $m = Carbon::parse($dic->start_date)->month;
 
                 // Calculate Target, Actual Output & NG consistently from hourly remarks

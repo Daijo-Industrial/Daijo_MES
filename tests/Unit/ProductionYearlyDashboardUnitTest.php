@@ -139,4 +139,50 @@ class ProductionYearlyDashboardUnitTest extends TestCase
         $this->assertStringContainsString('$target = $dicTarget;', $serviceCode);
         $this->assertStringNotContainsString('$target = $dicTarget > 0 ? $dicTarget : (int) ($dic->quantity ?? 0);', $serviceCode);
     }
+
+    public function test_monthly_and_yearly_actual_and_target_are_strictly_synchronized(): void
+    {
+        $service = app(\App\Services\ProductionDashboardService::class);
+
+        // Pre-create machines and DICs
+        $role = \App\Models\Role::firstOrCreate(['name' => 'OPERATOR']);
+        $user = \App\Models\User::firstOrCreate(
+            ['name' => '0450J'],
+            ['email' => '0450j@test.com', 'password' => 'secret', 'role_id' => $role->id, 'is_active' => true]
+        );
+        $date = \Carbon\Carbon::parse('2026-11-15');
+
+        $dic = \App\Models\DailyItemCode::create([
+            'user_id' => $user->id,
+            'start_date' => $date->toDateString(),
+            'item_code' => 'TEST-SYNC-ITEM',
+            'shift' => 1,
+            'plan_target' => 500,
+            'actual_target' => 500,
+            'total_ok' => 450,
+        ]);
+
+        $hr = \App\Models\HourlyRemark::create([
+            'dic_id' => $dic->id,
+            'start_time' => '08:00',
+            'end_time' => '09:00',
+            'target' => 500,
+            'actual_production' => 450,
+            'pic' => 'Tester',
+        ]);
+
+        // Monthly calculation
+        $monthly = $service->getAllDashboardData($date->copy()->startOfMonth(), $date->copy()->endOfMonth(), null, null, 'kbn', null, true);
+        $monthlyTarget = $monthly['summary']['total_target'] ?? 0;
+        $monthlyActual = $monthly['summary']['total_actual'] ?? 0;
+
+        // Yearly calculation
+        $yearly = $service->getYearlyDashboardData(2026, 'kbn', null, true);
+        $novData = collect($yearly['monthly_metrics'])->firstWhere('month_number', 11);
+        $yearlyTarget = $novData['target'] ?? 0;
+        $yearlyActual = $novData['actual'] ?? 0;
+
+        $this->assertSame($monthlyTarget, $yearlyTarget, 'Monthly and Yearly Target must be identical');
+        $this->assertSame($monthlyActual, $yearlyActual, 'Monthly and Yearly Actual must be identical');
+    }
 }

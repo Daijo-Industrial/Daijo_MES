@@ -20,6 +20,8 @@ class QcStockTransfer extends Component
 
     public string $filterSpk = '';
 
+    public string $filterLabelBox = '';
+
     public string $filterItemCode = '';
 
     public string $filterWarehouse = '';
@@ -55,6 +57,11 @@ class QcStockTransfer extends Component
         $this->resetPage();
     }
 
+    public function updatingFilterLabelBox(): void
+    {
+        $this->resetPage();
+    }
+
     public function updatingFilterItemCode(): void
     {
         $this->resetPage();
@@ -80,13 +87,23 @@ class QcStockTransfer extends Component
             ->when($this->filterDate, fn ($q) => $q->where('production_summary.created_date', $this->filterDate))
             ->when($this->filterSpk, function ($q) {
                 $term = trim($this->filterSpk);
-                $q->where(function ($sub) use ($term) {
-                    $sub->where('production_summary.spk_code', 'like', "%{$term}%")
-                        ->orWhereExists(function ($sub2) use ($term) {
+                $q->where('production_summary.spk_code', 'like', "%{$term}%");
+            })
+            ->when($this->filterLabelBox, function ($q) {
+                $term = trim($this->filterLabelBox);
+                $cleanTerm = trim(preg_replace('/^(box\s*#?|#)/i', '', $term));
+                $q->where(function ($sub) use ($term, $cleanTerm) {
+                    $sub->where('production_summary.label', 'like', "%{$term}%")
+                        ->orWhereExists(function ($sub2) use ($term, $cleanTerm) {
                             $sub2->select(DB::raw(1))
                                 ->from('production_scanned_data')
                                 ->whereColumn('production_scanned_data.summary_id', 'production_summary.id')
-                                ->where('production_scanned_data.label', 'like', "%{$term}%");
+                                ->where(function ($w) use ($term, $cleanTerm) {
+                                    $w->where('production_scanned_data.label', 'like', "%{$term}%");
+                                    if ($cleanTerm !== '' && $cleanTerm !== $term) {
+                                        $w->orWhere('production_scanned_data.label', 'like', "%{$cleanTerm}%");
+                                    }
+                                });
                         });
                 });
             })
@@ -314,8 +331,24 @@ class QcStockTransfer extends Component
 
     public function submitSingleBox(int $scannedDataId, int $summaryId, ?int $directNgQty = null, ?string $directRemarks = null, ?QcTransferService $service = null): void
     {
-        $service = $service ?? app(QcTransferService::class);
         $key = 'box_' . $scannedDataId;
+        if (! empty($this->processingRows[$key])) {
+            return;
+        }
+
+        // Fast check if already inspected
+        $alreadyInspected = QcTransferLog::where('scanned_data_id', $scannedDataId)->exists();
+        if ($alreadyInspected) {
+            $this->dispatch('push-notification', [
+                'status' => 'warning',
+                'message' => 'Box ini sudah pernah diinspeksi sebelumnya.',
+            ]);
+            $this->loadRowDetails($summaryId);
+
+            return;
+        }
+
+        $service = $service ?? app(QcTransferService::class);
         $this->processingRows[$key] = true;
 
         try {
@@ -351,8 +384,12 @@ class QcStockTransfer extends Component
 
     public function submitWholeSummary(int $summaryId, array $directBoxNgMap = [], ?QcTransferService $service = null): void
     {
-        $service = $service ?? app(QcTransferService::class);
         $key = 'summary_' . $summaryId;
+        if (! empty($this->processingRows[$key])) {
+            return;
+        }
+
+        $service = $service ?? app(QcTransferService::class);
         $this->processingRows[$key] = true;
 
         try {
@@ -380,6 +417,22 @@ class QcStockTransfer extends Component
                     'status' => 'warning',
                     'message' => 'Semua box pada summary ini sudah selesai diinspeksi.',
                 ]);
+
+                return;
+            }
+
+            // Exclude already inspected box IDs
+            $inspectedIds = QcTransferLog::whereIn('scanned_data_id', array_keys($boxNgMap))->pluck('scanned_data_id')->toArray();
+            foreach ($inspectedIds as $iId) {
+                unset($boxNgMap[$iId]);
+            }
+
+            if (empty($boxNgMap)) {
+                $this->dispatch('push-notification', [
+                    'status' => 'warning',
+                    'message' => 'Semua box pada summary ini sudah selesai diinspeksi sebelumnya.',
+                ]);
+                $this->loadRowDetails($summaryId);
 
                 return;
             }
@@ -413,8 +466,16 @@ class QcStockTransfer extends Component
         }
     }
 
-    public function retryTransfer(int $logId, QcTransferService $service): void
+    public function retryTransfer(int $logId, ?QcTransferService $service = null): void
     {
+        $key = 'retry_' . $logId;
+        if (! empty($this->processingRows[$key])) {
+            return;
+        }
+
+        $service = $service ?? app(QcTransferService::class);
+        $this->processingRows[$key] = true;
+
         try {
             $log = QcTransferLog::find($logId);
             if (! $log) {
@@ -439,6 +500,8 @@ class QcStockTransfer extends Component
             }
         } catch (\Throwable $e) {
             $this->dispatch('push-notification', ['status' => 'error', 'message' => 'Error retry: ' . $e->getMessage()]);
+        } finally {
+            unset($this->processingRows[$key]);
         }
     }
 

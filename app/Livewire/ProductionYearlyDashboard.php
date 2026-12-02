@@ -94,7 +94,8 @@ class ProductionYearlyDashboard extends Component
 
     public function refreshData(): void
     {
-        app(ProductionDashboardService::class)->getYearlyDashboardData(
+        $this->productionService->clearDashboardCache((int) $this->year, $this->plant ?: null, $this->machineUserId);
+        $this->productionService->getYearlyDashboardData(
             (int) $this->year,
             $this->plant ?: null,
             $this->machineUserId,
