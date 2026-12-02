@@ -75,38 +75,43 @@ class OperatorUserController extends Controller
 
     }
 
-    public function showIdCard()
+    public function showIdCard(Request $request)
     {
-        $response = Http::withHeaders([
-            'Authorization' => 'Basic QVBJPUV4VCtEQCFqMDpEQCFqMEBKcDR5cjAxMQ==',
-        ])->post('http://192.168.6.75/JPayroll/thirdparty/ext/API_View_Master_Employee.php', [
-            'CompanyArea' => '10000',
-        ]);
+        $employeeMap = cache()->remember('jpayroll_operator_nik_map', now()->addMinutes(5), function () {
+            try {
+                $response = Http::timeout(4)->withHeaders([
+                    'Authorization' => 'Basic QVBJPUV4VCtEQCFqMDpEQCFqMEBKcDR5cjAxMQ==',
+                ])->post('http://192.168.6.75/JPayroll/thirdparty/ext/API_View_Master_Employee.php', [
+                    'CompanyArea' => '10000',
+                ]);
 
-        $data = $response->json();
-        $users = OperatorUser::all();
+                if (! $response->successful()) {
+                    return [];
+                }
 
-        // 🔥 STEP 1: group employee by name + ambil NIK terbaru
-        $employeeMap = collect($data['data'] ?? [])
-            ->filter(function ($emp) {
-                return isset($emp['Name'], $emp['NIK'], $emp['StartDate']);
-            })
-            ->groupBy(function ($emp) {
-                return strtolower(trim($emp['Name']));
-            })
-            ->map(function ($group) {
-                return $group->sortByDesc(function ($emp) {
-                    try {
-                        return Carbon::createFromFormat('d/m/Y', $emp['StartDate']);
-                    } catch (\Exception $e) {
-                        return Carbon::create(1900, 1, 1);
-                    }
-                })->first()['NIK'] ?? null;
-            });
+                $data = $response->json();
 
+                return collect($data['data'] ?? [])
+                    ->filter(fn ($emp) => isset($emp['Name'], $emp['NIK'], $emp['StartDate']))
+                    ->groupBy(fn ($emp) => strtolower(trim($emp['Name'])))
+                    ->map(function ($group) {
+                        return $group->sortByDesc(function ($emp) {
+                            try {
+                                return Carbon::createFromFormat('d/m/Y', $emp['StartDate']);
+                            } catch (\Exception $e) {
+                                return Carbon::create(1900, 1, 1);
+                            }
+                        })->first()['NIK'] ?? null;
+                    })
+                    ->toArray();
+            } catch (\Throwable $e) {
+                return [];
+            }
+        });
+
+        $users = OperatorUser::orderBy('name')->get();
         $qrCodes = [];
 
-        // 🔥 STEP 2: generate QR + ambil NIK dari map (O(1))
         foreach ($users as $user) {
             $nameKey = strtolower(trim($user->name));
             $nik = $employeeMap[$nameKey] ?? 'NIK Not Found';
@@ -127,6 +132,7 @@ class OperatorUserController extends Controller
             $qrcoded = base64_encode($qrCodeImage);
 
             $qrCodes[] = [
+                'id' => $user->id,
                 'name' => $user->name,
                 'qrCode' => 'data:image/png;base64,' . $qrcoded,
                 'photo' => $user->profile_picture,
@@ -136,12 +142,15 @@ class OperatorUserController extends Controller
             ];
         }
 
-        return view('barcode.id_card', compact('qrCodes'));
+        $preselectedId = $request->query('operator_id') ? (int) $request->query('operator_id') : null;
+        $initialSearch = (string) $request->query('search', '');
+
+        return view('barcode.id_card', compact('qrCodes', 'preselectedId', 'initialSearch'));
     }
 
     public function index()
     {
-        $users = OperatorUser::all();
+        $users = OperatorUser::orderBy('name')->get();
 
         return view('operator.index', compact('users'));
     }
