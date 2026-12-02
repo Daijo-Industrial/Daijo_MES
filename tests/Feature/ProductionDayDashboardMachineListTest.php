@@ -271,4 +271,100 @@ class ProductionDayDashboardMachineListTest extends TestCase
             ->call('syncFromOperatorUsers')
             ->assertDontSeeHtml('AMANDA'); // AMANDA tetap tersembunyi karena sudah dihapus
     }
+
+    public function test_dashboard_shows_running_and_idle_machine_statuses_when_no_machine_selected(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+
+        $runningUser = User::firstOrCreate(
+            ['name' => 'M-RUN'],
+            ['email' => 'mrun@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+        $idleUser = User::firstOrCreate(
+            ['name' => 'M-IDLE'],
+            ['email' => 'midle@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+
+        \App\Models\MasterMachine::firstOrCreate(['name' => 'M-RUN'], ['plant' => 'KBN', 'is_active' => true]);
+        \App\Models\MasterMachine::firstOrCreate(['name' => 'M-IDLE'], ['plant' => 'KBN', 'is_active' => true]);
+
+        \App\Models\MachineJob::create([
+            'user_id' => $runningUser->id,
+            'item_code' => 'ITEM-999',
+            'shift' => 1,
+            'employee_name' => 'Budi',
+        ]);
+        \App\Models\MachineJob::create([
+            'user_id' => $idleUser->id,
+            'item_code' => null,
+            'dic_id' => null,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('djoni.dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('<meta name="viewport"', false);
+        $response->assertSee('livewire.js', false);
+        $response->assertSee('Production Dashboard');
+        $response->assertSee('w-full px-3 sm:px-5 lg:px-6', false);
+        $response->assertDontSee('max-w-7xl', false);
+        $response->assertSee('Machine Status Overview');
+        $response->assertSee('M-RUN');
+        $response->assertSee('ITEM-999');
+        $response->assertSee('Running');
+        $response->assertSee('M-IDLE');
+        $response->assertSee('Idle');
+        $response->assertSee('No active job');
+    }
+
+    public function test_search_item_codes_returns_distinct_matching_items(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+        $machine = User::firstOrCreate(
+            ['name' => 'M-ITEM'],
+            ['email' => 'mitem@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'ABC-100', 'schedule_date' => '2026-12-01', 'shift' => 1]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'ABC-100', 'schedule_date' => '2026-12-02', 'shift' => 1]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'ABC-200', 'schedule_date' => '2026-12-02', 'shift' => 1]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'XYZ-999', 'schedule_date' => '2026-12-02', 'shift' => 1]);
+
+        $response = $this->actingAs($admin)->getJson(route('production-dashboard.search-item-codes', ['q' => 'ABC']));
+
+        $response->assertOk();
+        $response->assertExactJson(['ABC-100', 'ABC-200']);
+    }
+
+    public function test_get_machines_by_item_returns_latest_15_runs_newest_first(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+        $machine = User::firstOrCreate(
+            ['name' => 'M-HIST'],
+            ['email' => 'mhist@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+
+        for ($i = 1; $i <= 17; $i++) {
+            \App\Models\DailyItemCode::create([
+                'user_id' => $machine->id,
+                'item_code' => 'ITEM-LIMIT',
+                'schedule_date' => sprintf('2026-11-%02d', $i),
+                'shift' => 1,
+            ]);
+        }
+
+        $response = $this->actingAs($admin)->getJson('/get-machines-by-item?item_code=ITEM-LIMIT');
+
+        $response->assertOk();
+        $data = $response->json();
+        $this->assertCount(15, $data);
+        $this->assertSame('2026-11-17', $data[0]['date']);
+        $this->assertSame('2026-11-03', $data[14]['date']);
+    }
 }

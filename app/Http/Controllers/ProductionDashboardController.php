@@ -715,6 +715,29 @@ class ProductionDashboardController extends Controller
             ->orderBy('name')
             ->pluck('name', 'id');
 
+        $machineStatuses = collect();
+        if (! $request->filled('machine_name') && $machines->isNotEmpty()) {
+            $jobsByUserId = MachineJob::with('activeDailyItemCode')
+                ->whereIn('user_id', $machines->keys())
+                ->get()
+                ->keyBy('user_id');
+
+            $machineStatuses = $machines->map(function ($name, $userId) use ($jobsByUserId) {
+                $job = $jobsByUserId->get($userId);
+                $activeItemCode = $job?->item_code ?: $job?->activeDailyItemCode?->item_code;
+                $isRunning = $job && (! empty($job->item_code) || ! empty($job->dic_id));
+
+                return [
+                    'machine_name' => $name,
+                    'is_running' => $isRunning,
+                    'item_code' => $activeItemCode,
+                    'dic_id' => $job?->dic_id,
+                    'shift' => $job?->shift,
+                    'employee_name' => $job?->employee_name,
+                ];
+            })->values();
+        }
+
         // Fetch all mould changes on the selected date to find the ones > 20 minutes
         $allMouldChanges = MouldChangeLog::whereDate('created_at', $selectedDate)
             ->with(['user', 'masterListItem'])
@@ -830,15 +853,37 @@ class ProductionDashboardController extends Controller
         });
 
         // dd($structuredData);
-        return view('dashboards.dashboard-master-production', compact('structuredData', 'machines', 'selectedDate', 'longMouldChanges', 'zeroActualRemarks'));
+        return view('dashboards.dashboard-master-production', compact('structuredData', 'machines', 'selectedDate', 'longMouldChanges', 'zeroActualRemarks', 'machineStatuses'));
+    }
+
+    public function searchItemCodes(Request $request)
+    {
+        $query = trim((string) $request->input('q', ''));
+
+        $results = DailyItemCode::query()
+            ->select('item_code')
+            ->whereNotNull('item_code')
+            ->where('item_code', '!=', '')
+            ->when($query !== '', fn ($q) => $q->where('item_code', 'like', "%{$query}%"))
+            ->distinct()
+            ->orderBy('item_code')
+            ->limit(20)
+            ->pluck('item_code');
+
+        return response()->json($results);
     }
 
     public function getMachinesByItem(Request $request)
     {
         $itemCode = $request->input('item_code');
 
+        if (empty($itemCode)) {
+            return response()->json([]);
+        }
+
         $results = DailyItemCode::with('user')
             ->where('item_code', $itemCode)
+            ->orderByDesc('schedule_date')
             ->get()
             ->map(function ($dic) {
                 return [
@@ -847,7 +892,8 @@ class ProductionDashboardController extends Controller
                 ];
             })
             ->unique(fn ($item) => $item['machine'] . '|' . $item['date'])
-            ->values(); // ⬅⬅ Ini penting biar bisa pakai forEach() di frontend
+            ->take(15)
+            ->values();
 
         return response()->json($results);
     }

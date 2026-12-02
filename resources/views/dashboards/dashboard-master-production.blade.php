@@ -1,107 +1,353 @@
 <x-dashboard-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Production Dashboard
-        </h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-lg text-slate-800 leading-tight">
+                Production Dashboard
+            </h2>
+            <span class="text-xs font-medium text-slate-500">
+                Daily Production &middot; {{ $selectedDate }}
+            </span>
+        </div>
     </x-slot>
 
-    <div class="text-center mb-12">
-            <h1 class="text-4xl font-bold text-slate-800 tracking-tight mb-3">Daily Production</h1>
-            <div class="w-16 h-0.5 bg-gradient-to-r from-slate-600 to-slate-400 mx-auto rounded-full"></div>
-        </div>
+    <div class="py-4">
+        <div class="w-full px-3 sm:px-5 lg:px-6">
+            <div class="bg-white shadow-sm border border-slate-200 rounded-lg p-4 sm:p-5 space-y-4">
+                @php
+                    $todayDate = now()->toDateString();
+                    $yesterdayDate = now()->subDay()->toDateString();
+                    $machineList = $machines->values()->toArray();
+                @endphp
 
-
-    <div class="py-6">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-xl sm:rounded-lg p-6">
-            <form method="GET" action="{{ route('djoni.dashboard') }}">
-                <div class="flex flex-wrap gap-4 items-end">
-
-                <div class="w-full sm:max-w-xs mb-6">
-                    <label for="item_code" class="block text-sm font-medium text-gray-700 mb-1">Select Item Code</label>
-                    <select id="item_code" class="block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                        <option value="">-- Select Item Code --</option>
-                        @php
-                            $distinctItemCodes = collect($structuredData)
-                                ->flatMap(fn($d) => collect($d['daily_item_code'])->pluck('item_code'))
-                                ->unique()
-                                ->values();
-                        @endphp
-                        @foreach ($distinctItemCodes as $code)
-                            <option value="{{ $code }}">{{ $code }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <!-- AJAX Output -->
-                <div id="machine-info" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-4">
-                    <!-- Cards will be inserted here -->
-                </div>
-
-
-                    <!-- Filter by Machine -->
-                    <div class="w-full sm:w-auto">
-                        <div class="flex items-center justify-between gap-2">
-                            <label for="machine_name" class="block text-sm font-medium text-gray-700">Filter by Machine</label>
-                            <a href="{{ route('master-machine.index') }}" target="_blank"
-                               class="text-[11px] font-bold text-blue-600 hover:text-blue-800 flex items-center gap-0.5 hover:underline"
-                               title="Kelola daftar mesin yang ditampilkan di dashboard">
-                                <span>⚙️ Kelola Mesin</span>
-                            </a>
-                        </div>
-                        <select name="machine_name" id="machine_name" class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md">
-                            <option value="">Select Machine</option>
-                            @foreach ($machines as $machine)
-                                <option value="{{ $machine }}" {{ request('machine_name') == $machine ? 'selected' : '' }}>
-                                    {{ $machine }}
-                                </option>
-                            @endforeach
-                        </select>
+                <!-- Top Action & Alert Toolbar -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('master-machine.index') }}" target="_blank"
+                           class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition"
+                           title="Kelola daftar mesin yang ditampilkan di dashboard">
+                            <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            <span>Manage Machines</span>
+                        </a>
                     </div>
 
-                    <!-- Select Date -->
-                    <div class="w-full sm:w-auto">
-                        <label for="date" class="block text-sm font-medium text-gray-700">Select Date</label>
-                        <input type="date" id="date" name="date" value="{{ request('date', now()->toDateString()) }}"
-                            class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-md">
-                    </div>
-
-                    <!-- Apply Filter Button -->
-                    <div class="w-full sm:w-auto">
-                        <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded">Apply Filter</button>
-                    </div>
-
-                    <!-- Mould Change Alert Button -->
-                    <div class="w-full sm:w-auto">
+                    <div class="flex flex-wrap items-center gap-2">
                         @if(isset($longMouldChanges) && count($longMouldChanges) > 0)
-                            <button type="button" id="showLongMouldModal" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded flex items-center space-x-2 font-bold shadow-md transition-all duration-200">
-                                <span>⚠️ Mould Change &gt; 20m</span>
-                                <span class="bg-white text-rose-700 px-2 py-0.5 rounded-full text-xs font-extrabold">{{ count($longMouldChanges) }}</span>
+                            <button type="button" id="showLongMouldModal" class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold shadow-sm transition">
+                                <span>Mould Change &gt; 20m</span>
+                                <span class="bg-white text-rose-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold">{{ count($longMouldChanges) }}</span>
                             </button>
                         @else
-                            <button type="button" disabled class="bg-gray-300 text-gray-500 px-4 py-2 rounded flex items-center space-x-2 font-medium cursor-not-allowed">
+                            <button type="button" disabled class="bg-slate-200 text-slate-500 px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-medium cursor-not-allowed">
                                 <span>Mould Change &gt; 20m</span>
-                                <span class="bg-gray-400 text-white px-2 py-0.5 rounded-full text-xs font-bold">0</span>
+                                <span class="bg-slate-300 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
                             </button>
                         @endif
-                    </div>
 
-                    <!-- Actual Produksi 0 Alert Button -->
-                    <div class="w-full sm:w-auto">
                         @if(isset($zeroActualRemarks) && count($zeroActualRemarks) > 0)
-                            <button type="button" id="showZeroActualModal" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded flex items-center space-x-2 font-bold shadow-md transition-all duration-200">
-                                <span>📉 Actual Produksi 0</span>
-                                <span class="bg-white text-amber-700 px-2 py-0.5 rounded-full text-xs font-extrabold">{{ count($zeroActualRemarks) }}</span>
+                            <button type="button" id="showZeroActualModal" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold shadow-sm transition">
+                                <span>Actual Produksi 0</span>
+                                <span class="bg-white text-amber-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold">{{ count($zeroActualRemarks) }}</span>
                             </button>
                         @else
-                            <button type="button" disabled class="bg-gray-300 text-gray-500 px-4 py-2 rounded flex items-center space-x-2 font-medium cursor-not-allowed">
+                            <button type="button" disabled class="bg-slate-200 text-slate-500 px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-medium cursor-not-allowed">
                                 <span>Actual Produksi 0</span>
-                                <span class="bg-gray-400 text-white px-2 py-0.5 rounded-full text-xs font-bold">0</span>
+                                <span class="bg-slate-300 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
                             </button>
                         @endif
                     </div>
                 </div>
-            </form>
+
+                <!-- Unified Wide-Screen Filter & Item Lookup Bar -->
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 sm:p-4"
+                     x-data="itemCodeLookup('{{ route('production-dashboard.search-item-codes') }}', '/get-machines-by-item', '{{ route('djoni.dashboard') }}')"
+                     @click.outside="dropdownOpen = false">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-end">
+                        <!-- Primary Filter Form (Machine + Date) -->
+                        <form method="GET" action="{{ route('djoni.dashboard') }}" class="xl:col-span-8 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                            <!-- Searchable Machine Combobox -->
+                            <div class="md:col-span-4 relative"
+                                 x-data="machineCombobox(@js($machineList), @js(request('machine_name', '')))"
+                                 @click.outside="open = false">
+                                <label for="machine_search" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5">
+                                    Machine
+                                </label>
+                                <input type="hidden" name="machine_name" :value="selected">
+                                <datalist id="machine_options">
+                                    @foreach ($machines as $machine)
+                                        <option value="{{ $machine }}">{{ $machine }}</option>
+                                    @endforeach
+                                </datalist>
+                                <div class="relative">
+                                    <input
+                                        id="machine_search"
+                                        type="text"
+                                        x-model="search"
+                                        @focus="open = true; highlightedIndex = 0"
+                                        @input="onInput()"
+                                        @keydown.arrow-down.prevent="moveDown()"
+                                        @keydown.arrow-up.prevent="moveUp()"
+                                        @keydown.enter.prevent="if (open && filtered.length > 0) { select(filtered[highlightedIndex] ?? filtered[0]); } else { $el.closest('form').submit(); }"
+                                        @keydown.escape="open = false"
+                                        placeholder="Type machine name (e.g. 0450F)..."
+                                        autocomplete="off"
+                                        class="w-full pl-3 pr-14 py-2 text-sm bg-white border border-slate-300 rounded-md shadow-xs focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-slate-500"
+                                    >
+                                    <button
+                                        type="button"
+                                        x-show="search !== '' || selected !== ''"
+                                        @click="clear()"
+                                        title="Clear machine"
+                                        class="absolute inset-y-0 right-7 flex items-center px-1.5 text-slate-400 hover:text-slate-700"
+                                    >
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="open = !open"
+                                        aria-label="Toggle machine list"
+                                        class="absolute inset-y-0 right-0 flex items-center px-2 text-slate-400 hover:text-slate-700"
+                                    >
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                </div>
+
+                                <!-- Dropdown List -->
+                                <div
+                                    x-show="open"
+                                    x-cloak
+                                    class="absolute z-30 mt-1 w-full max-h-60 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg py-1"
+                                >
+                                    <template x-if="filtered.length === 0">
+                                        <div class="px-3 py-2 text-xs text-slate-500">No matching machine found.</div>
+                                    </template>
+                                    <template x-for="(machine, idx) in filtered" :key="machine">
+                                        <button
+                                            type="button"
+                                            @click="select(machine)"
+                                            @mouseenter="highlightedIndex = idx"
+                                            :class="{
+                                                'bg-slate-800 text-white': idx === highlightedIndex,
+                                                'bg-slate-100 font-semibold text-slate-900': idx !== highlightedIndex && selected === machine,
+                                                'text-slate-700': idx !== highlightedIndex && selected !== machine
+                                            }"
+                                            class="w-full text-left px-3 py-1.5 text-sm flex items-center justify-between transition-colors"
+                                        >
+                                            <span x-text="machine"></span>
+                                            <span x-show="selected === machine" class="text-[11px] uppercase tracking-wider opacity-80">Selected</span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <!-- Date Input + Steppers + Quick Presets -->
+                            <div class="md:col-span-5"
+                                 x-data="dateFilterControl(@js($selectedDate), @js($todayDate), @js($yesterdayDate))">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label for="date" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                                        Date
+                                    </label>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" @click="setDate(today)"
+                                                :class="dateValue === today ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'"
+                                                class="px-2 py-0.5 text-[11px] font-semibold border rounded transition">
+                                            Today
+                                        </button>
+                                        <button type="button" @click="setDate(yesterday)"
+                                                :class="dateValue === yesterday ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'"
+                                                class="px-2 py-0.5 text-[11px] font-semibold border rounded transition">
+                                            Yesterday
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" @click="step(-1)" title="Previous day"
+                                            class="px-2.5 py-2 bg-white border border-slate-300 rounded-md text-slate-600 hover:bg-slate-100 text-sm font-semibold">
+                                        &lsaquo;
+                                    </button>
+                                    <input type="date" id="date" name="date" value="{{ $selectedDate }}" x-model="dateValue"
+                                           class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md shadow-xs focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-slate-500">
+                                    <button type="button" @click="step(1)" title="Next day"
+                                            class="px-2.5 py-2 bg-white border border-slate-300 rounded-md text-slate-600 hover:bg-slate-100 text-sm font-semibold">
+                                        &rsaquo;
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Apply & Reset Buttons -->
+                            <div class="md:col-span-3 flex items-center gap-2">
+                                <button type="submit"
+                                        class="flex-1 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold px-4 py-2 rounded-md shadow-xs transition">
+                                    Apply Filter
+                                </button>
+                                <a href="{{ route('djoni.dashboard') }}"
+                                   class="px-3.5 py-2 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-md transition">
+                                    Reset
+                                </a>
+                            </div>
+                        </form>
+
+                        <!-- Item Code Lookup Input (Side-by-side on xl+) -->
+                        <div class="xl:col-span-4 xl:border-l xl:border-slate-200 xl:pl-4 relative">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="item_code_search" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                                    Find by Item Code
+                                </label>
+                                <span x-show="selectedItem" x-cloak class="text-[11px] font-mono font-semibold text-slate-700" x-text="selectedItem"></span>
+                            </div>
+                            <div class="relative">
+                                <input
+                                    id="item_code_search"
+                                    type="text"
+                                    x-model="query"
+                                    @input.debounce.250ms="fetchSuggestions()"
+                                    @focus="if (suggestions.length > 0) dropdownOpen = true"
+                                    @keydown.escape="dropdownOpen = false"
+                                    placeholder="Search any item code across schedules..."
+                                    autocomplete="off"
+                                    class="w-full pl-3 pr-8 py-2 text-sm bg-white border border-slate-300 rounded-md shadow-xs focus:outline-none focus:ring-2 focus:ring-slate-500 focus:border-slate-500"
+                                >
+                                <button
+                                    type="button"
+                                    x-show="query !== '' || selectedItem !== ''"
+                                    @click="clear()"
+                                    title="Clear item search"
+                                    class="absolute inset-y-0 right-0 flex items-center px-2 text-slate-400 hover:text-slate-700"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+
+                                <!-- Item Code Suggestions -->
+                                <div x-show="dropdownOpen" x-cloak
+                                     class="absolute z-30 mt-1 w-full max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg py-1">
+                                    <template x-if="loadingSuggestions">
+                                        <div class="px-3 py-2 text-xs text-slate-500">Searching...</div>
+                                    </template>
+                                    <template x-if="!loadingSuggestions && suggestions.length === 0 && query.trim() !== ''">
+                                        <div class="px-3 py-2 text-xs text-slate-500">No matching item codes found.</div>
+                                    </template>
+                                    <template x-for="code in suggestions" :key="code">
+                                        <button
+                                            type="button"
+                                            @click="selectItem(code)"
+                                            class="w-full text-left px-3 py-1.5 text-sm font-mono text-slate-700 hover:bg-slate-100"
+                                            x-text="code"
+                                        ></button>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dedicated Machine + Date Cards Panel (Full width underneath) -->
+                    <div x-show="selectedItem !== ''" x-cloak class="mt-3 pt-3 border-t border-slate-200">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs text-slate-600">
+                                Latest runs for <span class="font-mono font-semibold text-slate-900" x-text="selectedItem"></span>
+                            </span>
+                            <button type="button" @click="clear()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">
+                                Clear
+                            </button>
+                        </div>
+                        <template x-if="loadingMachines">
+                            <p class="text-xs text-slate-500">Loading machine runs...</p>
+                        </template>
+                        <template x-if="!loadingMachines && machineRuns.length === 0">
+                            <p class="text-xs text-slate-500">No machines found for this item code.</p>
+                        </template>
+                        <div x-show="!loadingMachines && machineRuns.length > 0" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-2.5">
+                            <template x-for="run in machineRuns" :key="run.machine + '|' + run.date">
+                                <a :href="buildUrl(run.machine, run.date)"
+                                   class="block bg-white hover:bg-slate-100 border border-slate-200 rounded-md p-2.5 transition">
+                                    <div class="text-sm font-semibold text-slate-800" x-text="run.machine"></div>
+                                    <div class="text-xs text-slate-500 mt-0.5">Date: <span class="font-medium text-slate-700" x-text="run.date"></span></div>
+                                </a>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                @if (!request('machine_name'))
+                    <!-- Live Machine Status Overview (from MachineJob) -->
+                    @php
+                        $totalMachinesCount = $machineStatuses->count();
+                        $runningCount = $machineStatuses->where('is_running', true)->count();
+                        $idleCount = $machineStatuses->where('is_running', false)->count();
+                    @endphp
+                    <div class="border border-slate-200 rounded-lg p-4 bg-white" x-data="{ statusFilter: 'all' }">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-800">Machine Status Overview</h3>
+                                <p class="text-xs text-slate-500">Select a machine below to open its daily production breakdown for {{ $selectedDate }}.</p>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" @click="statusFilter = 'all'"
+                                        :class="statusFilter === 'all' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                                        class="px-3 py-1 text-xs font-semibold border rounded-md transition">
+                                    All ({{ $totalMachinesCount }})
+                                </button>
+                                <button type="button" @click="statusFilter = 'running'"
+                                        :class="statusFilter === 'running' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                                        class="px-3 py-1 text-xs font-semibold border rounded-md transition">
+                                    Running ({{ $runningCount }})
+                                </button>
+                                <button type="button" @click="statusFilter = 'idle'"
+                                        :class="statusFilter === 'idle' ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                                        class="px-3 py-1 text-xs font-semibold border rounded-md transition">
+                                    Idle ({{ $idleCount }})
+                                </button>
+                            </div>
+                        </div>
+
+                        @if($machineStatuses->isEmpty())
+                            <p class="text-sm text-slate-500 py-4 text-center">No active machines configured.</p>
+                        @else
+                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3">
+                                @foreach($machineStatuses as $ms)
+                                    <a href="{{ route('djoni.dashboard', ['machine_name' => $ms['machine_name'], 'date' => $selectedDate]) }}"
+                                       x-show="statusFilter === 'all' || (statusFilter === 'running' && {{ $ms['is_running'] ? 'true' : 'false' }}) || (statusFilter === 'idle' && {{ $ms['is_running'] ? 'false' : 'true' }})"
+                                       class="block border rounded-lg p-3.5 transition hover:shadow-sm {{ $ms['is_running'] ? 'border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50' : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100' }}">
+                                        <div class="flex items-center justify-between gap-2 mb-2">
+                                            <span class="text-sm font-bold text-slate-800">{{ $ms['machine_name'] }}</span>
+                                            @if($ms['is_running'])
+                                                <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                    Running
+                                                </span>
+                                            @else
+                                                <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-200 text-slate-600 border border-slate-300">
+                                                    Idle
+                                                </span>
+                                            @endif
+                                        </div>
+
+                                        @if($ms['is_running'])
+                                            <div class="text-xs text-slate-700 space-y-0.5">
+                                                <div class="font-mono font-semibold text-slate-900 truncate">
+                                                    {{ $ms['item_code'] ?: ('DIC #' . $ms['dic_id']) }}
+                                                </div>
+                                                <div class="text-slate-500 flex items-center justify-between gap-2">
+                                                    <span>{{ $ms['shift'] ? 'Shift ' . $ms['shift'] : '' }}</span>
+                                                    <span class="truncate">{{ $ms['employee_name'] ?? '' }}</span>
+                                                </div>
+                                            </div>
+                                        @else
+                                            <div class="text-xs text-slate-400">No active job</div>
+                                        @endif
+                                    </a>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                @endif
+
                 @if (request('machine_name')) <!-- Only show tables if a machine is selected -->
                 
                 @foreach($structuredData as $machineName => $data)
@@ -119,12 +365,12 @@
                             </h2>
 
                             @if($machineUser)
-                                <button 
-                                    type="button" 
-                                    onclick="openMasterMaintChecklistModal({{ $machineUser->id }}, '{{ $machineName }}', '{{ $selectedDate }}')" 
-                                    class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5"
+                                <button
+                                    type="button"
+                                    onclick="openMasterMaintChecklistModal({{ $machineUser->id }}, '{{ $machineName }}', '{{ $selectedDate }}')"
+                                    class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-md shadow-xs transition-all flex items-center gap-1.5"
                                 >
-                                    <span>🛠️ Cek Maintenance Checklist</span>
+                                    <span>Cek Maintenance Checklist</span>
                                 </button>
                             @endif
                         </div>
@@ -1042,8 +1288,6 @@
                             </div>
                         </div>
                     @endforeach
-                @else
-                    <p class="text-gray-500">Please select a machine to view the data.</p> <!-- Message when no machine is selected -->
                 @endif
 
             </div>
@@ -1462,37 +1706,41 @@
 
 
     document.addEventListener("DOMContentLoaded", function () {
-    const photoModal = document.getElementById("photoModal");
-    const modalPhoto = document.getElementById("modalPhoto");
-    const closePhotoModal = document.getElementById("closePhotoModal");
+        const photoModal = document.getElementById("photoModal");
+        const modalPhoto = document.getElementById("modalPhoto");
+        const closePhotoModal = document.getElementById("closePhotoModal");
 
-    document.querySelectorAll(".show-photo").forEach(button => {
-        button.addEventListener("click", function () {
-            let photoUrl = this.getAttribute("data-photo");
-            if (photoUrl) {
-                modalPhoto.src = photoUrl;
-                photoModal.classList.remove("hidden");
+        if (!photoModal || !modalPhoto || !closePhotoModal) {
+            return;
+        }
+
+        document.querySelectorAll(".show-photo").forEach(button => {
+            button.addEventListener("click", function () {
+                let photoUrl = this.getAttribute("data-photo");
+                if (photoUrl) {
+                    modalPhoto.src = photoUrl;
+                    photoModal.classList.remove("hidden");
+                }
+            });
+        });
+
+        // Close when clicking the close button
+        closePhotoModal.addEventListener("click", function () {
+            photoModal.classList.add("hidden");
+        });
+
+        // Close when clicking outside the modal
+        photoModal.addEventListener("click", function (event) {
+            if (event.target === photoModal) {
+                photoModal.classList.add("hidden");
             }
         });
-    });
 
-    // Close when clicking the close button
-    closePhotoModal.addEventListener("click", function () {
-        photoModal.classList.add("hidden");
+        // Clicking the image zooms in
+        modalPhoto.addEventListener("click", function () {
+            this.classList.toggle("scale-150");
+        });
     });
-
-    // Close when clicking outside the modal
-    photoModal.addEventListener("click", function (event) {
-        if (event.target === photoModal) {
-            photoModal.classList.add("hidden");
-        }
-    });
-
-    // Clicking the image zooms in
-    modalPhoto.addEventListener("click", function () {
-        this.classList.toggle("scale-150");
-    });
-});
 
 
     document.querySelectorAll('.toggle-hourly-details').forEach(button => {
@@ -1507,46 +1755,130 @@
     });
 
 
-    document.getElementById('item_code').addEventListener('change', function() {
-        const itemCode = this.value;
-        const machineInfoDiv = document.getElementById('machine-info');
-
-        if (!itemCode) {
-            machineInfoDiv.innerHTML = '';
-            return;
-        }
-
-        fetch(`/get-machines-by-item?item_code=${itemCode}`)
-            .then(res => res.json())
-            .then(data => {
-                machineInfoDiv.innerHTML = ''; // Kosongkan dulu
-
-                if (data.length === 0) {
-                    machineInfoDiv.innerHTML = '<p class="text-gray-500">No machines found for this item code.</p>';
+    window.machineCombobox = function(machines, initialSelected) {
+        return {
+            machines: machines || [],
+            selected: initialSelected || '',
+            search: initialSelected || '',
+            open: false,
+            highlightedIndex: 0,
+            get filtered() {
+                const q = this.search.trim().toLowerCase();
+                if (!q || q === this.selected.toLowerCase()) {
+                    return this.machines;
+                }
+                return this.machines.filter(m => m.toLowerCase().includes(q));
+            },
+            onInput() {
+                this.open = true;
+                this.highlightedIndex = 0;
+                const q = this.search.trim().toLowerCase();
+                const exact = this.machines.find(m => m.toLowerCase() === q);
+                this.selected = exact || '';
+            },
+            select(machine) {
+                this.selected = machine;
+                this.search = machine;
+                this.open = false;
+            },
+            clear() {
+                this.selected = '';
+                this.search = '';
+                this.highlightedIndex = 0;
+                this.open = true;
+            },
+            moveDown() {
+                if (!this.open) {
+                    this.open = true;
                     return;
                 }
+                if (this.highlightedIndex < this.filtered.length - 1) {
+                    this.highlightedIndex++;
+                }
+            },
+            moveUp() {
+                if (this.highlightedIndex > 0) {
+                    this.highlightedIndex--;
+                }
+            }
+        };
+    };
 
-                data.forEach(row => {
-                    const card = document.createElement('div');
-                    card.className = "bg-white shadow rounded-lg p-4 border border-gray-200 cursor-pointer hover:bg-gray-100 transition";
+    window.dateFilterControl = function(initialDate, today, yesterday) {
+        return {
+            dateValue: initialDate || today,
+            today: today,
+            yesterday: yesterday,
+            setDate(val) {
+                this.dateValue = val;
+            },
+            step(deltaDays) {
+                const base = this.dateValue ? new Date(this.dateValue + 'T00:00:00') : new Date(this.today + 'T00:00:00');
+                base.setDate(base.getDate() + deltaDays);
+                const y = base.getFullYear();
+                const m = String(base.getMonth() + 1).padStart(2, '0');
+                const d = String(base.getDate()).padStart(2, '0');
+                this.dateValue = `${y}-${m}-${d}`;
+            }
+        };
+    };
 
-                    card.innerHTML = `
-                        <h3 class="text-lg font-semibold text-gray-800 mb-1">${row.machine}</h3>
-                        <p class="text-sm text-gray-600">Date: <span class="font-medium">${row.date}</span></p>
-                    `;
-
-                    // 👇 Tambahkan event redirect on click
-                    card.addEventListener('click', () => {
-                        const url = new URL("{{ route('djoni.dashboard') }}", window.location.origin);
-                        url.searchParams.set('machine_name', row.machine);
-                        url.searchParams.set('date', row.date);
-                        window.location.href = url.toString();
-                    });
-
-                    machineInfoDiv.appendChild(card);
-                });
-            });
-    });
+    window.itemCodeLookup = function(searchUrl, machinesUrl, dashboardUrl) {
+        return {
+            query: '',
+            suggestions: [],
+            dropdownOpen: false,
+            loadingSuggestions: false,
+            selectedItem: '',
+            machineRuns: [],
+            loadingMachines: false,
+            async fetchSuggestions() {
+                const q = this.query.trim();
+                if (!q) {
+                    this.suggestions = [];
+                    this.dropdownOpen = false;
+                    return;
+                }
+                this.loadingSuggestions = true;
+                this.dropdownOpen = true;
+                try {
+                    const res = await fetch(`${searchUrl}?q=${encodeURIComponent(q)}`);
+                    this.suggestions = await res.json();
+                } catch (e) {
+                    this.suggestions = [];
+                } finally {
+                    this.loadingSuggestions = false;
+                }
+            },
+            async selectItem(code) {
+                this.selectedItem = code;
+                this.query = code;
+                this.dropdownOpen = false;
+                this.loadingMachines = true;
+                try {
+                    const res = await fetch(`${machinesUrl}?item_code=${encodeURIComponent(code)}`);
+                    this.machineRuns = await res.json();
+                } catch (e) {
+                    this.machineRuns = [];
+                } finally {
+                    this.loadingMachines = false;
+                }
+            },
+            clear() {
+                this.query = '';
+                this.suggestions = [];
+                this.dropdownOpen = false;
+                this.selectedItem = '';
+                this.machineRuns = [];
+            },
+            buildUrl(machine, date) {
+                const url = new URL(dashboardUrl, window.location.origin);
+                url.searchParams.set('machine_name', machine);
+                url.searchParams.set('date', date);
+                return url.toString();
+            }
+        };
+    };
 
 
     function showNgDetails(ngDetails) {
