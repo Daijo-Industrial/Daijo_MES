@@ -1170,4 +1170,95 @@ class ProductionDashboardOptimizationTest extends TestCase
             ->assertSet('ngSourceType', 'all')
             ->assertDispatched('ngParetoChartUpdated');
     }
+
+    public function test_shift_3_logs_are_retained_when_shift_1_and_2_exceed_100_logs()
+    {
+        $service = app(ProductionDashboardService::class);
+        $machine = User::firstOrCreate(['name' => 'K0450A'], ['email' => 'k450_shift3_test@example.com', 'password' => 'secret']);
+
+        // Create 2 older Shift 3 adjust logs (01:00 WIB on 2026-11-05 -> UTC 2026-11-04 18:00)
+        for ($i = 1; $i <= 2; $i++) {
+            $log = AdjustMachineLog::create([
+                'user_id' => $machine->id,
+                'item_code' => 'ITEM-S3-' . $i,
+                'pic' => 'Roslim Triyono',
+            ]);
+            $log->created_at = '2026-11-04 18:00:00'; // 2026-11-05 01:00 WIB -> Shift 3
+            $log->save();
+        }
+
+        // Create 105 newer Shift 1 adjust logs (10:00 WIB on 2026-11-20 -> UTC 2026-11-20 03:00)
+        for ($i = 1; $i <= 105; $i++) {
+            $log = AdjustMachineLog::create([
+                'user_id' => $machine->id,
+                'item_code' => 'ITEM-S1-' . $i,
+                'pic' => 'Hermawan',
+            ]);
+            $log->created_at = '2026-11-20 03:00:00'; // 2026-11-20 10:00 WIB -> Shift 1
+            $log->save();
+        }
+
+        $start = Carbon::parse('2026-11-01')->startOfDay();
+        $end = Carbon::parse('2026-11-30')->endOfDay();
+
+        $data = $service->getAllDashboardData($start, $end, null, (string) $machine->id, 'karawang', null, true);
+        $spa = $data['shift_personnel_analysis'];
+
+        $this->assertEquals(2, $spa['shifts'][3]['adjust_count']);
+        $this->assertEquals(107, $spa['total_all_logs_count']);
+
+        $shift3LogsInAllLogs = array_values(array_filter($spa['all_logs'], fn ($l) => (int) $l['shift'] === 3));
+        $shift1LogsInAllLogs = array_values(array_filter($spa['all_logs'], fn ($l) => (int) $l['shift'] === 1));
+
+        $this->assertCount(2, $shift3LogsInAllLogs);
+        $this->assertCount(100, $shift1LogsInAllLogs);
+        $this->assertEquals('Roslim Triyono', $shift3LogsInAllLogs[0]['pic']);
+    }
+
+    public function test_ng_breakdown_includes_all_models_beyond_top_10(): void
+    {
+        $service = app(ProductionDashboardService::class);
+        $machine = User::firstOrCreate(['name' => 'K0450A'], ['email' => 'k450_models_test@example.com', 'password' => 'secret']);
+        $ngType = ProductionNgType::firstOrCreate(['ng_type' => 'GASMARK']);
+        $date = Carbon::parse('2026-11-18');
+
+        for ($i = 1; $i <= 15; $i++) {
+            $dic = DailyItemCode::create([
+                'user_id' => $machine->id,
+                'start_date' => $date->toDateString(),
+                'item_code' => sprintf('MOD-ITEM-%02d', $i),
+                'shift' => 1,
+                'plan_target' => 100,
+                'actual_target' => 90,
+                'total_ok' => 80,
+            ]);
+            $hr = HourlyRemark::create([
+                'dic_id' => $dic->id,
+                'start_time' => '08:00',
+            ]);
+            ProductionNgDetail::create([
+                'hourly_remark_id' => $hr->id,
+                'ng_type_id' => $ngType->id,
+                'ng_quantity' => $i * 10,
+            ]);
+        }
+
+        $data = $service->getAllDashboardData($date, $date, null, (string) $machine->id, 'karawang', null, true);
+        $gasmark = collect($data['ng_breakdown'])->firstWhere('name', 'GASMARK');
+
+        $this->assertNotNull($gasmark);
+        $this->assertEquals(15, $gasmark['models_count']);
+        $this->assertCount(15, $gasmark['models']);
+        $this->assertEquals('MOD-ITEM-15', $gasmark['models'][0]['item_code']);
+        $this->assertEquals('MOD-ITEM-01', $gasmark['models'][14]['item_code']);
+
+        // Verify Blade view renders all 15 options in dropdown
+        Livewire::test(ProductionDashboard::class)
+            ->set('viewType', 'daily')
+            ->set('selectedDate', $date->toDateString())
+            ->set('plant', 'karawang')
+            ->set('machineUserId', (string) $machine->id)
+            ->assertSee('MOD-ITEM-15')
+            ->assertSee('MOD-ITEM-01');
+    }
 }
