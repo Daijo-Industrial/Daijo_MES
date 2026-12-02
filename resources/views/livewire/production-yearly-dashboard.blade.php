@@ -361,24 +361,88 @@
                 </div>
 
                 @if (!empty($topDefects))
-                    <div class="space-y-2">
+                    <div wire:key="yearly-top-defects-{{ $summary['year'] }}-{{ $plant }}-{{ $machineUserId }}" class="space-y-2">
                         @foreach ($topDefects as $td)
-                            <div class="p-2 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex items-center justify-between gap-3 text-xs">
-                                <div class="flex items-center gap-2 min-w-0 w-[55%]">
-                                    <span class="w-5 h-5 rounded text-xs font-extrabold flex items-center justify-center shrink-0 {{ $td['rank'] <= 2 ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300' }}">
-                                        {{ $td['rank'] }}
-                                    </span>
-                                    <span class="font-bold text-slate-800 dark:text-white truncate" title="{{ $td['type_name'] }}">
-                                        {{ $td['type_name'] }}
-                                    </span>
-                                </div>
-                                <div class="w-[45%] flex items-center justify-end gap-3 text-right">
-                                    <span class="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                                        {{ number_format($td['quantity']) }} pcs
-                                    </span>
-                                    <span class="text-rose-600 dark:text-rose-400 font-extrabold font-mono text-xs w-11 text-right">
-                                        {{ $td['percentage'] }}%
-                                    </span>
+                            @php $models = $td['models'] ?? []; @endphp
+                            <div wire:key="yearly-defect-{{ $summary['year'] }}-{{ $plant }}-{{ $machineUserId }}-{{ $td['rank'] }}-{{ md5($td['type_name']) }}"
+                                 x-data="{ open: false, modelSearch: '' }"
+                                 class="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 overflow-hidden">
+                                <button type="button"
+                                        @click="open = !open"
+                                        class="w-full p-2.5 flex items-center justify-between gap-3 text-xs hover:bg-slate-100/80 dark:hover:bg-slate-800 transition text-left cursor-pointer">
+                                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                                        <span class="w-5 h-5 rounded text-xs font-extrabold flex items-center justify-center shrink-0 {{ $td['rank'] <= 2 ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300' }}">
+                                            {{ $td['rank'] }}
+                                        </span>
+                                        <span class="font-bold text-slate-800 dark:text-white truncate" title="{{ $td['type_name'] }}">
+                                            {{ $td['type_name'] }}
+                                        </span>
+                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
+                                            {{ $td['models_count'] ?? count($models) }} Model
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center justify-end gap-2.5 text-right shrink-0">
+                                        <span class="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                                            {{ number_format($td['quantity']) }} pcs
+                                        </span>
+                                        <span class="text-rose-600 dark:text-rose-400 font-extrabold font-mono text-xs w-11 text-right">
+                                            {{ $td['percentage'] }}%
+                                        </span>
+                                        <svg class="w-4 h-4 text-slate-400 transition-transform duration-200"
+                                             :class="{ 'rotate-180 text-rose-600': open }"
+                                             fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </div>
+                                </button>
+
+                                <div x-show="open" x-cloak class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 space-y-2">
+                                    @if (count($models) > 5)
+                                        <input type="text"
+                                               x-model="modelSearch"
+                                               placeholder="Cari item code / nama model..."
+                                               class="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-rose-500">
+                                    @endif
+
+                                    <div class="max-h-60 overflow-y-auto border border-slate-100 dark:border-slate-800 rounded">
+                                        <table class="w-full table-fixed text-left text-[11px]">
+                                            <thead class="bg-slate-50 dark:bg-slate-800/80 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-100 dark:border-slate-800 sticky top-0">
+                                                <tr>
+                                                    <th class="px-2.5 py-1.5 w-[58%]">Model / Item Code</th>
+                                                    <th class="px-2.5 py-1.5 w-[26%] text-right">Total NG</th>
+                                                    <th class="px-2.5 py-1.5 w-[16%] text-right">%</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                                @forelse ($models as $mRow)
+                                                    @php
+                                                        $searchText = json_encode(strtolower($mRow['item_code'] . ' ' . $mRow['item_name']));
+                                                    @endphp
+                                                    <tr x-show="!modelSearch || {{ $searchText }}.includes(modelSearch.trim().toLowerCase())"
+                                                        class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                                                        <td class="px-2.5 py-1.5 truncate">
+                                                            <div class="font-mono font-bold text-slate-800 dark:text-slate-100 truncate">{{ $mRow['item_code'] }}</div>
+                                                            @if ($mRow['item_name'] && $mRow['item_name'] !== $mRow['item_code'])
+                                                                <div class="text-[10px] text-slate-500 truncate" title="{{ $mRow['item_name'] }}">{{ $mRow['item_name'] }}</div>
+                                                            @endif
+                                                        </td>
+                                                        <td class="px-2.5 py-1.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400">
+                                                            {{ number_format($mRow['quantity']) }} pcs
+                                                        </td>
+                                                        <td class="px-2.5 py-1.5 text-right font-mono text-slate-500">
+                                                            {{ $mRow['percentage'] }}%
+                                                        </td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="3" class="px-2.5 py-3 text-center text-slate-400">
+                                                            Tidak ada rincian model.
+                                                        </td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
                             </div>
                         @endforeach

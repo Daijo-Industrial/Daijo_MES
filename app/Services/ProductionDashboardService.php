@@ -2341,10 +2341,10 @@ class ProductionDashboardService
     public function clearDashboardCache(?int $year = null, ?string $plant = null, ?int $machineUserId = null): void
     {
         $year = $year ?? now()->year;
-        Cache::forget("production_yearly_dashboard_v5_{$year}_{$plant}_{$machineUserId}");
-        Cache::forget("production_yearly_dashboard_v5_{$year}__");
-        Cache::forget("production_yearly_dashboard_v5_{$year}_kbn_");
-        Cache::forget("production_yearly_dashboard_v5_{$year}_karawang_");
+        Cache::forget("production_yearly_dashboard_v6_{$year}_{$plant}_{$machineUserId}");
+        Cache::forget("production_yearly_dashboard_v6_{$year}__");
+        Cache::forget("production_yearly_dashboard_v6_{$year}_kbn_");
+        Cache::forget("production_yearly_dashboard_v6_{$year}_karawang_");
     }
 
     /**
@@ -2357,7 +2357,7 @@ class ProductionDashboardService
         ?int $machineUserId = null,
         bool $forceRefresh = false
     ): array {
-        $cacheKey = "production_yearly_dashboard_v5_{$year}_{$plant}_{$machineUserId}";
+        $cacheKey = "production_yearly_dashboard_v6_{$year}_{$plant}_{$machineUserId}";
 
         if ($forceRefresh) {
             $this->clearDashboardCache($year, $plant, $machineUserId);
@@ -2463,6 +2463,7 @@ class ProductionDashboardService
             }
             // Defect types tracking
             $defectTypeMap = [];
+            $defectModelsMap = [];
 
             // 5. Aggregate DailyItemCodes across months and machines
             foreach ($dailyData as $dic) {
@@ -2471,6 +2472,7 @@ class ProductionDashboardService
                 }
 
                 $m = Carbon::parse($dic->start_date)->month;
+                $dicItemCode = $dic->item_code ?: 'UNKNOWN';
 
                 // Calculate Target, Actual Output & NG consistently from hourly remarks
                 $dicTarget = 0;
@@ -2485,6 +2487,7 @@ class ProductionDashboardService
                             $dicNg += $qty;
                             $typeName = $ngDetail->ngType?->ng_type ?? 'Lain-lain';
                             $defectTypeMap[$typeName] = ($defectTypeMap[$typeName] ?? 0) + $qty;
+                            $defectModelsMap[$typeName][$dicItemCode] = ($defectModelsMap[$typeName][$dicItemCode] ?? 0) + $qty;
                         }
                     }
                 }
@@ -2536,6 +2539,8 @@ class ProductionDashboardService
                         }
                         $typeName = $adjNg->ngType?->ng_type ?? 'NG Adjuster';
                         $defectTypeMap[$typeName] = ($defectTypeMap[$typeName] ?? 0) + $qty;
+                        $adjItemCode = $adj->item_code ?: 'UNKNOWN';
+                        $defectModelsMap[$typeName][$adjItemCode] = ($defectModelsMap[$typeName][$adjItemCode] ?? 0) + $qty;
                     }
                 }
 
@@ -2671,17 +2676,46 @@ class ProductionDashboardService
                 return $m['target'] > 0 && ($m['achievement_rate'] < 80.0 || $m['ng_rate'] > 3.0);
             }));
 
-            // 10. Top 5 Defect Types
+            // 10. Top 5 Defect Types with Affected Models Breakdown
             arsort($defectTypeMap);
+            $topDefectSlices = array_slice($defectTypeMap, 0, 5, true);
+
+            $neededDefectItemCodes = [];
+            foreach (array_keys($topDefectSlices) as $type) {
+                foreach (array_keys($defectModelsMap[$type] ?? []) as $ic) {
+                    $neededDefectItemCodes[$ic] = true;
+                }
+            }
+            $defectMasterItems = ! empty($neededDefectItemCodes)
+                ? MasterListItem::whereIn('item_code', array_keys($neededDefectItemCodes))
+                    ->pluck('item_name', 'item_code')
+                    ->toArray()
+                : [];
+
             $topDefects = [];
             $rank = 1;
-            foreach (array_slice($defectTypeMap, 0, 5, true) as $type => $qty) {
+            foreach ($topDefectSlices as $type => $qty) {
                 $pct = $totalYearNg > 0 ? round(($qty / $totalYearNg) * 100, 1) : 0.0;
+                $rawModels = $defectModelsMap[$type] ?? [];
+                arsort($rawModels);
+
+                $modelRows = [];
+                foreach ($rawModels as $itemCode => $mQty) {
+                    $modelRows[] = [
+                        'item_code' => $itemCode,
+                        'item_name' => $defectMasterItems[$itemCode] ?? $itemCode,
+                        'quantity' => $mQty,
+                        'percentage' => $qty > 0 ? round(($mQty / $qty) * 100, 1) : 0.0,
+                    ];
+                }
+
                 $topDefects[] = [
                     'rank' => $rank++,
                     'type_name' => $type,
                     'quantity' => $qty,
                     'percentage' => $pct,
+                    'models_count' => count($modelRows),
+                    'models' => $modelRows,
                 ];
             }
 
