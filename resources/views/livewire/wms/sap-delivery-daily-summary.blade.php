@@ -145,7 +145,14 @@
                     @forelse($summaryData['by_pallet'] as $index => $row)
                         <tr style="border-bottom:1px solid #F1F5F9;" class="hover:bg-slate-50 transition-colors">
                             <td style="padding:10px 10px; text-align:center; color:#94A3B8; font-weight:600;">{{ $index + 1 }}</td>
-                            <td style="padding:10px 10px; font-family:monospace; font-weight:700; color:#0F172A;">{{ $row['pallet_id'] }}</td>
+                            <td style="padding:10px 10px; font-family:monospace; font-weight:700; color:#0F172A;">
+                                <a href="{{ route('wms.sap-sync-monitor-delivery', ['search' => $row['pallet_id']]) }}"
+                                   target="_blank"
+                                   style="color:#1D4ED8; text-decoration:underline; text-underline-offset:2px;"
+                                   title="Cek di SAP Sync Monitor">
+                                    {{ $row['pallet_id'] }}
+                                </a>
+                            </td>
                             <td style="padding:10px 10px; font-weight:600; color:#334155; word-break:break-word;">{{ $row['items_str'] }}</td>
                             <td style="padding:10px 10px; text-align:center;">
                                 <span style="background:#F1F5F9; color:#334155; padding:2px 8px; border-radius:4px; font-weight:700; font-size:11px;">
@@ -294,7 +301,14 @@
                     @forelse($summaryData['by_detail'] as $index => $row)
                         <tr style="border-bottom:1px solid #F1F5F9;" class="hover:bg-slate-50 transition-colors">
                             <td style="padding:10px 10px; text-align:center; color:#94A3B8; font-weight:600;">{{ $index + 1 }}</td>
-                            <td style="padding:10px 10px; font-family:monospace; font-weight:700; color:#0F172A;">{{ $row->pallet_id }}</td>
+                            <td style="padding:10px 10px; font-family:monospace; font-weight:700; color:#0F172A;">
+                                <a href="{{ route('wms.sap-sync-monitor-delivery', ['search' => $row->pallet_id]) }}"
+                                   target="_blank"
+                                   style="color:#1D4ED8; text-decoration:underline; text-underline-offset:2px;"
+                                   title="Cek di SAP Sync Monitor">
+                                    {{ $row->pallet_id }}
+                                </a>
+                            </td>
                             <td style="padding:10px 10px; font-family:monospace; font-weight:600; color:#334155;">{{ $row->spk_no ?: '-' }}</td>
                             <td style="padding:10px 10px; font-weight:600; color:#334155;">{{ $row->item_code ?: '-' }}</td>
                             <td style="padding:10px 10px; text-align:center;">
@@ -450,7 +464,18 @@
                             @endphp
                             <tr style="border-bottom:1px solid #F1F5F9;" class="hover:bg-slate-50 transition-colors">
                                 <td style="padding:9px 10px; text-align:center; color:#94A3B8; font-weight:600;">{{ $index + 1 }}</td>
-                                <td style="padding:9px 10px; font-family:monospace; font-weight:700; color:#0F172A;">{{ $vRow['pallet_id'] }}</td>
+                                <td style="padding:9px 10px; font-family:monospace; font-weight:700; color:#0F172A;">
+                                    @if($verificationResult['match_mode'] === 'pallet')
+                                        <a href="{{ route('wms.sap-sync-monitor-delivery', ['search' => $vRow['pallet_id']]) }}"
+                                           target="_blank"
+                                           style="color:#1D4ED8; text-decoration:underline; text-underline-offset:2px;"
+                                           title="Cek di SAP Sync Monitor">
+                                            {{ $vRow['pallet_id'] }}
+                                        </a>
+                                    @else
+                                        {{ $vRow['pallet_id'] }}
+                                    @endif
+                                </td>
                                 <td style="padding:9px 10px; font-weight:600; color:#334155; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $vRow['item_code'] }}">{{ $vRow['item_code'] }}</td>
                                 <td style="padding:9px 10px; text-align:center; font-weight:700; font-size:11px; color:#475569;">{{ $vRow['warehouse'] }}</td>
                                 <td style="padding:9px 10px; font-family:monospace; font-size:11px; color:#475569;">{{ $vRow['doc_nums_str'] }}</td>

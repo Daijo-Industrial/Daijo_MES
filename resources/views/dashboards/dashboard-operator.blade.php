@@ -28,6 +28,7 @@
         @endif
     </div>
 
+    @unless($isCollabEmbed ?? false)
     <div class="w-full px-4 pt-4" id="machineStatusContainer">
         <!-- Unified Machine Status & Control Widget -->
         <div class="bg-gradient-to-r from-slate-50 to-indigo-50 border border-indigo-100 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
@@ -572,27 +573,28 @@
                 </div>
             </div>
         </div>
+    @endunless
         
 
-        <div x-data="scanModeHandler({{ session('deactivateScanMode') ? 'true' : 'false' }})" x-init="initialize()" x-show="ready" x-cloak x-show="ready" x-cloak class="py-4">
-            <!-- Scan Mode Toggle Section -->
-            <div class="px-6">
-                <div x-show="scanMode" id="scanModeBanner"
-                    class="p-3 bg-yellow-100 border border-yellow-500 text-yellow-700 rounded mb-4" x-cloak>
-                    <strong>Scan Mode is Active!</strong> Only the Scan Barcode section is visible. Please scan your
-                    items.
+        <div x-data="scanModeHandler({{ session('deactivateScanMode') ? 'true' : 'false' }}, {{ ($isCollabEmbed ?? false) ? 'true' : 'false' }})" x-init="initialize()" x-show="ready" x-cloak class="py-4">
+            @unless($isCollabEmbed ?? false)
+                <!-- Scan Mode Toggle Section -->
+                <div class="px-6">
+                    <div x-show="scanMode" id="scanModeBanner"
+                        class="p-3 bg-yellow-100 border border-yellow-500 text-yellow-700 rounded mb-4" x-cloak>
+                        <strong>Scan Mode is Active!</strong> Only the Scan Barcode section is visible. Please scan your
+                        items.
+                    </div>
                 </div>
-            </div>
 
-            <!-- Toggle Scan Mode -->
-          
-
-            <div class="flex justify-end px-6">
-                <button x-on:click="toggleScanMode()" x-text="scanMode ? 'Deactivate Scan Mode' : 'Activate Scan Mode'"
-                    :class="scanMode ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'"
-                    class="py-2 px-4 text-white font-semibold rounded-md transition">
-                </button>
-            </div>
+                <!-- Toggle Scan Mode -->
+                <div class="flex justify-end px-6">
+                    <button x-on:click="toggleScanMode()" x-text="scanMode ? 'Deactivate Scan Mode' : 'Activate Scan Mode'"
+                        :class="scanMode ? 'bg-red-600 hover:bg-red-700' : 'bg-indigo-600 hover:bg-indigo-700'"
+                        class="py-2 px-4 text-white font-semibold rounded-md transition">
+                    </button>
+                </div>
+            @endunless
 
             <div x-show="scanMode && !verified" class="mt-4 px-6">
                 <label for="nik" class="block font-semibold">Enter Your NIK:</label>
@@ -1061,14 +1063,93 @@
             </div>
 
             <!-- Scan Barcode Section -->
-            <div x-show="scanMode && verified" class="mx-auto sm:px-4 lg:px-6 pt-6" x-cloak>
-                <button 
-                    @click="resetVerification()" 
-                    class="px-4 py-2 bg-red-500 text-white font-bold rounded-lg shadow-md hover:bg-red-600 transition duration-200">
-                    Reset Verification
-                </button>
+            <div x-show="scanMode && verified" class="mx-auto sm:px-4 lg:px-6 pt-4" x-cloak>
+                @unless($isCollabEmbed ?? false)
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 bg-white p-3 rounded-xl border border-gray-200 shadow-sm">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                @click="resetVerification()"
+                                class="px-4 py-2 bg-red-500 text-white font-bold text-xs rounded-lg shadow-sm hover:bg-red-600 transition duration-200">
+                                Reset Verification
+                            </button>
+
+                            <div class="h-6 w-px bg-gray-200 mx-1 hidden sm:block"></div>
+
+                            <label for="collabMachineSelect" class="text-xs font-bold text-gray-700">Dual Mesin (Collab):</label>
+                            <select id="collabMachineSelect" x-model="collabMachineId"
+                                    class="border border-gray-300 rounded-lg text-xs font-semibold py-1.5 px-3 bg-gray-50 focus:ring-blue-500 focus:border-blue-500">
+                                <option value="">-- Pilih Mesin ke-2 --</option>
+                                @foreach(($collabMachines ?? []) as $cm)
+                                    <option value="{{ $cm->id }}" data-label="{{ $cm->name }}{{ $cm->jobs?->item_code ? ' (' . $cm->jobs->item_code . ')' : '' }}">
+                                        {{ $cm->name }} {{ $cm->jobs?->item_code ? '— ' . $cm->jobs->item_code : '(Belum pilih job)' }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            <button type="button"
+                                    @click="activateCollab()"
+                                    class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition cursor-pointer">
+                                Aktifkan Dual Mesin
+                            </button>
+
+                            <button type="button"
+                                    x-show="collabActive"
+                                    @click="deactivateCollab()"
+                                    class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 text-xs font-semibold rounded-lg transition cursor-pointer">
+                                Tutup Mesin 2
+                            </button>
+                        </div>
+
+                        <div x-show="collabActive" class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex bg-gray-100 p-1 rounded-lg border border-gray-200">
+                                <button type="button"
+                                        @click="collabTab = 'm1'"
+                                        :class="collabTab === 'm1' ? 'bg-white text-slate-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
+                                        class="px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer">
+                                    Mesin 1: {{ $user->name }} ({{ optional($activeDIC)->item_code ?? '-' }})
+                                </button>
+                                <button type="button"
+                                        @click="collabTab = 'm2'"
+                                        :class="collabTab === 'm2' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'"
+                                        class="px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer">
+                                    Mesin 2: <span x-text="collabMachineLabel"></span>
+                                </button>
+                            </div>
+
+                            <button type="button"
+                                    @click="collabLayout = (collabLayout === 'tab' ? 'split' : 'tab')"
+                                    class="px-3 py-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 rounded-lg text-xs font-semibold transition cursor-pointer">
+                                <span x-text="collabLayout === 'split' ? 'Mode Tab' : 'Split 2 Layar'"></span>
+                            </button>
+                        </div>
+                    </div>
+                @endunless
+
+                <div :style="collabActive && collabLayout === 'split' ? 'display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start;' : ''">
+                    <div x-show="!collabActive || collabTab === 'm1' || collabLayout === 'split'" class="min-w-0">
+                        @if(($isCollabEmbed ?? false))
+                            <div class="mb-3 px-4 py-2.5 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between text-blue-950">
+                                <div>
+                                    <div class="text-lg font-bold tracking-tight">Mesin Aktif: {{ $user->name }}</div>
+                                    <div class="text-xs font-semibold text-blue-700">Item: {{ optional($activeDIC)->item_code ?? '-' }}</div>
+                                </div>
+                                <button type="button" onclick="window.location.reload()" class="px-3 py-1.5 bg-white border border-blue-300 rounded-lg text-xs font-semibold hover:bg-blue-100 cursor-pointer">Refresh</button>
+                            </div>
+                        @else
+                            <div x-show="collabActive" x-cloak class="mb-3 px-5 py-3 bg-slate-900 text-white rounded-xl flex items-center justify-between shadow-sm">
+                                <div>
+                                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Mesin 1 (Utama)</div>
+                                    <div class="text-2xl font-bold tracking-tight">{{ $user->name }}</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Item Aktif</div>
+                                    <div class="text-base font-bold text-emerald-400">{{ optional($activeDIC)->item_code ?? '-' }}</div>
+                                </div>
+                            </div>
+                        @endif
             
                 <div class="flex gap-6 items-start w-full">
+                    @unless($isCollabEmbed ?? false)
                     <!-- Profile Section -->
                     <div id="dashboardSection" class="bg-white p-5 rounded-2xl shadow-md w-full sm:w-[320px] flex flex-col items-center border border-gray-100">
                         <div class="flex flex-col items-center text-center w-full">
@@ -1118,6 +1199,7 @@
                             </button>
                         </div>
                     </div>
+                    @endunless
                   
 
                     <!-- SPK Table Section -->
@@ -1628,6 +1710,7 @@
                             value="{{ json_encode($itemCollections) }}" />
                             <input type="hidden" id="datas" name="datas" value="{{ json_encode($datas) }}" />
                             <input type="hidden" id="activedic" name="activedic" value="{{ $activeDIC }}" />
+                        <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}" />
 
                             <button type="button"
                                 onclick="openConfirmModal()"
@@ -1682,6 +1765,7 @@
                             value="{{ json_encode($itemCollections) }}" />
                         <input type="hidden" id="datas" name="datas" value="{{ json_encode($datas) }}" />
                         <input type="hidden" id="activedic" name="activedic" value="{{ $activeDIC }}" />
+                        <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}" />
                         <input type="hidden" id="nik" name="nik" x-model="nikInput" />
                         <input type="hidden" id="pic_2" name="pic_2" />
                         <input type="hidden" id="pic_3" name="pic_3" />
@@ -1855,6 +1939,24 @@
                             </tbody>
                         </table>
                   </div>
+                    </div>
+                    </div>
+
+                    @unless($isCollabEmbed ?? false)
+                        <div x-show="collabActive && (collabTab === 'm2' || collabLayout === 'split')" x-cloak class="w-full min-w-0 bg-white rounded-xl border-2 border-blue-300 shadow-sm overflow-hidden">
+                            <div class="bg-blue-700 text-white px-5 py-3 flex items-center justify-between">
+                                <div>
+                                    <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-100">Mesin 2 (Pendamping)</div>
+                                    <div class="text-2xl font-bold tracking-tight" x-text="collabMachineLabel"></div>
+                                </div>
+                                <button type="button" @click="refreshCollabIframe()" class="px-3 py-1.5 bg-blue-800 hover:bg-blue-900 border border-blue-500 rounded-lg text-xs font-semibold cursor-pointer">
+                                    Refresh Mesin 2
+                                </button>
+                            </div>
+                            <iframe id="collabMachineIframe" :src="collabIframeUrl" class="w-full border-0 bg-gray-100" style="min-height: 85vh;"></iframe>
+                        </div>
+                    @endunless
+                </div>
             </div>
     </div>
     
@@ -2979,7 +3081,9 @@
 
     <script>
 
-        document.getElementById("reloadButton").addEventListener("click", function() {
+        const reloadButtonEl = document.getElementById("reloadButton");
+        if (reloadButtonEl) {
+            reloadButtonEl.addEventListener("click", function() {
             // Simpan sementara data active adjust jika sedang berjalan
             const preservedNg = localStorage.getItem('active_adjust_ng_items');
             const preservedRemarks = localStorage.getItem('active_adjust_remarks');
@@ -3001,6 +3105,7 @@
             // 3. Reload halaman
             location.reload();
         });
+        }
 
         let activeInterval = null;
 
@@ -3248,22 +3353,43 @@
                     renderAdditionalOperators();
                 });
 
-            function scanModeHandler(deactivateScanModeFlag) {
+            function scanModeHandler(deactivateScanModeFlag, isCollabEmbed = false) {
                 return {
-                    ready: false, // NEW
+                    ready: false,
                     scanMode: false,
                     verified: false,
-                    ready: false, // NEW
-                    scanMode: false,
-                    verified: false,
-                    nikInput: '', 
+                    isCollabEmbed: Boolean(isCollabEmbed),
+                    nikInput: '',
                     passwordInput: '',
                     idleTimeout: null,
+                    collabMachineId: '',
+                    collabActive: false,
+                    collabTab: 'm1',
+                    collabLayout: 'split',
+                    collabIframeUrl: '',
+                    collabMachineLabel: '',
 
                     initialize() {
-                        this.verified = localStorage.getItem('verified') === 'true';
+                        const savedNik = localStorage.getItem('nik') || localStorage.getItem('operator_name') || '';
+                        if (this.isCollabEmbed) {
+                            this.verified = true;
+                            this.scanMode = true;
+                            this.ready = true;
+                            this.nikInput = savedNik;
+                            const savedOpName = localStorage.getItem('operator_name') || localStorage.getItem('nik') || '';
+                            const savedPic = localStorage.getItem('profile_picture');
+                            this.$nextTick(() => {
+                                if (savedOpName) $('#operatorName').text(savedOpName);
+                                if (savedPic) $('#profileImage').attr('src', savedPic);
+                                this.focusOnSPKCode();
+                            });
+                            return;
+                        }
 
                         this.verified = localStorage.getItem('verified') === 'true';
+                        if (this.verified && savedNik) {
+                            this.nikInput = savedNik;
+                        }
 
                         if (deactivateScanModeFlag == true) {
                             this.scanMode = false;
@@ -3272,19 +3398,17 @@
                             this.scanMode = localStorage.getItem('scanMode') === 'true';
                         }
 
+                        const savedCollabId = localStorage.getItem('collab_machine_id') || '';
+                        if (savedCollabId) {
+                            this.collabMachineId = savedCollabId;
+                            this.$nextTick(() => this.activateCollab(true));
+                        }
+
                         if (this.verified && this.scanMode) {
                             this.startIdleTimer();
                             this.focusOnSPKCode();
                         }
 
-                        // Delay rendering until everything is set
-                        this.ready = true;
-                        if (this.verified && this.scanMode) {
-                            this.startIdleTimer();
-                            this.focusOnSPKCode();
-                        }
-
-                        // Delay rendering until everything is set
                         this.ready = true;
 
                         if (this.scanMode) {
@@ -3293,6 +3417,33 @@
                                 return;
                             }
                             this.focusOnSPKCode();
+                        }
+                    },
+
+                    activateCollab(silent = false) {
+                        if (!this.collabMachineId) {
+                            if (!silent) alert('Pilih Mesin ke-2 terlebih dahulu.');
+                            return;
+                        }
+                        const sel = document.getElementById('collabMachineSelect');
+                        const opt = sel ? sel.querySelector(`option[value="${this.collabMachineId}"]`) : null;
+                        this.collabMachineLabel = opt ? (opt.getAttribute('data-label') || opt.textContent.trim()) : ('Mesin #' + this.collabMachineId);
+                        this.collabIframeUrl = `{{ route('dashboard') }}?collab_machine_id=${encodeURIComponent(this.collabMachineId)}&collab_embed=1`;
+                        this.collabActive = true;
+                        localStorage.setItem('collab_machine_id', this.collabMachineId);
+                    },
+
+                    deactivateCollab() {
+                        this.collabActive = false;
+                        this.collabTab = 'm1';
+                        this.collabIframeUrl = '';
+                        localStorage.removeItem('collab_machine_id');
+                    },
+
+                    refreshCollabIframe() {
+                        const iframe = document.getElementById('collabMachineIframe');
+                        if (iframe && iframe.contentWindow) {
+                            iframe.contentWindow.location.reload();
                         }
                     },
 
@@ -3362,6 +3513,7 @@
                         localStorage.removeItem('operator_name_2');
                         localStorage.removeItem('operator_name_3');
                         localStorage.removeItem('profile_picture');
+                        localStorage.removeItem('collab_machine_id');
 
                         // Reset UI elements
                         $('#profileImage').attr('src', "{{ asset('default-avatar.png') }}"); // Default image
@@ -3477,8 +3629,10 @@
                     const tanggal = now.toLocaleDateString('id-ID', optionsTanggal);
                     const jam = now.toLocaleTimeString('id-ID', optionsJam);
 
-                    document.getElementById('tanggal-hari-ini').textContent = tanggal;
-                    document.getElementById('jam-hari-ini').textContent = jam;
+                    const tanggalEl = document.getElementById('tanggal-hari-ini');
+                    const jamEl = document.getElementById('jam-hari-ini');
+                    if (tanggalEl) tanggalEl.textContent = tanggal;
+                    if (jamEl) jamEl.textContent = jam;
                 }
 
                 setInterval(updateWaktuIndonesia, 1000);
@@ -3903,7 +4057,8 @@
                             'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value
                         },
                         body: JSON.stringify({
-                            operator_name: operatorName
+                            operator_name: operatorName,
+                            target_user_id: {{ (int) ($targetUserId ?? $user->id) }}
                         })
                     })
                     .then(res => res.json())
