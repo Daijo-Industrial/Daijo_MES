@@ -532,23 +532,63 @@
         </div>
 
         <!-- Filter & Search Section -->
-        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div class="relative w-full md:w-96">
-                <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-400">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                </span>
-                <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari ID Palet, Part No, atau Delivery..." 
-                    class="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm font-semibold">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                <div class="relative w-full lg:w-96">
+                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-400">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </span>
+                    <input type="text" wire:model.live.debounce.300ms="search" placeholder="Cari ID Palet, Part No, atau Delivery..." 
+                        class="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm font-semibold">
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
+                    <div class="flex items-center space-x-2">
+                        <label class="text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Filter Slot:</label>
+                        <select wire:model.live="filterSlot" class="py-2.5 px-4 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="ALL">Semua Pallet</option>
+                            <option value="UNASSIGNED">Belum Assign Slot (Delivery)</option>
+                            <option value="ASSIGNED">Sudah Assign Slot</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pl-0 lg:pl-3 lg:border-l border-gray-200">
+                        <label for="trial-cutoff-date" class="text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Cutoff Date:</label>
+                        <input id="trial-cutoff-date"
+                               type="date"
+                               wire:model="cutoffDate"
+                               class="py-2 px-3 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:bg-white focus:ring-2 focus:ring-slate-500 outline-none">
+                        <button type="button"
+                                wire:click="applyCutoff"
+                                wire:confirm="Terapkan cutoff tanggal ini? Data palet sebelum tanggal cutoff akan disembunyikan dan posisi rak yang sudah ter-assign akan dikosongkan."
+                                wire:loading.attr="disabled"
+                                class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer">
+                            Cut Off
+                        </button>
+                        @if($activeCutoffDate)
+                            <button type="button"
+                                    wire:click="resetCutoff"
+                                    wire:loading.attr="disabled"
+                                    class="px-3 py-2.5 bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 rounded-xl text-xs font-semibold transition-all cursor-pointer">
+                                Reset Cutoff
+                            </button>
+                        @endif
+                    </div>
+                </div>
             </div>
 
-            <div class="flex items-center space-x-3 w-full md:w-auto">
-                <label class="text-xs font-bold text-gray-500 uppercase tracking-wider whitespace-nowrap">Filter Slot:</label>
-                <select wire:model.live="filterSlot" class="py-2.5 px-4 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
-                    <option value="ALL">Semua Pallet</option>
-                    <option value="UNASSIGNED">⚠️ Belum Assign Slot (Delivery)</option>
-                    <option value="ASSIGNED">Sudah Assign Slot</option>
-                </select>
-            </div>
+            @error('cutoffDate')
+                <div class="text-xs font-semibold text-rose-600">{{ $message }}</div>
+            @enderror
+
+            @if($activeCutoffDate)
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
+                    <div>
+                        <span class="font-bold">Mode Trial Cutoff Aktif:</span>
+                        Menampilkan data mulai tanggal <span class="font-bold">{{ \Carbon\Carbon::parse($activeCutoffDate)->format('d/m/Y') }}</span>. Data sebelum tanggal tersebut disembunyikan dan lokasi raknya telah dikosongkan.
+                    </div>
+                </div>
+            @endif
         </div>
 
         <!-- Table Section -->

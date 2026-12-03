@@ -21,12 +21,23 @@ class MaintenanceChecklistController extends Controller
             ->format('Y-m-d');
     }
 
+    private function getScheduleRequirements(string $prodDate): array
+    {
+        $date = Carbon::parse($prodDate);
+
+        return [
+            'weekly_required' => $date->dayOfWeek === Carbon::MONDAY,
+            'two_weeks_required' => in_array($date->day, [1, 15, 28], true),
+        ];
+    }
+
     /**
      * Get today's or selected date's checklist data for a specific machine.
      */
     public function getTodayData(Request $request, $machineId)
     {
         $prodDate = $request->query('date') ?: $this->getActiveProductionDate();
+        $requirements = $this->getScheduleRequirements($prodDate);
 
         $items = MaintenanceCheckItem::orderBy('sort_order')->get();
         $header = MaintenanceCheckHeader::where('machine_id', $machineId)
@@ -38,6 +49,8 @@ class MaintenanceChecklistController extends Controller
             'success' => true,
             'production_date' => $prodDate,
             'display_date' => Carbon::parse($prodDate)->format('d-m-Y'),
+            'weekly_required' => $requirements['weekly_required'],
+            'two_weeks_required' => $requirements['two_weeks_required'],
             'is_filled' => $header !== null,
             'header' => $header,
             'items' => $items,
@@ -52,17 +65,44 @@ class MaintenanceChecklistController extends Controller
         $request->validate([
             'machine_id' => 'required|exists:users,id',
             'prepared_by' => 'required|string|max:100',
-            'approved_by' => 'nullable|string|max:100',
             'check_time' => 'nullable|string',
             'items' => 'required|array',
         ]);
 
         $prodDate = $this->getActiveProductionDate();
+        $requirements = $this->getScheduleRequirements($prodDate);
         $now = Carbon::now('Asia/Jakarta');
 
-        // Automatically transform PIC & Approved By to UPPERCASE (CAPS LOCK)
+        $checkItemsMap = MaintenanceCheckItem::whereIn('id', array_keys($request->items))
+            ->get()
+            ->keyBy('id');
+
+        // Enforce mandatory Weekly (Monday) and Two weeks (1, 15, 28) schedules
+        foreach ($request->items as $itemId => $itemInput) {
+            $checkItem = $checkItemsMap->get($itemId);
+            if (! $checkItem) {
+                continue;
+            }
+            $value = is_array($itemInput) ? (string) ($itemInput['value'] ?? '') : (string) $itemInput;
+            $valTrim = trim($value);
+
+            if ($requirements['weekly_required'] && $checkItem->period === 'Weekly' && ($valTrim === '-' || $valTrim === '')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Item Weekly \"{$checkItem->item_name}\" wajib diisi setiap hari Senin (tidak boleh dilewati).",
+                ], 422);
+            }
+
+            if ($requirements['two_weeks_required'] && $checkItem->period === 'Two weeks' && ($valTrim === '-' || $valTrim === '')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Item Two weeks \"{$checkItem->item_name}\" wajib diisi pada tanggal 1, 15, dan 28 (tidak boleh dilewati).",
+                ], 422);
+            }
+        }
+
+        // Automatically transform PIC to UPPERCASE (CAPS LOCK)
         $preparedBy = mb_strtoupper(trim($request->prepared_by), 'UTF-8');
-        $approvedBy = $request->approved_by ? mb_strtoupper(trim($request->approved_by), 'UTF-8') : null;
         $checkTime = $request->check_time ?: $now->format('H:i');
 
         $header = MaintenanceCheckHeader::updateOrCreate(
@@ -73,16 +113,16 @@ class MaintenanceChecklistController extends Controller
             [
                 'check_time' => $checkTime,
                 'prepared_by' => $preparedBy,
-                'approved_by' => $approvedBy,
+                'approved_by' => null,
                 'status' => 'COMPLETED',
             ]
         );
 
         foreach ($request->items as $itemId => $itemInput) {
             $value = is_array($itemInput) ? ($itemInput['value'] ?? 'OK') : (string) $itemInput;
-            $remarks = is_array($itemInput) ? ($itemInput['remarks'] ?? null) : null;
+            $remarks = is_array($itemInput) ? (isset($itemInput['remarks']) ? trim((string) $itemInput['remarks']) : null) : null;
 
-            $checkItem = MaintenanceCheckItem::find($itemId);
+            $checkItem = $checkItemsMap->get($itemId);
             if (! $checkItem) {
                 continue;
             }

@@ -358,4 +358,69 @@ class WmsPalletDeletionTest extends TestCase
         ]);
         $this->assertEquals('EMPTY', $this->position->fresh()->status);
     }
+
+    public function test_pallet_form_index_cutoff_hides_old_pallets_and_clears_their_warehouse_positions()
+    {
+        $rack = $this->position->rack;
+        $newPosition = WmsPosition::create([
+            'rack_id' => $rack->id,
+            'position_code' => 'R1-P2',
+            'status' => 'FULL',
+            'max_capacity' => 1,
+        ]);
+
+        $oldPallet = WmsPalletForm::create([
+            'pallet_id' => 'PLT-OLD-001',
+            'position_id' => $this->position->id,
+            'assigned_at' => '2026-10-31 15:00:00',
+            'part_no' => 'PART-001',
+            'total_pallet_qty' => 50,
+            'box_qty' => 1,
+            'status' => 'STORED',
+        ]);
+        \Illuminate\Support\Facades\DB::table('wms_pallet_forms')
+            ->where('pallet_id', 'PLT-OLD-001')
+            ->update(['created_at' => '2026-10-31 23:59:59']);
+        $this->position->update(['status' => 'FULL']);
+
+        $newPallet = WmsPalletForm::create([
+            'pallet_id' => 'PLT-NEW-001',
+            'position_id' => $newPosition->id,
+            'assigned_at' => '2026-11-01 08:00:00',
+            'part_no' => 'PART-001',
+            'total_pallet_qty' => 60,
+            'box_qty' => 1,
+            'status' => 'STORED',
+        ]);
+        \Illuminate\Support\Facades\DB::table('wms_pallet_forms')
+            ->where('pallet_id', 'PLT-NEW-001')
+            ->update(['created_at' => '2026-11-01 00:00:00']);
+
+        Livewire::test(\App\Livewire\Wms\PalletFormIndex::class)
+            ->set('cutoffDate', '2026-11-01')
+            ->call('applyCutoff')
+            ->assertDontSee('PLT-OLD-001')
+            ->assertSee('PLT-NEW-001')
+            ->assertSee('Mode Trial Cutoff Aktif:');
+
+        $oldFresh = $oldPallet->fresh();
+        $newFresh = $newPallet->fresh();
+
+        $this->assertNull($oldFresh->position_id);
+        $this->assertNull($oldFresh->assigned_at);
+        $this->assertEquals('EMPTY', $this->position->fresh()->status);
+
+        $this->assertEquals($newPosition->id, $newFresh->position_id);
+        $this->assertEquals('FULL', $newPosition->fresh()->status);
+
+        // Fresh component mount should remember the cutoff date and keep old pallet hidden
+        $reloaded = Livewire::test(\App\Livewire\Wms\PalletFormIndex::class);
+        $reloaded->assertDontSee('PLT-OLD-001')
+            ->assertSee('PLT-NEW-001');
+
+        // Resetting cutoff shows old pallet again (position_id stays null)
+        $reloaded->call('resetCutoff')
+            ->assertSee('PLT-OLD-001')
+            ->assertSee('PLT-NEW-001');
+    }
 }
