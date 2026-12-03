@@ -79,6 +79,7 @@ Manages daily secondary processing across multiple operational categories: Paint
 - **Authorization**: Protected by `second-process-defects` gate (`mount()` and all mutating/export actions).
 - **Catalog & Alias Standardization**:
   - Canonical defect names (`second_process_defect_catalogs`) and spelling variants (`second_process_defect_aliases`) automatically resolve NG names on report save (`SecondProcessDefectAlias::resolveCanonical`) and via `standardizeBacklog()`.
+  - Global `last_synced_at` timestamp is persisted via `SecondProcessDefectCatalog::markLastSynced()` / `lastSyncedAt()` whenever `standardizeBacklog()` or `second-process:standardize-ng-names` completes (excluding `--dry-run`), and is displayed in the Defect Manager header (`Terakhir disinkronkan`).
   - Unmapped variations from `second_process_ng_records` appear in the Triage queue for 1-click alias mapping or promotion into a new canonical catalog.
 - **Combining Duplicate Catalogs (`combineCatalogs`)**:
   - Atomically merges a source catalog into any chosen target catalog (active or inactive):

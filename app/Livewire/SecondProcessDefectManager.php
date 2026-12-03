@@ -509,6 +509,7 @@ class SecondProcessDefectManager extends Component
         }
 
         if ($groupedByTarget === []) {
+            SecondProcessDefectCatalog::markLastSynced();
             $this->notify('Semua record NG saat ini sudah standar sesuai katalog. Tidak ada perubahan yang diperlukan.', 'info');
 
             return;
@@ -524,6 +525,7 @@ class SecondProcessDefectManager extends Component
                 return $updated;
             });
 
+            SecondProcessDefectCatalog::markLastSynced();
             $this->notify("Berhasil menstandarisasi {$totalRecords} record NG di seluruh database.", 'success');
         } catch (\Throwable $e) {
             Log::error('Failed standardizing second process NG backlog', ['error' => $e->getMessage()]);
@@ -778,6 +780,7 @@ class SecondProcessDefectManager extends Component
             'combineSourceCatalog' => $combineSourceCatalog,
             'combineSourceRecordCount' => $combineSourceRecordCount,
             'combineTargetOptions' => $combineTargetOptions,
+            'lastSyncedAt' => SecondProcessDefectCatalog::lastSyncedAt(),
         ])->layout('layouts.app', ['title' => 'Master Defect Catalog & Alias Management - Second Process']);
     }
 }

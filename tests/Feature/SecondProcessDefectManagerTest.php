@@ -13,6 +13,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\SecondProcessDefectCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -261,7 +262,7 @@ class SecondProcessDefectManagerTest extends TestCase
         SecondProcessDefectAlias::create(['defect_catalog_id' => $scratch->id, 'alias' => 'SCRATH']);
         SecondProcessDefectAlias::create(['defect_catalog_id' => $scratch->id, 'alias' => 'BARET']);
 
-        SecondProcessDefectCatalog::create([
+        $dented = SecondProcessDefectCatalog::create([
             'name' => 'DENTED',
             'description' => '=SUM(A1:A2)',
             'is_active' => false,
@@ -293,9 +294,41 @@ class SecondProcessDefectManagerTest extends TestCase
             $csvText = $decoded !== false ? $decoded : $rawContent;
 
             $this->assertStringStartsWith("\xEF\xBB\xBF", $csvText);
-            $this->assertStringContainsString('ID,"Nama Standar",Deskripsi,Status,"Daftar Alias","Jumlah Alias","Jumlah Record DB","Diperbarui Pada"', $csvText);
-            $this->assertStringContainsString('SCRATCH,"Goresan permukaan",Aktif,"BARET; SCRATH",2,2', $csvText);
-            $this->assertStringContainsString('DENTED,"\'=SUM(A1:A2)",Nonaktif,"",0,0', $csvText);
+
+            $lines = preg_split("/\r\n|\n|\r/", trim(substr($csvText, 3)));
+            $rows = array_map(static fn (string $line): array => str_getcsv($line), $lines);
+
+            $this->assertCount(3, $rows);
+            $this->assertSame([
+                'ID',
+                'Nama Standar',
+                'Deskripsi',
+                'Status',
+                'Daftar Alias',
+                'Jumlah Alias',
+                'Jumlah Record DB',
+                'Diperbarui Pada',
+            ], $rows[0]);
+            $this->assertSame([
+                (string) $dented->id,
+                'DENTED',
+                "'=SUM(A1:A2)",
+                'Nonaktif',
+                '',
+                '0',
+                '0',
+                $dented->updated_at->format('Y-m-d H:i:s'),
+            ], $rows[1]);
+            $this->assertSame([
+                (string) $scratch->id,
+                'SCRATCH',
+                'Goresan permukaan',
+                'Aktif',
+                'BARET; SCRATH',
+                '2',
+                '2',
+                $scratch->updated_at->format('Y-m-d H:i:s'),
+            ], $rows[2]);
 
             // Search filter should carry over to CSV export
             $filteredResponse = Livewire::actingAs($user)
@@ -505,7 +538,7 @@ class SecondProcessDefectManagerTest extends TestCase
             ->test(SecondProcessDefectManager::class)
             ->set('unmappedSearch', 'TIDAKADA')
             ->assertSee('Triage: 1 Variasi Defect Belum Terpetakan')
-            ->assertSee('Tidak ada variasi belum terpetakan yang cocok dengan kata kunci "TIDAKADA".');
+            ->assertSee('Tidak ada variasi belum terpetakan yang cocok dengan kata kunci "TIDAKADA".', false);
 
         $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
         $operator = User::factory()->create(['role_id' => $operatorRole->id]);
@@ -535,5 +568,50 @@ class SecondProcessDefectManagerTest extends TestCase
             ->assertSee('Dampak penggabungan:')
             ->call('closeCombineModal')
             ->assertSet('combineCompletedSummary', null);
+    }
+
+    public function test_last_synced_at_updates_when_standardizing_backlog_or_command_runs(): void
+    {
+        $user = $this->createAdminUser();
+        $this->seed(SecondProcessDefectCatalogSeeder::class);
+        Cache::forget(SecondProcessDefectCatalog::LAST_SYNCED_CACHE_KEY);
+
+        try {
+            // Initially never synced
+            Livewire::actingAs($user)
+                ->test(SecondProcessDefectManager::class)
+                ->assertSee('Belum pernah disinkronkan');
+
+            // Dry-run artisan command should NOT update last_synced_at
+            $this->artisan('second-process:standardize-ng-names', ['--dry-run' => true])
+                ->assertExitCode(0);
+            $this->assertNull(SecondProcessDefectCatalog::lastSyncedAt());
+
+            // Livewire standardizeBacklog updates last_synced_at
+            Carbon::setTestNow(Carbon::parse('2026-12-03 15:35:00', 'Asia/Jakarta'));
+            Livewire::actingAs($user)
+                ->test(SecondProcessDefectManager::class)
+                ->call('standardizeBacklog')
+                ->assertSee('03 Dec 2026, 15:35 WIB');
+
+            $this->assertNotNull(SecondProcessDefectCatalog::lastSyncedAt());
+            $this->assertSame(
+                '2026-12-03 15:35:00',
+                SecondProcessDefectCatalog::lastSyncedAt()->copy()->timezone('Asia/Jakarta')->format('Y-m-d H:i:s')
+            );
+
+            // Non-dry-run artisan command updates last_synced_at
+            Carbon::setTestNow(Carbon::parse('2026-12-03 16:00:00', 'Asia/Jakarta'));
+            $this->artisan('second-process:standardize-ng-names', ['--force' => true])
+                ->assertExitCode(0);
+
+            $this->assertSame(
+                '2026-12-03 16:00:00',
+                SecondProcessDefectCatalog::lastSyncedAt()->copy()->timezone('Asia/Jakarta')->format('Y-m-d H:i:s')
+            );
+        } finally {
+            Carbon::setTestNow();
+            Cache::forget(SecondProcessDefectCatalog::LAST_SYNCED_CACHE_KEY);
+        }
     }
 }
