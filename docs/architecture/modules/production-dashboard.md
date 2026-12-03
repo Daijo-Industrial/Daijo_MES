@@ -43,3 +43,18 @@ High-performance production tracking, NG rates, adjust/mould setup times, and ad
 - Each model itemizes individual defect log entries with Date, Shift, Hour, Machine, NG Qty, `hourly_remark` (Remark Produksi), and `ng_remarks` (Remark NG).
 - Dashboard UI provides interactive accordion per defect type, filter model dropdown (`<select x-model="selectedModel">`), collapsible model rows (closed by default, expanded via dropdown/click), and a log table with dedicated **Remark Produksi** (🏭) and **Remark NG** (⚠️) columns.
 
+---
+
+## Daily Machine Report View (`/production-day-dashboard`)
+- **Controller & Views**: `App\Http\Controllers\ProductionDashboardController::index()` -> `resources/views/dashboards/dashboard-master-production.blade.php` + partials under `resources/views/dashboards/production/partials/`.
+- **Two-Step Launcher (No Machine Selected)**:
+  - Step 1: Searchable machine picker (`stepFilterFlow`).
+  - Step 2: Single native date input + explicit `Load Report` submit, plus a collapsed-by-default drawer (`Show recent item schedules (last 7 days)`) lazy-loaded via `GET /production-day-dashboard/machine-schedules` (`production-dashboard.machine-schedules`) sorted newest `schedule_date` first.
+  - Cross-machine lookup by Item Code (`Or find a machine by Item Code`) stays on the pre-selection screen via `search-item-codes` and `get-machines-by-item`.
+- **Centered Editorial Report Layout (Machine Selected)**:
+  - Desktop (`>= xl`) uses a symmetric 12-column grid (`2` left sticky TOC rail `quick-jump-rail` / `8` centered report / `2` right spacer), with a sticky horizontal quick-jump bar fallback on `< xl`.
+  - Quiet unified header (`drilldown-header`): `< All Machines` return link, `Machine: <name>`, date steppers wrapping an `opacity-0` native `<input type="date">` picker trigger, expandable searchable `Change Machine` drawer, and `Cek Maintenance Checklist`.
+  - `report-summary`: 4-metric strip (`Output vs Target`, `Machine Efficiency`, `Scrap / NG Rate`, `Setup & Repair`) + always-visible `Hourly Output vs Target & NG` chart, `Top NG Defects`, and `Time Utilization & Downtime Split`.
+  - Sections `01`–`04` render directly on scroll (`01 / Production`, `02 / Schedule & Traceability`, `03 / Downtime & Maintenance`, `04 / Quality Assurance`); `Shift Filter` lives solely inside `01 / Production`, and `Catatan Penting` is omitted when empty.
+
+
