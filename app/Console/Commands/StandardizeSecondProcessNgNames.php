@@ -87,6 +87,9 @@ class StandardizeSecondProcessNgNames extends Command
         }
 
         if (empty($replacements)) {
+            if (! $isDryRun) {
+                SecondProcessDefectCatalog::markLastSynced();
+            }
             $this->info('✅ All second_process_ng_records are already standardized. No alias replacements needed.');
 
             return 0;
@@ -143,6 +146,7 @@ class StandardizeSecondProcessNgNames extends Command
             $this->newLine(2);
 
             DB::commit();
+            SecondProcessDefectCatalog::markLastSynced();
             $this->info("🎉 Successfully standardized {$totalRecordsToUpdate} records in second_process_ng_records!");
 
             return 0;
