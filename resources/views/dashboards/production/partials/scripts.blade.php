@@ -19,35 +19,58 @@
         window.hideDashboardLoading();
     });
 
-    window.stepFilterFlow = function (machines, initialDate, today, yesterday, dashboardUrl) {
+    window.stepFilterFlow = function (machines, initialDate, today, dashboardUrl, schedulesUrl) {
         return {
             machines: machines || [],
             search: '',
             selectedMachine: '',
             selectedDate: initialDate || today,
             today: today,
-            yesterday: yesterday,
             step: 1,
             dropdownOpen: false,
             highlightedIndex: 0,
+            showSchedules: false,
+            loadingSchedules: false,
+            schedulesByMachine: {},
             get filtered() {
                 const q = this.search.trim().toLowerCase();
                 if (!q) return this.machines;
                 return this.machines.filter(m => m.toLowerCase().includes(q));
             },
+            get machineSchedules() {
+                return this.schedulesByMachine[this.selectedMachine] || [];
+            },
             pickMachine(machine) {
                 this.selectedMachine = machine;
                 this.search = machine;
                 this.dropdownOpen = false;
+                this.showSchedules = false;
                 this.step = 2;
             },
             backToMachine() {
                 this.step = 1;
+                this.showSchedules = false;
                 this.dropdownOpen = true;
                 this.$nextTick(() => {
                     const el = document.getElementById('step_machine_search');
                     if (el) el.focus();
                 });
+            },
+            async toggleSchedules() {
+                this.showSchedules = !this.showSchedules;
+                if (!this.showSchedules || !this.selectedMachine || !schedulesUrl) return;
+                if (Object.prototype.hasOwnProperty.call(this.schedulesByMachine, this.selectedMachine)) return;
+
+                this.loadingSchedules = true;
+                try {
+                    const res = await fetch(`${schedulesUrl}?machine_name=${encodeURIComponent(this.selectedMachine)}`);
+                    const rows = await res.json();
+                    this.schedulesByMachine[this.selectedMachine] = Array.isArray(rows) ? rows : [];
+                } catch (e) {
+                    this.schedulesByMachine[this.selectedMachine] = [];
+                } finally {
+                    this.loadingSchedules = false;
+                }
             },
             selectDateAndGo(dateVal) {
                 if (!this.selectedMachine || !dateVal) return;

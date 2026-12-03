@@ -313,6 +313,8 @@ class ProductionDayDashboardMachineListTest extends TestCase
         $response->assertDontSee('max-w-7xl', false);
         $response->assertSee('Which machine do you want to inspect?');
         $response->assertSee('id="step_date_input"', false);
+        $response->assertSee('Show recent item schedules (last 7 days)');
+        $response->assertDontSee('>Yesterday<', false);
         $response->assertSee('Machine Status Screen');
         $response->assertSee('dashboardLoadingOverlay', false);
         $response->assertDontSee('Machine Status Overview');
@@ -482,7 +484,7 @@ class ProductionDayDashboardMachineListTest extends TestCase
         $response->assertSee('xl:col-span-2', false);
         $response->assertSee('xl:col-span-8', false);
         $response->assertSee('On This Page');
-        $response->assertSee('Shift Filter');
+        $response->assertSee('aria-label="Shift filter"', false);
         $this->assertSame(1, substr_count($response->getContent(), "shiftFilter = 'all'"));
         $response->assertSee('Back to top');
         $response->assertSee('href="#section-summary"', false);
@@ -571,5 +573,42 @@ class ProductionDayDashboardMachineListTest extends TestCase
         $zeroResp = $this->actingAs($admin)->getJson(route('production-dashboard.alerts.zero-actuals', ['date' => '2026-12-02']));
         $zeroResp->assertOk();
         $zeroResp->assertJsonFragment(['machine_name' => 'M-ALERT', 'item_code' => 'ZERO-PART-01', 'actual_production' => 0]);
+    }
+
+    public function test_machine_recent_schedules_returns_last_7_days_newest_first(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+
+        $machine = User::firstOrCreate(
+            ['name' => 'M-RECENT'],
+            ['email' => 'mrecent@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+        $otherMachine = User::firstOrCreate(
+            ['name' => 'M-OTHER'],
+            ['email' => 'mother@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+
+        $today = now()->toDateString();
+        $threeDaysAgo = now()->subDays(3)->toDateString();
+        $sevenDaysAgo = now()->subDays(7)->toDateString();
+        $tenDaysAgo = now()->subDays(10)->toDateString();
+
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'PART-OLD', 'schedule_date' => $tenDaysAgo, 'shift' => 1, 'quantity' => 100]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'PART-7D', 'schedule_date' => $sevenDaysAgo, 'shift' => 2, 'quantity' => 200]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'PART-3D', 'schedule_date' => $threeDaysAgo, 'shift' => 1, 'quantity' => 300]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'PART-TODAY', 'schedule_date' => $today, 'shift' => 1, 'quantity' => 400]);
+        \App\Models\DailyItemCode::create(['user_id' => $otherMachine->id, 'item_code' => 'PART-OTHER', 'schedule_date' => $today, 'shift' => 1, 'quantity' => 500]);
+
+        $response = $this->actingAs($admin)->getJson(route('production-dashboard.machine-schedules', ['machine_name' => 'M-RECENT']));
+
+        $response->assertOk();
+        $rows = $response->json();
+        $this->assertCount(3, $rows);
+        $this->assertSame('PART-TODAY', $rows[0]['item_code']);
+        $this->assertSame($today, $rows[0]['date']);
+        $this->assertSame('PART-3D', $rows[1]['item_code']);
+        $this->assertSame('PART-7D', $rows[2]['item_code']);
     }
 }
