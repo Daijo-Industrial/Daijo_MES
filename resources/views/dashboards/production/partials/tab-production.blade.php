@@ -6,16 +6,23 @@
         </div>
         <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
             <span>{{ count($data['hourly_remarks'] ?? []) }} hourly {{ count($data['hourly_remarks'] ?? []) === 1 ? 'entry' : 'entries' }}</span>
-            <span class="text-slate-300">&middot;</span>
-            <span x-text="shiftFilter === 'all' ? 'Showing all shifts' : 'Filtered to Shift ' + shiftFilter">Showing all shifts</span>
-            <select x-model="shiftFilter"
-                    aria-label="Filter shift"
-                    class="xl:hidden bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400">
-                <option value="all">All Shifts</option>
-                <option value="1">Shift 1</option>
-                <option value="2">Shift 2</option>
-                <option value="3">Shift 3</option>
-            </select>
+            <div class="inline-flex flex-wrap items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 shadow-sm"
+                 role="group"
+                 aria-label="Shift filter">
+                <button type="button" @click="shiftFilter = 'all'"
+                        :class="shiftFilter === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                        class="px-2.5 py-1 rounded-md text-xs font-semibold transition">
+                    All Shifts
+                </button>
+                @foreach([1, 2, 3] as $sNum)
+                    @php $sHasData = $shiftsMap[$sNum]['has_data'] ?? false; @endphp
+                    <button type="button" @click="shiftFilter = '{{ $sNum }}'"
+                            :class="shiftFilter === '{{ $sNum }}' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold transition {{ !$sHasData ? 'opacity-55' : '' }}">
+                        Shift {{ $sNum }}
+                    </button>
+                @endforeach
+            </div>
         </div>
     </div>
 

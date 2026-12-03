@@ -104,6 +104,7 @@ Route::get('/daijo-mes-home', [DaijoMesHomeController::class, 'index'])->name('d
 // Route untuk production day dashboard dan api log dashboard
 Route::get('/production-day-dashboard', [ProductionDashboardController::class, 'index'])->name('djoni.dashboard');
 Route::get('/production-day-dashboard/machine-status', [ProductionDashboardController::class, 'machineStatusScreen'])->name('djoni.dashboard.machine-status');
+Route::get('/production-day-dashboard/machine-schedules', [ProductionDashboardController::class, 'getMachineRecentSchedules'])->name('production-dashboard.machine-schedules');
 Route::get('/production-day-dashboard/alerts/long-moulds', [ProductionDashboardController::class, 'longMouldAlerts'])->name('production-dashboard.alerts.long-moulds');
 Route::get('/production-day-dashboard/alerts/zero-actuals', [ProductionDashboardController::class, 'zeroActualAlerts'])->name('production-dashboard.alerts.zero-actuals');
 Route::get('/get-machines-by-item', [ProductionDashboardController::class, 'getMachinesByItem']);

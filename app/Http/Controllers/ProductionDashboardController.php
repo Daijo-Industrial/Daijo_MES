@@ -989,6 +989,45 @@ class ProductionDashboardController extends Controller
         return response()->json($results);
     }
 
+    public function getMachineRecentSchedules(Request $request)
+    {
+        $machineName = trim((string) $request->input('machine_name', ''));
+        if ($machineName === '') {
+            return response()->json([]);
+        }
+
+        $machineId = User::where('name', $machineName)->value('id');
+        if (! $machineId) {
+            return response()->json([]);
+        }
+
+        $sinceDate = Carbon::now()->subDays(7)->toDateString();
+
+        $schedules = DailyItemCode::with('masterItem')
+            ->where('user_id', $machineId)
+            ->whereDate('schedule_date', '>=', $sinceDate)
+            ->orderByDesc('schedule_date')
+            ->orderBy('shift')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($dic) {
+                $dateStr = Carbon::parse($dic->schedule_date)->format('Y-m-d');
+
+                return [
+                    'id' => $dic->id,
+                    'date' => $dateStr,
+                    'display_date' => Carbon::parse($dic->schedule_date)->format('d M Y'),
+                    'item_code' => $dic->item_code,
+                    'item_name' => $dic->masterItem?->item_name ?? '',
+                    'shift' => $dic->shift,
+                    'quantity' => (int) ($dic->quantity ?? 0),
+                ];
+            })
+            ->values();
+
+        return response()->json($schedules);
+    }
+
     public function adminView()
     {
         $today = now()->toDateString();
