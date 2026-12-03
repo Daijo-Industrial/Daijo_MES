@@ -125,9 +125,27 @@
                                 <div class="text-[10px] font-bold text-gray-500 truncate max-w-[200px]">{{ $pallet->model_name }}</div>
                             </td>
                             <td class="py-4 px-6 text-center">
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-[10px] font-black">
-                                    {{ $pallet->details_count ?: ($pallet->box_qty ?: 0) }} BOXES
-                                </span>
+                                @php
+                                    $totalBoxes = $pallet->all_details_count ?: ($pallet->box_qty ?: 0);
+                                    $activeBoxes = $pallet->details_count ?? 0;
+                                    $shippedBoxes = max(0, $totalBoxes - $activeBoxes);
+                                @endphp
+                                <div class="flex flex-col items-center gap-1">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-[10px] font-bold">
+                                        {{ $totalBoxes }} BOXES
+                                    </span>
+                                    @if($pallet->all_details_count > 0 && $shippedBoxes > 0)
+                                        @if($activeBoxes === 0)
+                                            <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold">
+                                                Sudah Dikirim Semua
+                                            </span>
+                                        @else
+                                            <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold">
+                                                Sisa {{ $activeBoxes }} ({{ $shippedBoxes }} Dikirim)
+                                            </span>
+                                        @endif
+                                    @endif
+                                </div>
                             </td>
                             <td class="py-4 px-6 text-center">
                                 @if($pallet->sap_sync_status == 1)
@@ -227,6 +245,20 @@
                 </div>
 
                 <div class="flex-1 overflow-y-auto p-6">
+                    @if(!empty($palletShippedSummary))
+                        <div class="mb-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="font-bold">Riwayat Outbound:</span>
+                                {{ $palletShippedSummary['shipped_boxes'] }} box ({{ number_format($palletShippedSummary['shipped_qty']) }} pcs) sudah dikirim keluar dari gudang.
+                            </div>
+                            @if(!empty($palletShippedSummary['doc_nums']))
+                                <div class="font-mono font-bold text-amber-950">
+                                    DO / SO: {{ implode(', ', $palletShippedSummary['doc_nums']) }}
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+
                     <table class="w-full text-left">
                         <thead class="sticky top-0 bg-white">
                             <tr class="bg-gray-50 border-b border-gray-100">
@@ -250,6 +282,7 @@
                                     $successCount = $details->where('sap_sync_status', 1)->count();
                                     $failedCount = $details->where('sap_sync_status', 2)->count();
                                     $pendingCount = $details->whereIn('sap_sync_status', [0, 3])->count();
+                                    $shippedCount = $details->filter(fn ($d) => $d->trashed())->count();
                                     $totalQty = $details->sum('qty');
                                 @endphp
                                 {{-- SPK Header Row --}}
@@ -264,7 +297,10 @@
                                     <td class="py-4 px-4 text-center font-black text-gray-900 text-sm">{{ number_format($totalQty) }}</td>
                                     <td class="py-4 px-4 font-bold text-gray-500 uppercase text-[10px] text-center">{{ $first->warehouse ?: 'FFI' }}</td>
                                     <td class="py-4 px-4 text-center">
-                                        <span class="text-[10px] font-black text-gray-400">{{ $details->count() }} BOXES</span>
+                                        <span class="text-[10px] font-bold text-gray-500">{{ $details->count() }} BOXES</span>
+                                        @if($shippedCount > 0)
+                                            <div class="text-[9px] font-bold text-amber-700 mt-0.5">{{ $shippedCount }} Sudah Dikirim</div>
+                                        @endif
                                     </td>
                                     <td class="py-4 px-4 text-center">
                                         <div class="flex items-center justify-center gap-1">
@@ -297,13 +333,33 @@
                                         <div class="px-10 py-4 border-y border-gray-100">
                                             <div class="grid grid-cols-1 gap-2">
                                                 @foreach($details as $box)
-                                                    <div class="bg-white p-3 rounded-xl border {{ $box->sap_sync_status == 2 ? 'border-red-100 bg-red-50/30' : 'border-gray-100' }} flex items-center justify-between">
+                                                    @php
+                                                        $shippedMeta = $box->trashed() ? ($shippedBoxMeta[$box->id] ?? null) : null;
+                                                    @endphp
+                                                    <div class="bg-white p-3 rounded-xl border {{ $box->sap_sync_status == 2 ? 'border-red-100 bg-red-50/30' : ($box->trashed() ? 'border-amber-200 bg-amber-50/20' : 'border-gray-100') }} flex items-center justify-between gap-3">
                                                         <div class="flex items-center gap-4">
                                                             <div class="px-2 py-1 bg-gray-100 rounded text-[9px] font-mono text-gray-500">{{ $loop->iteration }}</div>
                                                             <div class="flex flex-col">
-                                                                <span class="text-[11px] font-mono font-bold text-gray-700 tracking-tight">{{ $box->label }}</span>
+                                                                <div class="flex items-center gap-2 flex-wrap">
+                                                                    <span class="text-[11px] font-mono font-bold text-gray-700 tracking-tight">{{ $box->label }}</span>
+                                                                    @if($box->trashed())
+                                                                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold">
+                                                                            Sudah Dikirim
+                                                                        </span>
+                                                                        @if(!empty($shippedMeta['doc_num']))
+                                                                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-mono font-bold">
+                                                                                DO/SO: {{ $shippedMeta['doc_num'] }}
+                                                                            </span>
+                                                                        @endif
+                                                                        @if(!empty($shippedMeta['shipped_at']))
+                                                                            <span class="text-[9px] font-semibold text-gray-500">
+                                                                                Dikirim: {{ $shippedMeta['shipped_at'] }}
+                                                                            </span>
+                                                                        @endif
+                                                                    @endif
+                                                                </div>
                                                                 @if($box->sap_error_msg)
-                                                                    <span class="text-[9px] text-red-600 font-bold italic mt-0.5">⚠️ {{ $box->sap_error_msg }}</span>
+                                                                    <span class="text-[9px] text-red-600 font-bold italic mt-0.5">{{ $box->sap_error_msg }}</span>
                                                                 @endif
                                                             </div>
                                                         </div>
