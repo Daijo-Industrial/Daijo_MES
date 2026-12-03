@@ -1,233 +1,294 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
 
     <!-- Top Alert Notification -->
     @if($statusMessage)
-        <div x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)"
-            class="flex items-center justify-between p-4 rounded-xl border shadow-sm transition-all
-            {{ $statusType === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : ($statusType === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-blue-50 border-blue-200 text-blue-800') }}">
-            <div class="flex items-center gap-3">
+        <div wire:key="status-alert-{{ $statusCounter }}"
+            x-data="{ show: true }" x-show="show" x-init="setTimeout(() => show = false, 5000)"
+            class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border shadow-sm transition-all
+            {{ $statusType === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : ($statusType === 'error' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-blue-50 border-blue-200 text-blue-800') }}"
+            role="alert">
+            <div class="flex items-center gap-2.5 min-w-0">
                 @if($statusType === 'success')
-                    <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                    </svg>
                 @elseif($statusType === 'error')
-                    <svg class="w-5 h-5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    <svg class="w-5 h-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
                 @else
-                    <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <svg class="w-5 h-5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
                 @endif
-                <span class="text-sm font-bold">{{ $statusMessage }}</span>
+                <span class="text-xs sm:text-sm font-semibold">{{ $statusMessage }}</span>
             </div>
-            <button type="button" @click="show = false" class="text-gray-400 hover:text-gray-600 font-bold">&times;</button>
+            <button type="button" @click="show = false" aria-label="Tutup notifikasi"
+                class="text-slate-400 hover:text-slate-600 font-semibold text-base leading-none shrink-0 cursor-pointer">&times;</button>
         </div>
     @endif
 
     <!-- Header Section -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-xs border border-gray-100">
-        <div>
-            <div class="flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
                 <span>Second Process</span>
-                <span>&bull;</span>
+                <span>/</span>
                 <span>Master Data</span>
-                <span>&bull;</span>
-                <span class="text-indigo-600 font-bold">Defect Catalog & Aliases</span>
+                <span>/</span>
+                <span class="text-blue-700">Katalog Defect &amp; Alias</span>
             </div>
-            <h1 class="text-xl sm:text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
-                🏷️ Master Katalog Defect (NG) & Normalisasi Alias
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                Master Katalog Defect (NG) &amp; Alias
             </h1>
-            <p class="text-xs sm:text-sm text-gray-500 mt-1">
-                Standarisasi seluruh nama defect (NG) Second Process, kelola alias/variasi penulisan operator, dan perbaiki data historis secara otomatis.
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Kelola daftar nama defect standar Second Process, petakan variasi penulisan operator, dan gabungkan katalog duplikat.
             </p>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button"
+                wire:click="exportCsv"
+                wire:loading.attr="disabled"
+                wire:target="exportCsv"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer disabled:opacity-50">
+                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span wire:loading.remove wire:target="exportCsv">Export CSV</span>
+                <span wire:loading wire:target="exportCsv">Menyiapkan CSV...</span>
+            </button>
+
             <button type="button"
                 wire:click="standardizeBacklog"
                 wire:loading.attr="disabled"
+                wire:target="standardizeBacklog"
                 wire:confirm="Yakin ingin mengeksekusi standarisasi seluruh record NG di database berdasarkan alias yang terdaftar?"
-                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer disabled:opacity-50">
-                <span wire:loading.remove wire:target="standardizeBacklog">⚡ Standarisasi Backlog DB</span>
-                <span wire:loading wire:target="standardizeBacklog">⏳ Memproses...</span>
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition cursor-pointer disabled:opacity-50">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span wire:loading.remove wire:target="standardizeBacklog">Standarisasi Backlog DB</span>
+                <span wire:loading wire:target="standardizeBacklog">Memproses...</span>
             </button>
         </div>
     </div>
 
     <!-- SECTION 1: UNMAPPED DEFECTS TRIAGE QUEUE -->
-    @if(count($unmappedList) > 0)
-        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 shadow-xs space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/80 pb-3">
-                <div class="flex items-center gap-2">
-                    <span class="flex h-3 w-3 relative">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
-                    </span>
-                    <h2 class="text-sm sm:text-base font-black text-amber-900">
-                        ⚠️ Triage: {{ count($unmappedList) }} Variasi Defect Belum Terpetakan di Database
-                    </h2>
+    @if($totalUnmappedCount > 0)
+        <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-5 shadow-sm space-y-3.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/80 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-5 h-5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-amber-950">
+                            Triage: {{ $totalUnmappedCount }} Variasi Defect Belum Terpetakan
+                        </h2>
+                        <p class="text-xs text-amber-800 mt-0.5">
+                            Variasi berikut ditemukan pada record produksi dan belum terhubung ke katalog standar.
+                        </p>
+                    </div>
                 </div>
-                <div class="w-full sm:w-64">
+                <div class="w-full sm:w-64 shrink-0">
                     <input type="text"
                         wire:model.live.debounce.300ms="unmappedSearch"
                         placeholder="Cari variasi belum terpetakan..."
-                        class="w-full text-xs font-semibold px-3 py-1.5 rounded-lg border-amber-300 bg-white focus:ring-amber-500 focus:border-amber-500">
+                        class="w-full text-xs font-normal px-3 py-1.5 rounded-lg border-amber-300 bg-white text-slate-900 placeholder:text-slate-400 focus:ring-amber-500 focus:border-amber-500">
                 </div>
             </div>
 
-            <p class="text-xs text-amber-800">
-                Variasi defect berikut ditemukan pada data produksi riil tetapi belum memiliki nama katalog standar. Anda dapat memetakan ke nama standar yang sudah ada atau mempromosikannya sebagai defect standar baru.
-            </p>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-1">
-                @foreach($unmappedList as $item)
-                    <div class="bg-white p-3 rounded-xl border border-amber-200 shadow-2xs flex flex-col justify-between gap-2.5">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <span class="font-black text-xs sm:text-sm text-gray-800 uppercase tracking-wide">
-                                    {{ $item['raw_name'] }}
-                                </span>
-                                <span class="block text-[11px] font-bold text-gray-400 mt-0.5">
-                                    {{ number_format($item['count']) }} record di DB
-                                </span>
+            @if(count($unmappedList) > 0)
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-1">
+                    @foreach($unmappedList as $item)
+                        <div wire:key="unmapped-{{ md5((string) $item['raw_name']) }}"
+                            class="bg-white p-3.5 rounded-lg border border-amber-200 shadow-sm flex flex-col justify-between gap-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <span class="font-bold text-xs sm:text-sm text-slate-900 uppercase tracking-wide break-words block">
+                                        {{ $item['raw_name'] }}
+                                    </span>
+                                    <span class="block text-[11px] font-semibold text-slate-500 mt-0.5 tabular-nums">
+                                        {{ number_format($item['count']) }} record di DB
+                                    </span>
+                                </div>
+                                <button type="button"
+                                    wire:click="promoteUnmappedToCatalog({{ \Illuminate\Support\Js::from($item['raw_name']) }})"
+                                    wire:confirm="Promosikan '{{ $item['raw_name'] }}' menjadi defect standar baru?"
+                                    class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 hover:bg-amber-200 transition cursor-pointer shrink-0">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                                    </svg>
+                                    <span>Standar Baru</span>
+                                </button>
                             </div>
-                            <button type="button"
-                                wire:click="promoteUnmappedToCatalog('{{ addslashes($item['raw_name']) }}')"
-                                wire:confirm="Promosikan '{{ $item['raw_name'] }}' menjadi defect standar baru?"
-                                class="text-[10px] font-extrabold uppercase px-2 py-1 rounded bg-amber-100 text-amber-800 hover:bg-amber-200 transition cursor-pointer shrink-0">
-                                + Standar Baru
-                            </button>
-                        </div>
 
-                        <!-- 1-Click Assign Dropdown -->
-                        <div class="flex items-center gap-1.5 pt-1.5 border-t border-gray-100">
-                            <span class="text-[10px] font-bold text-gray-400 uppercase shrink-0">Petakan Ke:</span>
-                            <select
-                                onchange="if(this.value) { @this.assignUnmappedToCatalog('{{ addslashes($item['raw_name']) }}', this.value); this.value = ''; }"
-                                class="w-full text-xs font-bold py-1 px-2 rounded border-gray-200 bg-gray-50 focus:bg-white focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer">
-                                <option value="">-- Pilih Defect Standar --</option>
-                                @foreach($allCatalogs as $cat)
-                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                                @endforeach
-                            </select>
+                            <!-- 1-Click Assign Dropdown -->
+                            <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                                <label class="text-[11px] font-semibold text-slate-500 shrink-0">Petakan:</label>
+                                <select
+                                    data-raw-name="{{ $item['raw_name'] }}"
+                                    x-on:change="if ($el.value) { $wire.assignUnmappedToCatalog($el.dataset.rawName, $el.value); $el.value = ''; }"
+                                    class="w-full text-xs font-normal py-1 px-2 rounded-md border-slate-300 bg-slate-50 focus:bg-white focus:ring-blue-500 focus:border-blue-500 cursor-pointer">
+                                    <option value="">-- Pilih Defect Standar --</option>
+                                    @foreach($allCatalogs as $cat)
+                                        <option wire:key="unmapped-target-{{ $cat->id }}" value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
-                    </div>
-                @endforeach
-            </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="bg-white/80 border border-amber-200 rounded-lg py-4 px-3 text-center text-xs text-amber-900">
+                    Tidak ada variasi belum terpetakan yang cocok dengan kata kunci "{{ $unmappedSearch }}".
+                </div>
+            @endif
         </div>
     @endif
 
     <!-- SECTION 2: CANONICAL DEFECT CATALOG & ALIASES -->
-    <div class="bg-white rounded-2xl shadow-xs border border-gray-100 overflow-hidden space-y-4 p-5">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
 
         <!-- Controls Bar -->
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-gray-100">
-            <!-- Search -->
-            <div class="relative w-full md:w-80">
-                <input type="text"
-                    wire:model.live.debounce.300ms="search"
-                    placeholder="Cari defect standar atau alias..."
-                    class="w-full text-xs sm:text-sm pl-9 pr-4 py-2 rounded-xl border border-gray-200 focus:ring-indigo-500 focus:border-indigo-500">
-                <svg class="w-4 h-4 text-gray-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/60 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <!-- Search -->
+                <div class="relative w-full lg:w-80">
+                    <input type="text"
+                        wire:model.live.debounce.300ms="search"
+                        placeholder="Cari defect standar, deskripsi, atau alias..."
+                        class="w-full text-xs sm:text-sm font-normal pl-9 pr-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:ring-blue-500 focus:border-blue-500">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+
+                <!-- Quick Add Catalog Form -->
+                <form wire:submit.prevent="createCatalog" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
+                    <input type="text"
+                        wire:model="newCatalogName"
+                        placeholder="Nama Defect Baru (mis. DENTED)"
+                        class="text-xs sm:text-sm uppercase font-normal px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 placeholder:normal-case focus:ring-blue-500 focus:border-blue-500 sm:w-56">
+                    <input type="text"
+                        wire:model="newCatalogDescription"
+                        placeholder="Deskripsi singkat (opsional)"
+                        class="text-xs sm:text-sm font-normal px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:ring-blue-500 focus:border-blue-500 sm:w-64">
+                    <button type="submit"
+                        class="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm rounded-lg shadow-sm transition cursor-pointer shrink-0">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        <span>Tambah Katalog</span>
+                    </button>
+                </form>
             </div>
 
-            <!-- Quick Add Catalog Form -->
-            <form wire:submit.prevent="createCatalog" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
-                <input type="text"
-                    wire:model="newCatalogName"
-                    placeholder="Nama Defect Baru (e.g. DENTED)"
-                    class="text-xs uppercase font-bold px-3 py-2 rounded-xl border border-gray-300 focus:ring-indigo-500 focus:border-indigo-500">
-                <input type="text"
-                    wire:model="newCatalogDescription"
-                    placeholder="Deskripsi singkat (opsional)"
-                    class="text-xs px-3 py-2 rounded-xl border border-gray-300 focus:ring-indigo-500 focus:border-indigo-500">
-                <button type="submit"
-                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer shrink-0">
-                    + Tambah Katalog
-                </button>
-            </form>
+            @error('newCatalogName')
+                <p class="text-xs font-semibold text-rose-600">{{ $message }}</p>
+            @enderror
+            @error('newCatalogDescription')
+                <p class="text-xs font-semibold text-rose-600">{{ $message }}</p>
+            @enderror
         </div>
-
-        @error('newCatalogName')
-            <p class="text-xs font-bold text-rose-600">{{ $message }}</p>
-        @enderror
 
         <!-- Catalogs & Aliases Table -->
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <table class="w-full lg:table-fixed text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                    <tr class="border-b border-gray-200 bg-gray-50/70 text-gray-600 uppercase text-[10px] font-black tracking-wider">
-                        <th class="py-3 px-4 w-20 text-center">Status</th>
-                        <th class="py-3 px-4 w-48">Nama Standar</th>
-                        <th class="py-3 px-4">Alias / Variasi Penulisan Terdaftar</th>
-                        <th class="py-3 px-4 w-28 text-center">Record DB</th>
-                        <th class="py-3 px-4 w-28 text-right">Aksi</th>
+                    <tr class="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[11px] font-semibold tracking-wider">
+                        <th class="py-3 px-3 w-[10%] text-center">Status</th>
+                        <th class="py-3 px-3 w-[22%]">Nama Standar</th>
+                        <th class="py-3 px-3 w-[40%]">Alias / Variasi Penulisan</th>
+                        <th class="py-3 px-3 w-[10%] text-center">Record DB</th>
+                        <th class="py-3 px-3 w-[18%] text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
+                <tbody class="divide-y divide-slate-200 bg-white">
                     @forelse($catalogs as $cat)
-                        <tr class="hover:bg-gray-50/60 transition group">
+                        <tr wire:key="catalog-row-{{ $cat->id }}" class="hover:bg-slate-50/80 transition">
                             <!-- Status -->
-                            <td class="py-3.5 px-4 text-center">
+                            <td class="py-3 px-3 text-center align-top">
                                 <button type="button"
                                     wire:click="toggleCatalogActive({{ $cat->id }})"
-                                    class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition
-                                    {{ $cat->is_active ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200' }}">
+                                    class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-semibold border cursor-pointer transition
+                                    {{ $cat->is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200' }}">
                                     {{ $cat->is_active ? 'Aktif' : 'Nonaktif' }}
                                 </button>
                             </td>
 
                             <!-- Canonical Name & Desc -->
-                            <td class="py-3.5 px-4">
-                                <span class="font-black text-gray-900 block tracking-wide">
+                            <td class="py-3 px-3 align-top break-words">
+                                <span class="font-bold text-slate-900 block tracking-wide">
                                     {{ $cat->name }}
                                 </span>
                                 @if($cat->description)
-                                    <span class="text-[11px] text-gray-400 font-medium block mt-0.5 leading-relaxed">
+                                    <span class="text-xs text-slate-500 font-normal block mt-0.5 leading-snug">
                                         {{ $cat->description }}
                                     </span>
                                 @endif
                             </td>
 
                             <!-- Aliases Chips -->
-                            <td class="py-3.5 px-4">
+                            <td class="py-3 px-3 align-top">
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     @forelse($cat->aliases as $alias)
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">
-                                            <span>{{ $alias->alias }}</span>
+                                        <span wire:key="alias-chip-{{ $alias->id }}"
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200 max-w-full">
+                                            <span class="break-all">{{ $alias->alias }}</span>
                                             <button type="button"
                                                 wire:click="removeAlias({{ $alias->id }})"
                                                 wire:confirm="Hapus alias '{{ $alias->alias }}'?"
-                                                class="text-slate-400 hover:text-rose-600 transition font-black ml-0.5 text-[11px] cursor-pointer"
+                                                class="text-slate-400 hover:text-rose-600 transition font-semibold ml-0.5 text-xs leading-none cursor-pointer"
                                                 title="Hapus alias">&times;</button>
                                         </span>
                                     @empty
-                                        <span class="text-xs text-gray-400 italic">Belum ada alias terdaftar</span>
+                                        <span class="text-xs text-slate-400">Belum ada alias</span>
                                     @endforelse
 
                                     <button type="button"
                                         wire:click="openAddAliasModal({{ $cat->id }})"
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-indigo-600 hover:bg-indigo-50 border border-indigo-200 transition cursor-pointer">
-                                        + Tambah Alias
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition cursor-pointer">
+                                        <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                                        </svg>
+                                        <span>Alias</span>
                                     </button>
                                 </div>
                             </td>
 
                             <!-- Record Count in DB -->
-                            <td class="py-3.5 px-4 text-center">
-                                <span class="font-bold text-xs {{ ($recordCounts[$cat->name] ?? 0) > 0 ? 'text-gray-800' : 'text-gray-300' }}">
+                            <td class="py-3 px-3 text-center align-top tabular-nums">
+                                <span class="font-semibold text-xs {{ ($recordCounts[$cat->name] ?? 0) > 0 ? 'text-slate-800' : 'text-slate-300' }}">
                                     {{ number_format($recordCounts[$cat->name] ?? 0) }}
                                 </span>
                             </td>
 
                             <!-- Actions -->
-                            <td class="py-3.5 px-4 text-right">
-                                <button type="button"
-                                    wire:click="deleteCatalog({{ $cat->id }})"
-                                    wire:confirm="Yakin ingin menghapus defect '{{ $cat->name }}'? Seluruh alias di bawahnya juga akan terhapus."
-                                    class="text-xs font-bold text-rose-500 hover:text-rose-700 hover:underline cursor-pointer">
-                                    Hapus
-                                </button>
+                            <td class="py-3 px-3 text-right align-top">
+                                <div class="inline-flex items-center justify-end gap-2">
+                                    <button type="button"
+                                        wire:click="openCombineModal({{ $cat->id }})"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition cursor-pointer"
+                                        title="Gabungkan katalog ini dan aliasnya ke katalog lain">
+                                        <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+                                        </svg>
+                                        <span>Gabung</span>
+                                    </button>
+                                    <button type="button"
+                                        wire:click="deleteCatalog({{ $cat->id }})"
+                                        wire:confirm="Yakin ingin menghapus defect '{{ $cat->name }}'? Seluruh alias di bawahnya juga akan terhapus."
+                                        class="px-2 py-1 rounded-md text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer">
+                                        Hapus
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-12 text-center text-gray-400 font-medium">
+                            <td colspan="5" class="py-12 text-center text-slate-400 text-xs sm:text-sm font-medium">
                                 Tidak ada data katalog defect yang cocok dengan pencarian.
                             </td>
                         </tr>
@@ -237,49 +298,133 @@
         </div>
 
         <!-- Pagination -->
-        <div class="pt-4 border-t border-gray-100">
-            {{ $catalogs->links() }}
-        </div>
+        @if($catalogs->hasPages())
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50/50">
+                {{ $catalogs->links() }}
+            </div>
+        @endif
     </div>
 
     <!-- MODAL: ADD ALIAS -->
-    @if($selectedCatalogId)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 backdrop-blur-xs p-4">
-            <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 border border-gray-100"
-                @click.away="@this.closeAddAliasModal()">
-                <div class="flex items-center justify-between pb-3 border-b border-gray-100">
-                    <h3 class="text-base font-black text-gray-900">
-                        Tambah Alias untuk "{{ optional(\App\Models\SecondProcessDefectCatalog::find($selectedCatalogId))->name }}"
+    @if($selectedCatalogForAlias)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+            @keydown.escape.window="$wire.closeAddAliasModal()">
+            <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 border border-slate-200"
+                @click.away="$wire.closeAddAliasModal()">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                    <h3 class="text-base font-bold text-slate-900">
+                        Tambah Alias untuk "{{ $selectedCatalogForAlias->name }}"
                     </h3>
-                    <button type="button" wire:click="closeAddAliasModal" class="text-gray-400 hover:text-gray-600 font-bold">&times;</button>
+                    <button type="button" wire:click="closeAddAliasModal" aria-label="Tutup modal"
+                        class="text-slate-400 hover:text-slate-600 font-semibold text-lg leading-none cursor-pointer">&times;</button>
                 </div>
 
                 <form wire:submit.prevent="addAlias" class="space-y-4">
                     <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
-                            Nama Alias / Variasi Penulisan:
+                        <label for="newAliasInput" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
+                            Nama Alias / Variasi Penulisan
                         </label>
-                        <input type="text"
+                        <input id="newAliasInput" type="text"
                             wire:model="newAliasInput"
-                            placeholder="Contoh: SCRATH, AMPLASAN, SAGING..."
-                            class="w-full text-xs sm:text-sm uppercase font-bold py-2.5 px-3 rounded-xl border border-gray-300 focus:ring-indigo-500 focus:border-indigo-500">
+                            placeholder="Contoh: SCRATH, AMPLASAN, SAGING"
+                            class="w-full text-xs sm:text-sm uppercase font-normal py-2 px-3 rounded-lg border border-slate-300 text-slate-900 placeholder:text-slate-400 placeholder:normal-case focus:ring-blue-500 focus:border-blue-500">
                         @error('newAliasInput')
-                            <p class="text-xs font-bold text-rose-600 mt-1">{{ $message }}</p>
+                            <p class="text-xs font-semibold text-rose-600 mt-1">{{ $message }}</p>
                         @enderror
                     </div>
 
-                    <p class="text-xs text-gray-500">
-                        Setiap kali operator menginput variasi ini, sistem akan otomatis menstandarisasikannya menjadi nama katalog standar di atas.
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        Saat operator menginput variasi ini, sistem otomatis menstandarisasikannya menjadi "{{ $selectedCatalogForAlias->name }}".
                     </p>
 
-                    <div class="flex items-center justify-end gap-2 pt-2">
+                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                         <button type="button" wire:click="closeAddAliasModal"
-                            class="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100 transition cursor-pointer">
+                            class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 transition cursor-pointer">
                             Batal
                         </button>
                         <button type="submit"
-                            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer">
+                            wire:loading.attr="disabled"
+                            wire:target="addAlias"
+                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-sm transition cursor-pointer disabled:opacity-50">
                             Simpan Alias
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    <!-- MODAL: COMBINE CATALOG -->
+    @if($combineSourceCatalog)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+            @keydown.escape.window="$wire.closeCombineModal()">
+            <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4 border border-slate-200"
+                @click.away="$wire.closeCombineModal()">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                    <h3 class="text-base font-bold text-slate-900">
+                        Gabungkan Katalog Defect
+                    </h3>
+                    <button type="button" wire:click="closeCombineModal" aria-label="Tutup modal"
+                        class="text-slate-400 hover:text-slate-600 font-semibold text-lg leading-none cursor-pointer">&times;</button>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Katalog Asal (Akan Dihapus)</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border
+                            {{ $combineSourceCatalog->is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200' }}">
+                            {{ $combineSourceCatalog->is_active ? 'Aktif' : 'Nonaktif' }}
+                        </span>
+                    </div>
+                    <div class="text-sm font-bold text-slate-900">{{ $combineSourceCatalog->name }}</div>
+                    <div class="text-xs text-slate-600">
+                        {{ $combineSourceCatalog->aliases->count() }} alias terdaftar &middot; {{ number_format($combineSourceRecordCount) }} record NG di database
+                    </div>
+                </div>
+
+                <form wire:submit.prevent="combineCatalogs" class="space-y-4">
+                    <div>
+                        <label for="combineTargetId" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
+                            Gabungkan Ke Katalog Tujuan
+                        </label>
+                        <select id="combineTargetId"
+                            wire:model="combineTargetId"
+                            class="w-full text-xs sm:text-sm font-normal py-2 px-3 rounded-lg border border-slate-300 bg-white text-slate-900 focus:ring-blue-500 focus:border-blue-500">
+                            <option value="">-- Pilih Katalog Tujuan --</option>
+                            @foreach($combineTargetOptions as $targetOption)
+                                <option wire:key="combine-target-{{ $targetOption->id }}" value="{{ $targetOption->id }}">
+                                    {{ $targetOption->name }}{{ $targetOption->is_active ? '' : ' [Nonaktif]' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('combineTargetId')
+                            <p class="text-xs font-semibold text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
+                        @error('combineSourceId')
+                            <p class="text-xs font-semibold text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="bg-blue-50/70 border border-blue-200 rounded-lg p-3 text-xs text-blue-900 space-y-1">
+                        <p class="font-semibold">Dampak penggabungan:</p>
+                        <ul class="list-disc pl-4 space-y-0.5 text-blue-800">
+                            <li>Seluruh alias dari <strong>{{ $combineSourceCatalog->name }}</strong> dipindahkan ke katalog tujuan.</li>
+                            <li>Nama <strong>{{ $combineSourceCatalog->name }}</strong> otomatis didaftarkan sebagai alias di katalog tujuan.</li>
+                            <li>Record NG historis yang cocok langsung diperbarui ke nama katalog tujuan, lalu katalog asal dihapus.</li>
+                        </ul>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button type="button" wire:click="closeCombineModal"
+                            class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 transition cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="submit"
+                            wire:loading.attr="disabled"
+                            wire:target="combineCatalogs"
+                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-sm transition cursor-pointer disabled:opacity-50">
+                            <span wire:loading.remove wire:target="combineCatalogs">Gabungkan Katalog</span>
+                            <span wire:loading wire:target="combineCatalogs">Menggabungkan...</span>
                         </button>
                     </div>
                 </form>
