@@ -1,7 +1,7 @@
 @php
     $todayDate = now()->toDateString();
     $yesterdayDate = now()->subDay()->toDateString();
-    $machineList = $machines->values()->toArray();
+    $machineList = $machines->values()->all();
     $hasSelectedMachine = filled(request('machine_name'));
     $prevDate = \Carbon\Carbon::parse($selectedDate)->subDay()->toDateString();
     $nextDate = \Carbon\Carbon::parse($selectedDate)->addDay()->toDateString();
@@ -157,135 +157,6 @@
                  @click.outside="dropdownOpen = false">
                 @include('dashboards.production.partials.item-code-lookup-body')
             </div>
-        </div>
-    </div>
-@else
-    <!-- MINIMIZED FILTER BAR WHEN MACHINE & DATE SELECTED -->
-    <div x-data="{ filterExpanded: false, showItemLookup: false }" class="space-y-2.5">
-        <div class="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="text-slate-500 font-medium">Filter:</span>
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white border border-slate-300 text-slate-800 font-semibold">
-                    <span class="text-slate-400 font-normal">Machine</span>
-                    <span>{{ request('machine_name') }}</span>
-                </span>
-
-                <div class="inline-flex items-center rounded bg-white border border-slate-300 overflow-hidden">
-                    <a href="{{ route('djoni.dashboard', ['machine_name' => request('machine_name'), 'date' => $prevDate]) }}"
-                       data-loading-link
-                       title="Previous day ({{ $prevDate }})"
-                       class="px-2 py-1 text-slate-600 hover:bg-slate-100 border-r border-slate-200 font-semibold">&lsaquo;</a>
-                    <span class="px-2.5 py-1 text-slate-800 font-semibold">{{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }}</span>
-                    <a href="{{ route('djoni.dashboard', ['machine_name' => request('machine_name'), 'date' => $nextDate]) }}"
-                       data-loading-link
-                       title="Next day ({{ $nextDate }})"
-                       class="px-2 py-1 text-slate-600 hover:bg-slate-100 border-l border-slate-200 font-semibold">&rsaquo;</a>
-                </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" @click="filterExpanded = !filterExpanded; if (filterExpanded) showItemLookup = false"
-                        class="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-md transition">
-                    <span x-text="filterExpanded ? 'Close Filter' : 'Change Filter'"></span>
-                </button>
-                <button type="button" @click="showItemLookup = !showItemLookup; if (showItemLookup) filterExpanded = false"
-                        class="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-md transition">
-                    <span x-text="showItemLookup ? 'Close Item Search' : 'Find Item Code'"></span>
-                </button>
-                <a href="{{ route('djoni.dashboard') }}" data-loading-link
-                   class="px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-md transition">
-                    Reset
-                </a>
-            </div>
-        </div>
-
-        <!-- Expanded Quick-Edit Filter Panel -->
-        <form method="GET" action="{{ route('djoni.dashboard') }}"
-              x-show="filterExpanded" x-cloak
-              onsubmit="window.showDashboardLoading()"
-              class="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                <div class="md:col-span-5 relative"
-                     x-data="machineCombobox(@js($machineList), @js(request('machine_name', '')))"
-                     @click.outside="open = false">
-                    <label for="machine_search" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">
-                        Machine
-                    </label>
-                    <input type="hidden" name="machine_name" :value="selected">
-                    <div class="relative">
-                        <input
-                            id="machine_search"
-                            type="text"
-                            x-model="search"
-                            @focus="open = true; highlightedIndex = 0"
-                            @input="onInput()"
-                            @keydown.arrow-down.prevent="moveDown()"
-                            @keydown.arrow-up.prevent="moveUp()"
-                            @keydown.enter.prevent="if (open && filtered.length > 0) { selectAndSubmit(filtered[highlightedIndex] ?? filtered[0], $el.closest('form')); } else { window.showDashboardLoading(); $el.closest('form').submit(); }"
-                            @keydown.escape="open = false"
-                            placeholder="Type machine name..."
-                            autocomplete="off"
-                            class="w-full pl-3 pr-14 py-1.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
-                        >
-                        <button type="button" x-show="search !== ''" @click="clear()"
-                                class="absolute inset-y-0 right-7 flex items-center px-1.5 text-slate-400 hover:text-slate-700">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                        </button>
-                        <button type="button" @click="open = !open"
-                                class="absolute inset-y-0 right-0 flex items-center px-2 text-slate-400 hover:text-slate-700">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
-                        </button>
-                    </div>
-                    <div x-show="open" x-cloak class="absolute z-30 mt-1 w-full max-h-56 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg py-1">
-                        <template x-if="filtered.length === 0">
-                            <div class="px-3 py-2 text-xs text-slate-500">No matching machine found.</div>
-                        </template>
-                        <template x-for="(machine, idx) in filtered" :key="machine">
-                            <button type="button"
-                                    @click="selectAndSubmit(machine, $el.closest('form'))"
-                                    @mouseenter="highlightedIndex = idx"
-                                    :class="idx === highlightedIndex ? 'bg-slate-800 text-white' : 'text-slate-700 hover:bg-slate-100'"
-                                    class="w-full text-left px-3 py-1.5 text-sm flex items-center justify-between">
-                                <span x-text="machine"></span>
-                                <span x-show="selected === machine" class="text-[11px] opacity-75">Selected</span>
-                            </button>
-                        </template>
-                    </div>
-                </div>
-
-                <div class="md:col-span-4"
-                     x-data="dateFilterControl(@js($selectedDate), @js($todayDate), @js($yesterdayDate))">
-                    <div class="flex items-center justify-between mb-1">
-                        <label for="date" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Date</label>
-                        <div class="flex items-center gap-1">
-                            <button type="button" @click="setDate(today); $nextTick(() => { window.showDashboardLoading(); $el.closest('form').submit(); })"
-                                    :class="dateValue === today ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300'"
-                                    class="px-2 py-0.5 text-[11px] font-semibold border rounded">Today</button>
-                            <button type="button" @click="setDate(yesterday); $nextTick(() => { window.showDashboardLoading(); $el.closest('form').submit(); })"
-                                    :class="dateValue === yesterday ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300'"
-                                    class="px-2 py-0.5 text-[11px] font-semibold border rounded">Yesterday</button>
-                        </div>
-                    </div>
-                    <input type="date" id="date" name="date" value="{{ $selectedDate }}" x-model="dateValue"
-                           @change="window.showDashboardLoading(); $el.closest('form').submit()"
-                           class="w-full px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500">
-                </div>
-
-                <div class="md:col-span-3 flex items-center gap-2">
-                    <button type="submit"
-                            class="flex-1 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold px-4 py-1.5 rounded-md transition">
-                        Load Data
-                    </button>
-                </div>
-            </div>
-        </form>
-
-        <!-- Expandable Item Code Lookup -->
-        <div x-show="showItemLookup" x-cloak
-             class="border border-slate-200 rounded-lg p-3.5 bg-white"
-             x-data="itemCodeLookup('{{ route('production-dashboard.search-item-codes') }}', '/get-machines-by-item', '{{ route('djoni.dashboard') }}')"
-             @click.outside="dropdownOpen = false">
-            @include('dashboards.production.partials.item-code-lookup-body')
         </div>
     </div>
 @endif

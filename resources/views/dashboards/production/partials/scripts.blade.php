@@ -383,72 +383,84 @@
         if (modal) modal.classList.add('hidden');
     }
 
+    window.initOrResizeHourlyCharts = function () {
+        if (typeof Chart === 'undefined') return;
+
+        document.querySelectorAll('.js-hourly-chart').forEach(canvas => {
+            if (canvas.offsetParent === null) {
+                return;
+            }
+            if (canvas._hourlyChartInstance) {
+                canvas._hourlyChartInstance.resize();
+                return;
+            }
+
+            let series = [];
+            try {
+                series = JSON.parse(canvas.getAttribute('data-chart') || '[]');
+            } catch (e) {
+                series = [];
+            }
+            if (!Array.isArray(series) || series.length === 0) return;
+
+            canvas._hourlyChartInstance = new Chart(canvas.getContext('2d'), {
+                data: {
+                    labels: series.map(item => item.label),
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: 'Target',
+                            data: series.map(item => item.target),
+                            borderColor: '#334155',
+                            backgroundColor: '#334155',
+                            borderWidth: 2,
+                            borderDash: [4, 4],
+                            tension: 0.2,
+                            pointRadius: 3,
+                            order: 1,
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Actual Production',
+                            data: series.map(item => item.actual_prod),
+                            backgroundColor: '#059669',
+                            borderRadius: 4,
+                            order: 2,
+                        },
+                        {
+                            type: 'bar',
+                            label: 'NG',
+                            data: series.map(item => item.ng),
+                            backgroundColor: '#e11d48',
+                            borderRadius: 4,
+                            order: 3,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', align: 'end', labels: { boxWidth: 12, font: { size: 11 } } },
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } },
+                        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+                    },
+                },
+            });
+        });
+    };
+
     document.addEventListener('DOMContentLoaded', function () {
         // Bind loading overlay to navigation links
         document.querySelectorAll('[data-loading-link]').forEach(el => {
             el.addEventListener('click', () => window.showDashboardLoading());
         });
 
-        // Initialize Chart.js Hourly Output vs Target & NG charts
-        if (typeof Chart !== 'undefined') {
-            document.querySelectorAll('.js-hourly-chart').forEach(canvas => {
-                let series = [];
-                try {
-                    series = JSON.parse(canvas.getAttribute('data-chart') || '[]');
-                } catch (e) {
-                    series = [];
-                }
-                if (!Array.isArray(series) || series.length === 0) return;
-
-                new Chart(canvas.getContext('2d'), {
-                    data: {
-                        labels: series.map(item => item.label),
-                        datasets: [
-                            {
-                                type: 'line',
-                                label: 'Target',
-                                data: series.map(item => item.target),
-                                borderColor: '#334155',
-                                backgroundColor: '#334155',
-                                borderWidth: 2,
-                                borderDash: [4, 4],
-                                tension: 0.2,
-                                pointRadius: 3,
-                                order: 1,
-                            },
-                            {
-                                type: 'bar',
-                                label: 'Actual Production',
-                                data: series.map(item => item.actual_prod),
-                                backgroundColor: '#059669',
-                                borderRadius: 4,
-                                order: 2,
-                            },
-                            {
-                                type: 'bar',
-                                label: 'NG',
-                                data: series.map(item => item.ng),
-                                backgroundColor: '#e11d48',
-                                borderRadius: 4,
-                                order: 3,
-                            },
-                        ],
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        plugins: {
-                            legend: { position: 'top', align: 'end', labels: { boxWidth: 12, font: { size: 11 } } },
-                        },
-                        scales: {
-                            y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 11 } } },
-                            x: { grid: { display: false }, ticks: { font: { size: 10 } } },
-                        },
-                    },
-                });
-            });
-        }
+        // Initialize visible Chart.js instances if already shown
+        window.initOrResizeHourlyCharts();
 
         // Toggle SPK detail rows
         document.querySelectorAll('.toggle-details').forEach(button => {
