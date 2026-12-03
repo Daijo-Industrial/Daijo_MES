@@ -63,6 +63,16 @@ class SapDeliveryDailySummaryTest extends TestCase
             $table->softDeletes();
             $table->timestamps();
         });
+
+        Schema::create('scanned_data', function (Blueprint $table) {
+            $table->id();
+            $table->string('doc_num')->nullable();
+            $table->string('spk_code')->nullable();
+            $table->string('item_code')->nullable();
+            $table->string('label')->nullable();
+            $table->float('quantity')->default(0);
+            $table->timestamps();
+        });
     }
 
     public function test_sap_sync_monitor_has_daily_summary_link(): void
@@ -229,5 +239,64 @@ class SapDeliveryDailySummaryTest extends TestCase
         $this->assertEquals(112, $res['stats']['mes_total_qty']);
         $this->assertEquals(112, $res['stats']['sap_total_qty']);
         $this->assertEquals(1, $res['stats']['match_count']);
+    }
+
+    public function test_sap_sync_monitor_retains_shipped_boxes_and_shows_do_so_and_shipped_time(): void
+    {
+        DB::table('wms_pallet_forms')->insert([
+            'pallet_id' => 'PLT-20261201-0098',
+            'part_no' => 'R1220910.',
+            'model_name' => 'COVER MAIN PIPE CENTER FRONT (NEO)',
+            'prod_date' => '2026-12-01',
+            'box_qty' => 0,
+            'total_pallet_qty' => 0,
+            'sap_sync_status' => 1,
+            'sap_sync_at' => '2026-12-02 01:23:29',
+            'created_at' => '2026-12-01 08:00:00',
+        ]);
+
+        DB::table('wms_pallet_form_details')->insert([
+            [
+                'pallet_form_id' => 'PLT-20261201-0098',
+                'part_no' => 'R1220910.',
+                'spk_no' => '26037184',
+                'qty' => 56,
+                'warehouse' => 'FG',
+                'label' => 'LBL-0098-1',
+                'sap_sync_status' => 1,
+                'deleted_at' => '2026-12-02 10:15:00',
+            ],
+            [
+                'pallet_form_id' => 'PLT-20261201-0098',
+                'part_no' => 'R1220910.',
+                'spk_no' => '26037184',
+                'qty' => 56,
+                'warehouse' => 'FG',
+                'label' => 'LBL-0098-2',
+                'sap_sync_status' => 1,
+                'deleted_at' => '2026-12-02 10:15:00',
+            ],
+        ]);
+
+        DB::table('scanned_data')->insert([
+            'doc_num' => '26012599',
+            'spk_code' => '26037184',
+            'item_code' => 'R1220910.',
+            'label' => 'LBL-0098-1',
+            'quantity' => 56,
+            'created_at' => '2026-12-02 03:15:00',
+        ]);
+
+        $component = Livewire::test(SapSyncMonitor::class)
+            ->assertSee('PLT-20261201-0098')
+            ->assertSee('2 BOXES')
+            ->assertDontSee('0 BOXES')
+            ->assertSee('Sudah Dikirim Semua')
+            ->call('viewDetails', 'PLT-20261201-0098');
+
+        $component->assertSee('112')
+            ->assertSee('DO / SO: 26012599')
+            ->assertSee('DO/SO: 26012599')
+            ->assertSee('Sudah Dikirim');
     }
 }
