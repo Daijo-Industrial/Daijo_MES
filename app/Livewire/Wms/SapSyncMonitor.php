@@ -3,9 +3,12 @@
 namespace App\Livewire\Wms;
 
 use App\Jobs\SyncPalletToSapJob;
+use App\Models\ScannedData;
 use App\Models\WmsPalletForm;
 use App\Models\WmsPalletFormDetail;
 use App\Services\WmsSapSyncService;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -23,6 +26,10 @@ class SapSyncMonitor extends Component
     public $selectedPalletId = null;
 
     public $palletDetails = [];
+
+    public array $shippedBoxMeta = [];
+
+    public array $palletShippedSummary = [];
 
     public bool $showSplitInfoModal = false;
 
@@ -60,12 +67,12 @@ class SapSyncMonitor extends Component
     }
 
     /**
-     * Show modal with pallet item details
+     * Show modal with pallet item details (including shipped/soft-deleted history)
      */
     public function viewDetails($palletId)
     {
         $this->selectedPalletId = $palletId;
-        $this->palletDetails = WmsPalletFormDetail::where('pallet_form_id', $palletId)->get();
+        $this->loadPalletDetails($palletId);
         $this->showDetails = true;
     }
 
@@ -74,6 +81,66 @@ class SapSyncMonitor extends Component
         $this->showDetails = false;
         $this->selectedPalletId = null;
         $this->palletDetails = [];
+        $this->shippedBoxMeta = [];
+        $this->palletShippedSummary = [];
+    }
+
+    protected function loadPalletDetails(string $palletId): void
+    {
+        $details = WmsPalletFormDetail::withTrashed()
+            ->where('pallet_form_id', $palletId)
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $this->palletDetails = $details;
+        $this->shippedBoxMeta = [];
+        $this->palletShippedSummary = [];
+
+        $shippedDetails = $details->filter(fn ($d) => $d->trashed());
+        if ($shippedDetails->isEmpty()) {
+            return;
+        }
+
+        $scansByLabel = collect();
+        if (Schema::hasTable('scanned_data')) {
+            $labels = $shippedDetails->pluck('label')->filter()->unique()->values()->all();
+            $partNos = $details->pluck('part_no')->filter()->unique()->values()->all();
+            $spkNos = $shippedDetails->pluck('spk_no')->filter()->unique()->values()->all();
+
+            if (! empty($labels)) {
+                $scansByLabel = ScannedData::whereIn('label', $labels)
+                    ->when(! empty($partNos), fn ($q) => $q->whereIn('item_code', $partNos))
+                    ->when(! empty($spkNos), fn ($q) => $q->whereIn('spk_code', $spkNos))
+                    ->orderBy('created_at', 'desc')
+                    ->get()
+                    ->groupBy('label');
+            }
+        }
+
+        $doNumbers = [];
+        foreach ($shippedDetails as $box) {
+            $matchedScan = $box->label ? ($scansByLabel->get($box->label)?->first()) : null;
+            $docNum = $matchedScan?->doc_num ?: null;
+            $shippedAtRaw = $matchedScan?->created_at ?? $box->deleted_at;
+            $shippedAtFormatted = $shippedAtRaw
+                ? Carbon::parse($shippedAtRaw)->timezone('Asia/Jakarta')->format('d M Y H:i') . ' WIB'
+                : '-';
+
+            if ($docNum) {
+                $doNumbers[$docNum] = true;
+            }
+
+            $this->shippedBoxMeta[$box->id] = [
+                'doc_num' => $docNum,
+                'shipped_at' => $shippedAtFormatted,
+            ];
+        }
+
+        $this->palletShippedSummary = [
+            'shipped_boxes' => $shippedDetails->count(),
+            'shipped_qty' => (float) $shippedDetails->sum('qty'),
+            'doc_nums' => array_keys($doNumbers),
+        ];
     }
 
     /**
@@ -161,7 +228,7 @@ class SapSyncMonitor extends Component
         // Execute sync immediately so API call & API log are generated live
         $res = $sapService->syncPalletInventoryTransfer($palletId);
 
-        $this->palletDetails = WmsPalletFormDetail::where('pallet_form_id', $palletId)->get();
+        $this->loadPalletDetails($palletId);
 
         $msg = $res['status'] ? "SPK {$spkNo} di Pallet {$palletId} berhasil disinkronkan ke SAP." : "SPK {$spkNo} dicoba ulang (Status: " . ($res['message'] ?? 'Proses selesai') . ').';
         session()->flash($res['status'] ? 'message' : 'error', $msg);
@@ -186,7 +253,7 @@ class SapSyncMonitor extends Component
         ]);
 
         if ($this->selectedPalletId === $palletId) {
-            $this->palletDetails = WmsPalletFormDetail::where('pallet_form_id', $palletId)->get();
+            $this->loadPalletDetails($palletId);
         }
 
         session()->flash('message', "Pallet {$palletId} berhasil ditandai SUKSES (Sudah Masuk di SAP).");
@@ -197,7 +264,7 @@ class SapSyncMonitor extends Component
      */
     public function markDetailAsSynced($detailId)
     {
-        $detail = WmsPalletFormDetail::find($detailId);
+        $detail = WmsPalletFormDetail::withTrashed()->find($detailId);
         if (! $detail) {
             return;
         }
@@ -224,7 +291,7 @@ class SapSyncMonitor extends Component
         }
 
         if ($this->selectedPalletId) {
-            $this->palletDetails = WmsPalletFormDetail::where('pallet_form_id', $this->selectedPalletId)->get();
+            $this->loadPalletDetails($this->selectedPalletId);
         }
 
         session()->flash('message', "Item #{$detail->label} berhasil ditandai SUKSES.");
@@ -261,7 +328,7 @@ class SapSyncMonitor extends Component
         ]);
 
         if ($this->selectedPalletId) {
-            $this->palletDetails = WmsPalletFormDetail::where('pallet_form_id', $this->selectedPalletId)->get();
+            $this->loadPalletDetails($this->selectedPalletId);
         }
 
         session()->flash('message', 'Item marked as ignored.');
@@ -308,7 +375,7 @@ class SapSyncMonitor extends Component
             }
         }
 
-        $query = WmsPalletForm::query()->withCount('details');
+        $query = WmsPalletForm::query()->withCount(['allDetails', 'details']);
 
         if ($this->search) {
             $query->where(function ($q) {
