@@ -6,6 +6,8 @@ use App\Models\WmsPalletForm;
 use App\Models\WmsPosition;
 use App\Models\WmsWarehouse;
 use App\Services\WmsService;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -56,7 +58,78 @@ class PalletFormIndex extends Component
 
     public array $soDeliveryData = [];
 
+    // Trial Cutoff Date State
+    public string $cutoffDate = '';
+
+    public ?string $activeCutoffDate = null;
+
     protected $queryString = ['search', 'filterSlot'];
+
+    public function mount(): void
+    {
+        $cachedCutoff = Cache::get('wms_pallet_history_cutoff_date');
+        if (is_string($cachedCutoff) && $cachedCutoff !== '') {
+            $this->activeCutoffDate = $cachedCutoff;
+            $this->cutoffDate = $cachedCutoff;
+        }
+    }
+
+    public function applyCutoff(WmsService $wmsService): void
+    {
+        $this->validate([
+            'cutoffDate' => 'required|date',
+        ], [
+            'cutoffDate.required' => 'Pilih tanggal cutoff terlebih dahulu.',
+            'cutoffDate.date' => 'Format tanggal cutoff tidak valid.',
+        ]);
+
+        $cutoffStart = Carbon::parse($this->cutoffDate)->startOfDay();
+        $normalizedDate = $cutoffStart->format('Y-m-d');
+
+        $unassignedCount = DB::transaction(function () use ($cutoffStart, $wmsService) {
+            $assignedPallets = WmsPalletForm::where('created_at', '<', $cutoffStart)
+                ->whereNotNull('position_id')
+                ->get(['pallet_id', 'position_id']);
+
+            if ($assignedPallets->isEmpty()) {
+                return 0;
+            }
+
+            $affectedPositionIds = $assignedPallets->pluck('position_id')->filter()->unique()->values();
+
+            WmsPalletForm::whereIn('pallet_id', $assignedPallets->pluck('pallet_id'))
+                ->update([
+                    'position_id' => null,
+                    'assigned_at' => null,
+                ]);
+
+            foreach ($affectedPositionIds as $posId) {
+                $wmsService->updatePositionStatus($posId);
+            }
+
+            return $assignedPallets->count();
+        });
+
+        Cache::forever('wms_pallet_history_cutoff_date', $normalizedDate);
+        $this->activeCutoffDate = $normalizedDate;
+        $this->cutoffDate = $normalizedDate;
+        $this->resetPage();
+
+        session()->flash(
+            'success',
+            "Cutoff tanggal {$cutoffStart->format('d/m/Y')} diterapkan. Data sebelumnya disembunyikan dan {$unassignedCount} palet dikosongkan dari lokasi rak."
+        );
+    }
+
+    public function resetCutoff(): void
+    {
+        Cache::forget('wms_pallet_history_cutoff_date');
+        $this->activeCutoffDate = null;
+        $this->cutoffDate = '';
+        $this->resetPage();
+
+        session()->flash('info', 'Filter cutoff tanggal direset. Semua data riwayat palet kembali ditampilkan.');
+    }
 
     public function updatingSearch()
     {
@@ -838,6 +911,9 @@ class PalletFormIndex extends Component
         }
 
         $palletForms = WmsPalletForm::with(['position.rack.warehouse', 'details.item.customer', 'masterItem.customer', 'allDetails'])
+            ->when(! empty($this->activeCutoffDate), function ($query) {
+                $query->where('created_at', '>=', Carbon::parse($this->activeCutoffDate)->startOfDay());
+            })
             ->where(function ($query) {
                 $query->where('pallet_id', 'like', '%' . $this->search . '%')
                     ->orWhere('part_no', 'like', '%' . $this->search . '%')
