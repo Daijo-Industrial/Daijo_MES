@@ -1,4 +1,4 @@
-<section class="pt-2 space-y-4">
+<section id="section-production" class="pt-2 scroll-mt-16 xl:scroll-mt-6 space-y-4">
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <div class="text-[11px] font-mono font-semibold uppercase tracking-widest text-slate-400">01 / Production</div>
@@ -8,6 +8,14 @@
             <span>{{ count($data['hourly_remarks'] ?? []) }} hourly {{ count($data['hourly_remarks'] ?? []) === 1 ? 'entry' : 'entries' }}</span>
             <span class="text-slate-300">&middot;</span>
             <span x-text="shiftFilter === 'all' ? 'Showing all shifts' : 'Filtered to Shift ' + shiftFilter">Showing all shifts</span>
+            <select x-model="shiftFilter"
+                    aria-label="Filter shift"
+                    class="xl:hidden bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400">
+                <option value="all">All Shifts</option>
+                <option value="1">Shift 1</option>
+                <option value="2">Shift 2</option>
+                <option value="3">Shift 3</option>
+            </select>
         </div>
     </div>
 
@@ -27,21 +35,21 @@
 
     @if(count($data['hourly_remarks'] ?? []) > 0)
         <div class="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
-            <div class="overflow-x-auto xl:overflow-visible">
-                <table class="w-full xl:table-fixed text-xs text-left text-slate-600 border-collapse">
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left text-slate-600 border-collapse">
                     <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[11px] tracking-wider">
                         <tr>
-                            <th class="xl:w-[13%] px-2 py-3">PIC</th>
-                            <th class="xl:w-[10%] px-2 py-3">Item Code</th>
-                            <th class="xl:w-[9%] px-2 py-3">Dibuat Jam</th>
-                            <th class="xl:w-[9%] px-2 py-3 text-center">Time Range</th>
-                            <th class="xl:w-[4%] px-1.5 py-3 text-center">Shift</th>
-                            <th class="xl:w-[6%] px-2 py-3 text-right">Target</th>
-                            <th class="xl:w-[7%] px-2 py-3 text-right">Actual Scan</th>
-                            <th class="xl:w-[7%] px-2 py-3 text-right">Actual Prod</th>
-                            <th class="xl:w-[8%] px-2 py-3 text-right">NG</th>
-                            <th class="xl:w-[11%] px-2 py-3 text-center">Status</th>
-                            <th class="xl:w-[16%] px-2 py-3">Remark</th>
+                            <th class="px-2.5 py-3">PIC</th>
+                            <th class="px-2.5 py-3">Item Code</th>
+                            <th class="px-2.5 py-3">Dibuat Jam</th>
+                            <th class="px-2.5 py-3 text-center">Time Range</th>
+                            <th class="px-2 py-3 text-center">Shift</th>
+                            <th class="px-2.5 py-3 text-right">Target</th>
+                            <th class="px-2.5 py-3 text-right">Actual Scan</th>
+                            <th class="px-2.5 py-3 text-right">Actual Prod</th>
+                            <th class="px-2.5 py-3 text-right">NG</th>
+                            <th class="px-2.5 py-3 text-center">Status</th>
+                            <th class="px-2.5 py-3">Remark</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -120,7 +128,7 @@
 
                             <tr x-show="shiftFilter === 'all' || shiftFilter === '{{ $remark['shift'] }}'"
                                 class="hover:bg-slate-50/70 transition-colors {{ $borderIndicator }}">
-                                <td class="px-2.5 py-2.5 relative">
+                                <td class="px-1.5 py-2.5 relative">
                                     @if(($remark['pics_count'] ?? 1) > 1)
                                         <div class="relative inline-block pic-dropdown-container">
                                             <button type="button"
@@ -164,20 +172,20 @@
                                         </div>
                                     @endif
                                 </td>
-                                <td class="px-2.5 py-2.5 font-mono text-xs font-semibold text-slate-800 break-all">{{ $remark['item_code'] }}</td>
-                                <td class="px-2.5 py-2.5 text-xs text-slate-500 whitespace-nowrap">
+                                <td class="px-1.5 py-2.5 font-mono text-xs font-semibold text-slate-800 break-all">{{ $remark['item_code'] }}</td>
+                                <td class="px-1.5 py-2.5 text-[11px] text-slate-500 whitespace-nowrap">
                                     {{ \Carbon\Carbon::parse($remark['updated_at'])->format('d M, H:i') }}
                                 </td>
-                                <td class="px-2.5 py-2.5 text-center font-medium text-slate-700 whitespace-nowrap">{{ $remark['time_range'] }}</td>
-                                <td class="px-2 py-2.5 text-center">
+                                <td class="px-1.5 py-2.5 text-center font-medium text-[11px] text-slate-700 whitespace-nowrap">{{ $remark['time_range'] }}</td>
+                                <td class="px-1 py-2.5 text-center">
                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700">
                                         {{ $remark['shift'] }}
                                     </span>
                                 </td>
-                                <td class="px-2.5 py-2.5 text-right font-mono text-slate-500">{{ number_format($remark['target']) }}</td>
-                                <td class="px-2.5 py-2.5 text-right font-semibold font-mono text-slate-700">{{ number_format($remark['actual']) }}</td>
-                                <td class="px-2.5 py-2.5 text-right font-bold font-mono text-slate-900">{{ number_format($remark['actual_production'] ?? 0) }}</td>
-                                <td class="px-2.5 py-2.5 text-right">
+                                <td class="px-1.5 py-2.5 text-right font-mono text-slate-500">{{ number_format($remark['target']) }}</td>
+                                <td class="px-1.5 py-2.5 text-right font-semibold font-mono text-slate-700">{{ number_format($remark['actual']) }}</td>
+                                <td class="px-1.5 py-2.5 text-right font-bold font-mono text-slate-900">{{ number_format($remark['actual_production'] ?? 0) }}</td>
+                                <td class="px-1.5 py-2.5 text-right">
                                     <div class="inline-flex items-center space-x-1">
                                         <span class="font-bold font-mono {{ ($remark['ng'] ?? 0) > 0 ? 'text-rose-700' : 'text-slate-400' }}">
                                             {{ $remark['ng'] ?? 0 }}
@@ -191,17 +199,18 @@
                                         @endif
                                     </div>
                                 </td>
-                                <td class="px-2.5 py-2.5 text-center whitespace-nowrap">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold {{ $badgeClass }}">
-                                        {{ $statusText }} ({{ $pct }}%)
+                                <td class="px-1.5 py-2.5 text-center">
+                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold leading-tight {{ $badgeClass }}">
+                                        {{ $statusText }}
                                     </span>
+                                    <div class="text-[10px] font-mono text-slate-500 mt-0.5">{{ $pct }}%</div>
                                     @if(!empty($remark['is_multi_item']))
                                         <div class="text-[10px] text-slate-400 mt-0.5">
-                                            combined: {{ min(round($remark['combined_actual_seconds'] / 60, 1), 60) }}m / 60m
+                                            {{ min(round($remark['combined_actual_seconds'] / 60, 1), 60) }}m / 60m
                                         </div>
                                     @endif
                                 </td>
-                                <td class="px-2.5 py-2.5 text-slate-600 italic whitespace-normal break-words min-w-[160px] xl:min-w-0">{{ $remark['remark'] }}</td>
+                                <td class="px-2 py-2.5 text-slate-600 italic whitespace-normal break-words min-w-[160px]">{{ $remark['remark'] }}</td>
                             </tr>
 
                             @php

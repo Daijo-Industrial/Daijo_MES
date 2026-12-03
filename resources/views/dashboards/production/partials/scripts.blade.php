@@ -74,50 +74,33 @@
         };
     };
 
-    window.machineCombobox = function (machines, initialSelected) {
+    window.machineSwitcher = function (machines, currentMachine, selectedDate, dashboardUrl) {
         return {
             machines: machines || [],
-            selected: initialSelected || '',
-            search: initialSelected || '',
-            open: false,
+            currentMachine: currentMachine || '',
+            selectedDate: selectedDate || '',
+            search: '',
+            dropdownOpen: true,
             highlightedIndex: 0,
             get filtered() {
                 const q = this.search.trim().toLowerCase();
-                if (!q || q === this.selected.toLowerCase()) {
-                    return this.machines;
-                }
+                if (!q) return this.machines;
                 return this.machines.filter(m => m.toLowerCase().includes(q));
             },
-            onInput() {
-                this.open = true;
-                this.highlightedIndex = 0;
-                const q = this.search.trim().toLowerCase();
-                const exact = this.machines.find(m => m.toLowerCase() === q);
-                this.selected = exact || '';
-            },
-            select(machine) {
-                this.selected = machine;
-                this.search = machine;
-                this.open = false;
-            },
-            selectAndSubmit(machine, formEl) {
-                this.select(machine);
-                if (formEl) {
-                    this.$nextTick(() => {
-                        window.showDashboardLoading();
-                        formEl.submit();
-                    });
+            pickMachine(machine) {
+                if (!machine) return;
+                this.dropdownOpen = false;
+                window.showDashboardLoading();
+                const url = new URL(dashboardUrl, window.location.origin);
+                url.searchParams.set('machine_name', machine);
+                if (this.selectedDate) {
+                    url.searchParams.set('date', this.selectedDate);
                 }
-            },
-            clear() {
-                this.selected = '';
-                this.search = '';
-                this.highlightedIndex = 0;
-                this.open = true;
+                window.location.href = url.toString();
             },
             moveDown() {
-                if (!this.open) {
-                    this.open = true;
+                if (!this.dropdownOpen) {
+                    this.dropdownOpen = true;
                     return;
                 }
                 if (this.highlightedIndex < this.filtered.length - 1) {
@@ -128,25 +111,6 @@
                 if (this.highlightedIndex > 0) {
                     this.highlightedIndex--;
                 }
-            }
-        };
-    };
-
-    window.dateFilterControl = function (initialDate, today, yesterday) {
-        return {
-            dateValue: initialDate || today,
-            today: today,
-            yesterday: yesterday,
-            setDate(val) {
-                this.dateValue = val;
-            },
-            step(deltaDays) {
-                const base = this.dateValue ? new Date(this.dateValue + 'T00:00:00') : new Date(this.today + 'T00:00:00');
-                base.setDate(base.getDate() + deltaDays);
-                const y = base.getFullYear();
-                const m = String(base.getMonth() + 1).padStart(2, '0');
-                const d = String(base.getDate()).padStart(2, '0');
-                this.dateValue = `${y}-${m}-${d}`;
             }
         };
     };
@@ -383,13 +347,53 @@
         if (modal) modal.classList.add('hidden');
     }
 
+    window.reportQuickJump = function (sectionIds) {
+        return {
+            activeSection: sectionIds[0] || 'section-summary',
+            observer: null,
+            init() {
+                if (typeof IntersectionObserver === 'undefined') return;
+                this.observer = new IntersectionObserver((entries) => {
+                    const visible = entries
+                        .filter(entry => entry.isIntersecting)
+                        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+                    if (visible.length > 0) {
+                        this.activeSection = visible[0].target.id;
+                    }
+                }, {
+                    rootMargin: '-72px 0px -65% 0px',
+                    threshold: 0,
+                });
+
+                sectionIds.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) this.observer.observe(el);
+                });
+            },
+            destroy() {
+                if (this.observer) {
+                    this.observer.disconnect();
+                    this.observer = null;
+                }
+            },
+            jumpTo(id) {
+                this.activeSection = id;
+                const el = document.getElementById(id);
+                if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            },
+            scrollToTop() {
+                this.activeSection = sectionIds[0] || 'section-summary';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        };
+    };
+
     window.initOrResizeHourlyCharts = function () {
         if (typeof Chart === 'undefined') return;
 
         document.querySelectorAll('.js-hourly-chart').forEach(canvas => {
-            if (canvas.offsetParent === null) {
-                return;
-            }
             if (canvas._hourlyChartInstance) {
                 canvas._hourlyChartInstance.resize();
                 return;
