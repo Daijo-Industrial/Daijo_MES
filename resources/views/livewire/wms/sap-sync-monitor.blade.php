@@ -12,6 +12,9 @@
             </div>
             
             <div class="flex items-center gap-3 flex-wrap">
+                <a href="{{ route('wms.sap-sync-monitor-delivery.daily-summary') }}" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all shadow-lg active:scale-95 flex items-center space-x-1.5">
+                    <span>Daily Summary & Verifikasi SAP</span>
+                </a>
                 <a href="{{ route('sap.verification') }}" wire:navigate class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg shadow-emerald-500/20 active:scale-95 flex items-center space-x-1.5">
                     <span>🔍 Verifikasi Excel SAP</span>
                 </a>

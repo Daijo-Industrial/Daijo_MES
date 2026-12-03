@@ -28,6 +28,7 @@ use App\Livewire\Wms\PalletOutbound;
 use App\Livewire\Wms\PalletSorting;
 use App\Livewire\Wms\PickingGuide;
 use App\Livewire\Wms\RackMapping as WmsRackMapping;
+use App\Livewire\Wms\SapDeliveryDailySummary;
 use App\Livewire\Wms\SapSyncMonitor;
 use App\Livewire\Wms\WmsDashboard;
 use App\Models\MwhPallet;
@@ -84,6 +85,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('wms')->name('wms.')->group(function () {
         Route::get('/sap-sync-monitor', SapSyncMonitor::class)->name('sap-sync-monitor');
         Route::get('/sap-sync-monitor-delivery', SapSyncMonitor::class)->name('sap-sync-monitor-delivery');
+        Route::get('/sap-sync-monitor-delivery/daily-summary', SapDeliveryDailySummary::class)->name('sap-sync-monitor-delivery.daily-summary');
     });
 
     Route::middleware('store.access')->group(function () {
