@@ -1,4 +1,4 @@
-<section class="pt-8 border-t border-slate-200 space-y-5">
+<section id="section-downtime" class="pt-8 scroll-mt-16 xl:scroll-mt-6 border-t border-slate-200 space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <div class="text-[11px] font-mono font-semibold uppercase tracking-widest text-slate-400">03 / Downtime &amp; Maintenance</div>
@@ -24,45 +24,55 @@
         @if(count($combinedMouldAdjustLogs) > 0)
             <div class="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="w-full xl:table-fixed text-xs text-left text-slate-600 border-collapse">
+                    <table class="w-full text-xs text-left text-slate-600 border-collapse">
                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[11px] tracking-wider">
                             <tr>
-                                <th class="xl:w-[11%] px-2.5 py-2.5">Type</th>
-                                <th class="xl:w-[10%] px-2.5 py-2.5">Item Code</th>
-                                <th class="xl:w-[11%] px-2.5 py-2.5">Start Time</th>
-                                <th class="xl:w-[11%] px-2.5 py-2.5">End Time</th>
-                                <th class="xl:w-[7%] px-2 py-2.5 text-center">Predicted</th>
-                                <th class="xl:w-[6%] px-2 py-2.5 text-center">Actual</th>
-                                <th class="xl:w-[12%] px-2.5 py-2.5">PIC</th>
-                                <th class="xl:w-[7%] px-2 py-2.5">Status</th>
-                                <th class="xl:w-[10%] px-2.5 py-2.5">NG Adjuster</th>
-                                <th class="xl:w-[15%] px-2.5 py-2.5">Remark</th>
+                                <th class="px-2.5 py-2.5">Type</th>
+                                <th class="px-2.5 py-2.5">Item Code</th>
+                                <th class="px-2.5 py-2.5">Start Time</th>
+                                <th class="px-2.5 py-2.5">End Time</th>
+                                <th class="px-2.5 py-2.5 text-center">Predicted</th>
+                                <th class="px-2.5 py-2.5 text-center">Actual</th>
+                                <th class="px-2.5 py-2.5">PIC</th>
+                                <th class="px-2.5 py-2.5">Status</th>
+                                <th class="px-2.5 py-2.5">NG Adjuster</th>
+                                <th class="px-2.5 py-2.5">Remark</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             @foreach ($combinedMouldAdjustLogs as $log)
                                 @php $isProblem = ($log['status'] ?? '') === 'problem'; @endphp
                                 <tr class="hover:bg-slate-50 border-l-4 {{ $isProblem ? 'border-l-rose-500' : 'border-l-emerald-500' }}">
-                                    <td class="px-2.5 py-2.5 font-semibold text-slate-800 whitespace-nowrap">
+                                    <td class="px-1.5 py-2.5 font-semibold text-slate-800">
                                         {{ in_array($log, $data['mould_change_log'] ?? [], true) ? 'Mould Change' : 'Adjusting Machine' }}
                                     </td>
-                                    <td class="px-2.5 py-2.5 font-mono font-semibold text-slate-800 break-all">{{ $log['item_code'] }}</td>
-                                    <td class="px-2.5 py-2.5 whitespace-nowrap">{{ \Carbon\Carbon::parse($log['start_time'])->setTimezone('Asia/Jakarta')->format('Y-m-d H:i') }}</td>
-                                    <td class="px-2.5 py-2.5 whitespace-nowrap">{{ \Carbon\Carbon::parse($log['end_time'])->setTimezone('Asia/Jakarta')->format('Y-m-d H:i') }}</td>
-                                    <td class="px-2 py-2.5 text-center text-slate-500">{{ $log['predicted_time'] }}m</td>
-                                    <td class="px-2 py-2.5 text-center font-bold {{ $isProblem ? 'text-rose-700' : 'text-slate-800' }}">{{ $log['actual_time'] }}m</td>
-                                    <td class="px-2.5 py-2.5">
-                                        <div class="flex items-center gap-2 min-w-0">
+                                    <td class="px-1.5 py-2.5 font-mono font-semibold text-slate-800 break-all">{{ $log['item_code'] }}</td>
+                                    @php
+                                        $mcStart = \Carbon\Carbon::parse($log['start_time'])->setTimezone('Asia/Jakarta');
+                                        $mcEnd = \Carbon\Carbon::parse($log['end_time'])->setTimezone('Asia/Jakarta');
+                                    @endphp
+                                    <td class="px-1.5 py-2.5">
+                                        <div class="text-[10px] text-slate-400 leading-tight">{{ $mcStart->format('Y-m-d') }}</div>
+                                        <div class="font-mono font-semibold text-slate-700">{{ $mcStart->format('H:i') }}</div>
+                                    </td>
+                                    <td class="px-1.5 py-2.5">
+                                        <div class="text-[10px] text-slate-400 leading-tight">{{ $mcEnd->format('Y-m-d') }}</div>
+                                        <div class="font-mono font-semibold text-slate-700">{{ $mcEnd->format('H:i') }}</div>
+                                    </td>
+                                    <td class="px-1.5 py-2.5 text-center text-slate-500">{{ $log['predicted_time'] }}m</td>
+                                    <td class="px-1.5 py-2.5 text-center font-bold {{ $isProblem ? 'text-rose-700' : 'text-slate-800' }}">{{ $log['actual_time'] }}m</td>
+                                    <td class="px-1.5 py-2.5">
+                                        <div class="flex items-center gap-1.5 min-w-0">
                                             <img src="{{ asset($log['pic_profile_path']) }}" alt="{{ $log['pic'] }}" class="w-6 h-6 rounded-full object-cover border border-slate-200 shrink-0">
                                             <span class="font-medium text-slate-800 truncate">{{ $log['pic'] }}</span>
                                         </div>
                                     </td>
-                                    <td class="px-2 py-2.5">
-                                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold {{ $isProblem ? 'bg-rose-50 text-rose-800 border border-rose-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200' }}">
+                                    <td class="px-1.5 py-2.5">
+                                        <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold {{ $isProblem ? 'bg-rose-50 text-rose-800 border border-rose-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200' }}">
                                             {{ ucfirst($log['status'] ?? 'N/A') }}
                                         </span>
                                     </td>
-                                    <td class="px-2.5 py-2.5">
+                                    <td class="px-1.5 py-2.5">
                                         @if(($log['total_ng'] ?? 0) > 0)
                                             <span class="inline-block bg-rose-50 text-rose-800 border border-rose-200 font-semibold px-2 py-0.5 rounded">{{ $log['total_ng'] }} pcs</span>
                                             @if(!empty($log['ng_details']))
@@ -76,7 +86,7 @@
                                             <span class="text-slate-400">-</span>
                                         @endif
                                     </td>
-                                    <td class="px-2.5 py-2.5 text-slate-600 italic break-words">{{ $log['remark'] ?: '-' }}</td>
+                                    <td class="px-2 py-2.5 text-slate-600 italic break-words">{{ $log['remark'] ?: '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -97,16 +107,16 @@
         @if(count($filteredRepairLogs) > 0)
             <div class="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="w-full xl:table-fixed divide-y divide-slate-100 text-xs">
+                    <table class="w-full divide-y divide-slate-100 text-xs">
                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[11px] tracking-wider">
                             <tr>
-                                <th class="xl:w-[16%] px-3 py-2.5 text-left">Operator &amp; Machine</th>
-                                <th class="xl:w-[11%] px-3 py-2.5 text-left">Status</th>
-                                <th class="xl:w-[13%] px-3 py-2.5 text-left">Start Time</th>
-                                <th class="xl:w-[13%] px-3 py-2.5 text-left">End Time</th>
-                                <th class="xl:w-[11%] px-3 py-2.5 text-left">Duration</th>
-                                <th class="xl:w-[18%] px-3 py-2.5 text-left">Problem</th>
-                                <th class="xl:w-[18%] px-3 py-2.5 text-left">Remark</th>
+                                <th class="px-3 py-2.5 text-left">Operator &amp; Machine</th>
+                                <th class="px-3 py-2.5 text-left">Status</th>
+                                <th class="px-3 py-2.5 text-left">Start Time</th>
+                                <th class="px-3 py-2.5 text-left">End Time</th>
+                                <th class="px-3 py-2.5 text-left">Duration</th>
+                                <th class="px-3 py-2.5 text-left">Problem</th>
+                                <th class="px-3 py-2.5 text-left">Remark</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">

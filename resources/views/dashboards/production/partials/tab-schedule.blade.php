@@ -1,4 +1,4 @@
-<section class="pt-8 border-t border-slate-200 space-y-5">
+<section id="section-schedule" class="pt-8 scroll-mt-16 xl:scroll-mt-6 border-t border-slate-200 space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <div class="text-[11px] font-mono font-semibold uppercase tracking-widest text-slate-400">02 / Schedule &amp; Traceability</div>
@@ -20,20 +20,20 @@
         @if(count($data['daily_item_code'] ?? []) > 0)
             <div class="border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="w-full xl:table-fixed text-xs text-left text-slate-600 border-collapse">
+                    <table class="w-full text-xs text-left text-slate-600 border-collapse">
                         <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[11px] tracking-wider">
                             <tr>
-                                <th class="xl:w-[11%] px-2 py-2.5">Item Code</th>
-                                <th class="xl:w-[14%] px-2 py-2.5">Item Name</th>
-                                <th class="xl:w-[4%] px-1.5 py-2.5 text-center">Shift</th>
-                                <th class="xl:w-[7%] px-2 py-2.5 text-right">Planned</th>
-                                <th class="xl:w-[7%] px-2 py-2.5 text-right">Produksi</th>
-                                <th class="xl:w-[11%] px-2 py-2.5 text-right">Cycle Time</th>
-                                <th class="xl:w-[7%] px-2 py-2.5 text-right">SAP CT</th>
-                                <th class="xl:w-[11%] px-2 py-2.5">Start Time</th>
-                                <th class="xl:w-[11%] px-2 py-2.5">End Time</th>
-                                <th class="xl:w-[8%] px-2 py-2.5 text-center">Berat Purging</th>
-                                <th class="xl:w-[9%] px-2 py-2.5 text-center">Delivery</th>
+                                <th class="px-2.5 py-2.5">Item Code</th>
+                                <th class="px-2.5 py-2.5">Item Name</th>
+                                <th class="px-2 py-2.5 text-center">Shift</th>
+                                <th class="px-2.5 py-2.5 text-right">Planned</th>
+                                <th class="px-2.5 py-2.5 text-right">Produksi</th>
+                                <th class="px-2.5 py-2.5 text-right">Cycle Time</th>
+                                <th class="px-2.5 py-2.5 text-right">SAP CT</th>
+                                <th class="px-2.5 py-2.5">Start Time</th>
+                                <th class="px-2.5 py-2.5">End Time</th>
+                                <th class="px-2.5 py-2.5 text-center">Berat Purging</th>
+                                <th class="px-2.5 py-2.5 text-center">Delivery</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -45,32 +45,36 @@
                                     $ctDiff = ($actCt !== null && $sapCt !== null) ? round($actCt - $sapCt, 1) : null;
                                 @endphp
                                 <tr class="hover:bg-slate-50 border-l-4 {{ $metPlan ? 'border-l-emerald-500' : 'border-l-rose-500' }}">
-                                    <td class="px-2.5 py-2.5 font-mono font-semibold text-slate-800 break-all">{{ $dailyItem['item_code'] }}</td>
-                                    <td class="px-2.5 py-2.5 text-slate-700 truncate" title="{{ $dailyItem['item_name'] }}">{{ $dailyItem['item_name'] }}</td>
-                                    <td class="px-2 py-2.5 text-center">{{ $dailyItem['shift'] }}</td>
-                                    <td class="px-2.5 py-2.5 text-right font-mono">{{ number_format($dailyItem['quantity']) }}</td>
-                                    <td class="px-2.5 py-2.5 text-right font-mono font-bold {{ $metPlan ? 'text-emerald-700' : 'text-rose-700' }}">
+                                    <td class="px-1.5 py-2.5 font-mono font-semibold text-slate-800 break-all">{{ $dailyItem['item_code'] }}</td>
+                                    <td class="px-1.5 py-2.5 text-slate-700 truncate" title="{{ $dailyItem['item_name'] }}">{{ $dailyItem['item_name'] }}</td>
+                                    <td class="px-1 py-2.5 text-center">{{ $dailyItem['shift'] }}</td>
+                                    <td class="px-1.5 py-2.5 text-right font-mono">{{ number_format($dailyItem['quantity']) }}</td>
+                                    <td class="px-1.5 py-2.5 text-right font-mono font-bold {{ $metPlan ? 'text-emerald-700' : 'text-rose-700' }}">
                                         {{ number_format($dailyItem['total_scanned_quantity']) }}
                                     </td>
-                                    <td class="px-2.5 py-2.5 text-right whitespace-nowrap">
-                                        {{ $dailyItem['cycle_time_seconds'] }} Detik
+                                    <td class="px-1.5 py-2.5 text-right">
+                                        <span class="whitespace-nowrap">{{ $dailyItem['cycle_time_seconds'] }} Detik</span>
                                         @if($ctDiff !== null && $ctDiff != 0)
-                                            <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold {{ $ctDiff > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800' }}">
-                                                {{ $ctDiff > 0 ? '+' . $ctDiff : $ctDiff }}s
-                                            </span>
+                                            <div class="mt-0.5">
+                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold {{ $ctDiff > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800' }}">
+                                                    {{ $ctDiff > 0 ? '+' . $ctDiff : $ctDiff }}s
+                                                </span>
+                                            </div>
                                         @endif
                                     </td>
-                                    <td class="px-2.5 py-2.5 text-right whitespace-nowrap">{{ $dailyItem['sap_cycle_time'] }} Detik</td>
-                                    <td class="px-2.5 py-2.5 whitespace-nowrap">
-                                        {{ $dailyItem['start_date'] }} {{ \Carbon\Carbon::parse($dailyItem['start_time'])->subHours(7)->format('H:i') }}
+                                    <td class="px-1.5 py-2.5 text-right whitespace-nowrap">{{ $dailyItem['sap_cycle_time'] }} Detik</td>
+                                    <td class="px-1.5 py-2.5">
+                                        <div class="text-[10px] text-slate-400 leading-tight">{{ $dailyItem['start_date'] }}</div>
+                                        <div class="font-mono font-semibold text-slate-700">{{ \Carbon\Carbon::parse($dailyItem['start_time'])->subHours(7)->format('H:i') }}</div>
                                     </td>
-                                    <td class="px-2.5 py-2.5 whitespace-nowrap">
-                                        {{ $dailyItem['end_date'] }} {{ \Carbon\Carbon::parse($dailyItem['end_time'])->subHours(7)->format('H:i') }}
+                                    <td class="px-1.5 py-2.5">
+                                        <div class="text-[10px] text-slate-400 leading-tight">{{ $dailyItem['end_date'] }}</div>
+                                        <div class="font-mono font-semibold text-slate-700">{{ \Carbon\Carbon::parse($dailyItem['end_time'])->subHours(7)->format('H:i') }}</div>
                                     </td>
-                                    <td class="px-2.5 py-2.5 text-center font-semibold text-amber-700 whitespace-nowrap">
+                                    <td class="px-1.5 py-2.5 text-center font-semibold text-amber-700 whitespace-nowrap">
                                         {{ !is_null($dailyItem['resin_usage']) ? $dailyItem['resin_usage'] . ' KG' : '-' }}
                                     </td>
-                                    <td class="px-2.5 py-2.5 text-center">
+                                    <td class="px-1.5 py-2.5 text-center">
                                         <button type="button"
                                                 class="btn-delivery-schedule bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold py-1 px-2.5 rounded-md transition"
                                                 data-item-code="{{ $dailyItem['item_code'] }}"

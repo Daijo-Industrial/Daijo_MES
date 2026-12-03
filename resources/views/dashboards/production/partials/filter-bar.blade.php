@@ -116,7 +116,7 @@
                         <label for="step_date_input" class="block text-base font-bold text-slate-900">
                             Select production date for <span class="font-mono text-slate-700" x-text="selectedMachine"></span>
                         </label>
-                        <p class="text-xs text-slate-500 mt-0.5">Picking a date will immediately load the dashboard.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">Click Today or Yesterday to load immediately, or pick a Custom Date and click Load.</p>
                     </div>
                     <button type="button" @click="backToMachine()"
                             class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-md transition">
@@ -135,12 +135,26 @@
                         <span class="block">Yesterday</span>
                         <span class="text-xs font-normal text-slate-500">{{ $yesterdayDate }}</span>
                     </button>
-                    <div class="bg-white border border-slate-300 rounded-lg p-2.5 flex flex-col justify-center">
-                        <label for="step_date_input" class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Custom Date</label>
-                        <input id="step_date_input" type="date" x-model="selectedDate"
-                               @change="if (selectedDate) selectDateAndGo(selectedDate)"
-                               class="w-full text-sm border-0 p-0 focus:ring-0 text-slate-800 font-semibold">
-                    </div>
+                    <form method="GET" action="{{ route('djoni.dashboard') }}"
+                          @submit="if (!selectedMachine || !selectedDate) { $event.preventDefault(); return; } window.showDashboardLoading()"
+                          class="bg-white border border-slate-300 rounded-lg p-2.5 flex flex-col justify-between gap-1.5">
+                        <input type="hidden" name="machine_name" :value="selectedMachine">
+                        <label for="step_date_input" class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Custom Date</label>
+                        <div class="flex items-center gap-1.5">
+                            <input id="step_date_input"
+                                   name="date"
+                                   type="date"
+                                   x-model="selectedDate"
+                                   @click="if ($el.showPicker) { try { $el.showPicker(); } catch (e) {} }"
+                                   required
+                                   class="flex-1 min-w-0 text-sm border border-slate-200 rounded px-2 py-1 focus:ring-2 focus:ring-slate-500 focus:border-slate-500 text-slate-800 font-semibold">
+                            <button type="submit"
+                                    :disabled="!selectedMachine || !selectedDate"
+                                    class="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold rounded transition shrink-0">
+                                Load
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>

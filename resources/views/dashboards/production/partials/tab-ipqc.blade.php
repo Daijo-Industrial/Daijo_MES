@@ -1,4 +1,4 @@
-<section class="pt-8 border-t border-slate-200 space-y-4">
+<section id="section-ipqc" class="pt-8 scroll-mt-16 xl:scroll-mt-6 border-t border-slate-200 space-y-4">
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
             <div class="text-[11px] font-mono font-semibold uppercase tracking-widest text-slate-400">04 / Quality Assurance</div>

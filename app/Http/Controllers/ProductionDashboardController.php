@@ -26,10 +26,6 @@ class ProductionDashboardController extends Controller
         $requestedMachine = trim((string) $request->input('machine_name', ''));
 
         $machines = $this->getActiveMachines();
-        $orderedMachineNames = $machines->values()->all();
-        $currentIdx = $requestedMachine !== '' ? array_search($requestedMachine, $orderedMachineNames, true) : false;
-        $prevMachine = ($currentIdx !== false && $currentIdx > 0) ? $orderedMachineNames[$currentIdx - 1] : null;
-        $nextMachine = ($currentIdx !== false && $currentIdx < count($orderedMachineNames) - 1) ? $orderedMachineNames[$currentIdx + 1] : null;
 
         $machineId = $requestedMachine !== '' ? User::where('name', $requestedMachine)->value('id') : null;
         $machineUserId = $machineId;
@@ -636,9 +632,7 @@ class ProductionDashboardController extends Controller
             'selectedDate',
             'longMouldCount',
             'zeroActualCount',
-            'machineUserId',
-            'prevMachine',
-            'nextMachine'
+            'machineUserId'
         ));
     }
 

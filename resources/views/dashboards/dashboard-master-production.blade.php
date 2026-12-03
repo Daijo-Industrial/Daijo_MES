@@ -7,7 +7,13 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-3">
                 <h2 class="font-bold text-lg text-slate-900 leading-tight">
-                    Production Dashboard
+                    @if ($hasSelectedMachine)
+                        <a href="{{ route('djoni.dashboard') }}" data-loading-link class="hover:text-slate-700 transition">
+                            Production Dashboard
+                        </a>
+                    @else
+                        Production Dashboard
+                    @endif
                 </h2>
                 <span class="text-xs font-medium text-slate-500 border-l border-slate-200 pl-3">
                     Daily Production &middot; {{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }}
@@ -200,15 +206,62 @@
                         }
                     @endphp
 
-                    <div class="space-y-8"
-                         x-data="{ shiftFilter: 'all', showCharts: false, filterExpanded: false, showItemLookup: false }">
-                        @include('dashboards.production.partials.drilldown-header')
+                    <div x-data="{ shiftFilter: 'all', showMachineSwitcher: false, ...reportQuickJump(['section-summary', 'section-production', 'section-schedule', 'section-downtime', 'section-ipqc']) }">
+                        <!-- Mobile / Tablet Sticky Quick-Jump Bar (< xl fallback) -->
+                        <nav aria-label="Report sections mobile"
+                             class="xl:hidden sticky top-2 z-30 mb-5 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl shadow-sm px-2.5 py-2 overflow-x-auto">
+                            <div class="flex items-center gap-1 whitespace-nowrap">
+                                <a href="#section-summary"
+                                   @click.prevent="jumpTo('section-summary')"
+                                   :class="activeSection === 'section-summary' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                                   class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">
+                                    Summary &amp; Charts
+                                </a>
+                                <a href="#section-production"
+                                   @click.prevent="jumpTo('section-production')"
+                                   :class="activeSection === 'section-production' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                                   class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">
+                                    01 Hourly ({{ count($data['hourly_remarks'] ?? []) }})
+                                </a>
+                                <a href="#section-schedule"
+                                   @click.prevent="jumpTo('section-schedule')"
+                                   :class="activeSection === 'section-schedule' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                                   class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">
+                                    02 Schedule ({{ count($data['daily_item_code'] ?? []) }})
+                                </a>
+                                <a href="#section-downtime"
+                                   @click.prevent="jumpTo('section-downtime')"
+                                   :class="activeSection === 'section-downtime' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                                   class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">
+                                    03 Downtime ({{ count($combinedMouldAdjustLogs) + count($filteredRepairLogs) }})
+                                </a>
+                                <a href="#section-ipqc"
+                                   @click.prevent="jumpTo('section-ipqc')"
+                                   :class="activeSection === 'section-ipqc' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                                   class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">
+                                    04 IPQC ({{ count($data['ipqc_reports'] ?? []) }})
+                                </a>
+                            </div>
+                        </nav>
 
-                        <div class="space-y-10">
-                            @include('dashboards.production.partials.tab-production')
-                            @include('dashboards.production.partials.tab-schedule')
-                            @include('dashboards.production.partials.tab-downtime')
-                            @include('dashboards.production.partials.tab-ipqc')
+                        <!-- Symmetric 12-Column Layout: 2-col Left Sticky TOC + 8-col Centered Report + 2-col Right Spacer -->
+                        <div class="xl:grid xl:grid-cols-12 xl:gap-6 items-start">
+                            @include('dashboards.production.partials.quick-jump-rail')
+
+                            <div class="xl:col-span-8 min-w-0 space-y-6">
+                                @include('dashboards.production.partials.drilldown-header')
+                                @include('dashboards.production.partials.report-summary')
+
+                                <div class="space-y-10">
+                                    @include('dashboards.production.partials.tab-production')
+                                    @include('dashboards.production.partials.tab-schedule')
+                                    @include('dashboards.production.partials.tab-downtime')
+                                    @include('dashboards.production.partials.tab-ipqc')
+                                </div>
+                            </div>
+
+                            <!-- Equal 2-Column Balancing Spacer on the Right -->
+                            <div class="hidden xl:block xl:col-span-2" aria-hidden="true"></div>
                         </div>
                     </div>
 
@@ -222,7 +275,7 @@
                             <a href="{{ route('djoni.dashboard', ['date' => $selectedDate]) }}"
                                data-loading-link
                                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition">
-                                Change Machine
+                                Back to All Machines
                             </a>
                         </div>
                     </div>
