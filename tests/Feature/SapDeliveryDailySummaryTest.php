@@ -239,6 +239,8 @@ class SapDeliveryDailySummaryTest extends TestCase
         $this->assertEquals(112, $res['stats']['mes_total_qty']);
         $this->assertEquals(112, $res['stats']['sap_total_qty']);
         $this->assertEquals(1, $res['stats']['match_count']);
+
+        $component->assertSee('sap-sync-monitor-delivery?search=PLT-20261201-0104');
     }
 
     public function test_sap_sync_monitor_retains_shipped_boxes_and_shows_do_so_and_shipped_time(): void
