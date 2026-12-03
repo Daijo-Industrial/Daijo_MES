@@ -73,3 +73,20 @@ Manages daily secondary processing across multiple operational categories: Paint
 - **Form Input Compatibility**:
   - All form input names (`target_per_hour`, `jml_input_wip`, `repairan`, `jml_ng_lebur`, `jumlah_output`, `jumlah_ok`, `jumlah_ng`, `ng_prosentase`, `sisa_input`, `sisa_input_remark`) are strictly preserved.
 
+---
+
+## Defect Catalog & Alias Manager (`App\Livewire\SecondProcessDefectManager`)
+- **Authorization**: Protected by `second-process-defects` gate (`mount()` and all mutating/export actions).
+- **Catalog & Alias Standardization**:
+  - Canonical defect names (`second_process_defect_catalogs`) and spelling variants (`second_process_defect_aliases`) automatically resolve NG names on report save (`SecondProcessDefectAlias::resolveCanonical`) and via `standardizeBacklog()`.
+  - Unmapped variations from `second_process_ng_records` appear in the Triage queue for 1-click alias mapping or promotion into a new canonical catalog.
+- **Combining Duplicate Catalogs (`combineCatalogs`)**:
+  - Atomically merges a source catalog into any chosen target catalog (active or inactive):
+    1. Reassigns non-conflicting aliases from source to target and deletes duplicate aliases matching target's name/existing aliases.
+    2. Registers the source catalog's name as an alias on the target catalog.
+    3. Copies source description only when target description is blank.
+    4. Migrates matching `second_process_ng_records` to the target canonical name and coalesces colliding records on the same `report_id` (summing `total_ng`, `ng_input_qty`, joining `ng_input_item`/`remark`, and summing `second_process_ng_hourly_details` by `hour_ke`).
+    5. Deletes the source catalog.
+- **CSV Export (`exportCsv`)**:
+  - Streams a UTF-8 BOM CSV (`one row per catalog`) respecting the active `$search` filter, with spreadsheet formula neutralization (`=`, `+`, `-`, `@`, `\t`, `\r`).
+

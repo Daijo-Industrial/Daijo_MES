@@ -37,6 +37,9 @@ class SecondProcessDefectManager extends Component
 
     public ?int $combineTargetId = null;
 
+    /** @var array<string, mixed>|null */
+    public ?array $combineCompletedSummary = null;
+
     // Flash message
     public ?string $statusMessage = null;
 
@@ -209,6 +212,7 @@ class SecondProcessDefectManager extends Component
     {
         $this->authorizeAccess();
         $this->resetValidation();
+        $this->combineCompletedSummary = null;
 
         $catalog = SecondProcessDefectCatalog::find($catalogId);
         if (! $catalog) {
@@ -225,10 +229,11 @@ class SecondProcessDefectManager extends Component
     {
         $this->combineSourceId = null;
         $this->combineTargetId = null;
+        $this->combineCompletedSummary = null;
         $this->resetValidation(['combineSourceId', 'combineTargetId']);
     }
 
-    public function combineCatalogs(): void
+    public function combineCatalogs(bool $keepModalOpen = false): bool
     {
         $this->authorizeAccess();
 
@@ -241,6 +246,7 @@ class SecondProcessDefectManager extends Component
         ]);
 
         try {
+            $sourceId = $this->combineSourceId;
             $result = DB::transaction(function (): array {
                 $locked = SecondProcessDefectCatalog::with('aliases')
                     ->whereIn('id', [$this->combineSourceId, $this->combineTargetId])
@@ -258,6 +264,9 @@ class SecondProcessDefectManager extends Component
 
                 $sourceName = strtoupper(trim((string) $source->name));
                 $targetName = strtoupper(trim((string) $target->name));
+                $sourceIsActive = (bool) $source->is_active;
+                $sourceAliasCount = $source->aliases->count();
+                $sourceRecordCount = (int) SecondProcessNgRecord::where('ng_name', $source->name)->count();
 
                 $targetAliasLookup = $target->aliases
                     ->mapWithKeys(fn (SecondProcessDefectAlias $a) => [strtoupper(trim($a->alias)) => true])
@@ -305,17 +314,31 @@ class SecondProcessDefectManager extends Component
 
                 return [
                     'sourceName' => $sourceName,
+                    'sourceIsActive' => $sourceIsActive,
+                    'sourceAliasCount' => $sourceAliasCount,
+                    'sourceRecordCount' => $sourceRecordCount,
                     'targetName' => $target->name,
                     'movedAliases' => $movedAliases,
                     'updatedRecords' => $updatedRecords,
                 ];
             });
 
-            $this->closeCombineModal();
+            if ($keepModalOpen) {
+                $this->combineCompletedSummary = array_merge($result, [
+                    'sourceId' => $sourceId,
+                ]);
+                $this->combineSourceId = null;
+                $this->combineTargetId = null;
+            } else {
+                $this->closeCombineModal();
+            }
+
             $this->notify(
                 "Katalog '{$result['sourceName']}' digabung ke '{$result['targetName']}' ({$result['movedAliases']} alias ditautkan, {$result['updatedRecords']} record NG diperbarui).",
                 'success'
             );
+
+            return true;
         } catch (\Throwable $e) {
             Log::error('Failed combining second process defect catalogs', [
                 'source_id' => $this->combineSourceId,
@@ -323,6 +346,8 @@ class SecondProcessDefectManager extends Component
                 'error' => $e->getMessage(),
             ]);
             $this->notify('Gagal menggabungkan katalog defect. Silakan coba lagi.', 'error');
+
+            return false;
         }
     }
 
@@ -527,7 +552,7 @@ class SecondProcessDefectManager extends Component
     }
 
     /**
-     * @param  array<int, string>  $catalogNames
+     * @param array<int, string> $catalogNames
      * @return array<string, int>
      */
     protected function loadRecordCounts(array $catalogNames): array
@@ -547,7 +572,7 @@ class SecondProcessDefectManager extends Component
      * Migrate SecondProcessNgRecord rows matching any source name to the canonical target name.
      * Coalesces rows when the same report already has a record for the target name to avoid duplicates.
      *
-     * @param  array<int, string>  $sourceNames
+     * @param array<int, string> $sourceNames
      */
     protected function migrateNgRecordsToCanonical(array $sourceNames, string $targetName, bool $exactOnly = false): int
     {

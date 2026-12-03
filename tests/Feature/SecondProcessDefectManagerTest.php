@@ -514,4 +514,26 @@ class SecondProcessDefectManagerTest extends TestCase
             ->test(SecondProcessDefectManager::class)
             ->assertForbidden();
     }
+
+    public function test_combine_catalogs_supports_deferred_modal_close_for_step_animation(): void
+    {
+        $user = $this->createAdminUser();
+
+        $source = SecondProcessDefectCatalog::create(['name' => 'OLD DEFECT', 'is_active' => true]);
+        $target = SecondProcessDefectCatalog::create(['name' => 'NEW DEFECT', 'is_active' => true]);
+
+        Livewire::actingAs($user)
+            ->test(SecondProcessDefectManager::class)
+            ->call('openCombineModal', $source->id)
+            ->set('combineTargetId', $target->id)
+            ->call('combineCatalogs', true)
+            ->assertHasNoErrors()
+            ->assertSet('combineSourceId', null)
+            ->assertSet('combineCompletedSummary.sourceName', 'OLD DEFECT')
+            ->assertSet('combineCompletedSummary.targetName', 'NEW DEFECT')
+            ->assertSee('Gabungkan Katalog Defect')
+            ->assertSee('Dampak penggabungan:')
+            ->call('closeCombineModal')
+            ->assertSet('combineCompletedSummary', null);
+    }
 }

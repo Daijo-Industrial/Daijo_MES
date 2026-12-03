@@ -355,48 +355,124 @@
     @endif
 
     <!-- MODAL: COMBINE CATALOG -->
-    @if($combineSourceCatalog)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
-            @keydown.escape.window="$wire.closeCombineModal()">
+    @if($combineSourceCatalog || $combineCompletedSummary)
+        @php
+            $combineModalKey = $combineSourceCatalog?->id ?? ($combineCompletedSummary['sourceId'] ?? 'none');
+            $sourceLabel = $combineSourceCatalog?->name ?? ($combineCompletedSummary['sourceName'] ?? '');
+            $sourceIsActive = $combineSourceCatalog
+                ? (bool) $combineSourceCatalog->is_active
+                : (bool) ($combineCompletedSummary['sourceIsActive'] ?? true);
+            $sourceAliasCount = $combineSourceCatalog
+                ? $combineSourceCatalog->aliases->count()
+                : (int) ($combineCompletedSummary['sourceAliasCount'] ?? 0);
+            $sourceRecordCount = $combineSourceCatalog
+                ? $combineSourceRecordCount
+                : (int) ($combineCompletedSummary['sourceRecordCount'] ?? 0);
+
+            $combineSteps = [
+                1 => ['prefix' => 'Memindahkan seluruh alias dari ', 'highlight' => $sourceLabel, 'suffix' => ' ke katalog tujuan'],
+                2 => ['prefix' => 'Mendaftarkan ', 'highlight' => $sourceLabel, 'suffix' => ' sebagai alias di katalog tujuan'],
+                3 => ['prefix' => 'Memperbarui record NG historis ke nama katalog tujuan', 'highlight' => '', 'suffix' => ''],
+                4 => ['prefix' => 'Menghapus katalog asal ', 'highlight' => $sourceLabel, 'suffix' => ''],
+            ];
+        @endphp
+
+        <div wire:key="combine-modal-{{ $combineModalKey }}"
+            x-data="{
+                phase: 'idle',
+                step: 0,
+                sleep(ms) {
+                    return new Promise((resolve) => setTimeout(resolve, ms));
+                },
+                async startCombine() {
+                    if (this.phase !== 'idle') {
+                        return;
+                    }
+                    if (!this.$wire.combineTargetId) {
+                        await this.$wire.combineCatalogs(true);
+                        return;
+                    }
+
+                    this.phase = 'running';
+                    this.step = 1;
+                    await this.sleep(280);
+
+                    this.step = 2;
+                    await this.sleep(280);
+
+                    this.step = 3;
+                    const [ok] = await Promise.all([
+                        this.$wire.combineCatalogs(true),
+                        this.sleep(320),
+                    ]);
+
+                    if (ok !== true) {
+                        this.phase = 'idle';
+                        this.step = 0;
+                        return;
+                    }
+
+                    this.step = 4;
+                    await this.sleep(280);
+
+                    this.phase = 'done';
+                    this.step = 5;
+                    await this.sleep(450);
+
+                    await this.$wire.closeCombineModal();
+                }
+            }"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+            @keydown.escape.window="if (phase === 'idle') { $wire.closeCombineModal(); }">
             <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4 border border-slate-200"
-                @click.away="$wire.closeCombineModal()">
+                @click.away="if (phase === 'idle') { $wire.closeCombineModal(); }">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-200">
                     <h3 class="text-base font-bold text-slate-900">
                         Gabungkan Katalog Defect
                     </h3>
-                    <button type="button" wire:click="closeCombineModal" aria-label="Tutup modal"
-                        class="text-slate-400 hover:text-slate-600 font-semibold text-lg leading-none cursor-pointer">&times;</button>
+                    <button type="button"
+                        @click="if (phase === 'idle') { $wire.closeCombineModal(); }"
+                        :disabled="phase !== 'idle'"
+                        aria-label="Tutup modal"
+                        class="text-slate-400 hover:text-slate-600 font-semibold text-lg leading-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">&times;</button>
                 </div>
 
                 <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Katalog Asal (Akan Dihapus)</span>
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border
-                            {{ $combineSourceCatalog->is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200' }}">
-                            {{ $combineSourceCatalog->is_active ? 'Aktif' : 'Nonaktif' }}
+                            {{ $sourceIsActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200' }}">
+                            {{ $sourceIsActive ? 'Aktif' : 'Nonaktif' }}
                         </span>
                     </div>
-                    <div class="text-sm font-bold text-slate-900">{{ $combineSourceCatalog->name }}</div>
+                    <div class="text-sm font-bold text-slate-900">{{ $sourceLabel }}</div>
                     <div class="text-xs text-slate-600">
-                        {{ $combineSourceCatalog->aliases->count() }} alias terdaftar &middot; {{ number_format($combineSourceRecordCount) }} record NG di database
+                        {{ $sourceAliasCount }} alias terdaftar &middot; {{ number_format($sourceRecordCount) }} record NG di database
                     </div>
                 </div>
 
-                <form wire:submit.prevent="combineCatalogs" class="space-y-4">
+                <form @submit.prevent="startCombine()" class="space-y-4">
                     <div>
                         <label for="combineTargetId" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
                             Gabungkan Ke Katalog Tujuan
                         </label>
-                        <select id="combineTargetId"
-                            wire:model="combineTargetId"
-                            class="w-full text-xs sm:text-sm font-normal py-2 px-3 rounded-lg border border-slate-300 bg-white text-slate-900 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">-- Pilih Katalog Tujuan --</option>
-                            @foreach($combineTargetOptions as $targetOption)
-                                <option wire:key="combine-target-{{ $targetOption->id }}" value="{{ $targetOption->id }}">
-                                    {{ $targetOption->name }}{{ $targetOption->is_active ? '' : ' [Nonaktif]' }}
-                                </option>
-                            @endforeach
-                        </select>
+                        @if($combineCompletedSummary)
+                            <div class="w-full text-xs sm:text-sm font-semibold py-2 px-3 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-900">
+                                {{ $combineCompletedSummary['targetName'] }}
+                            </div>
+                        @else
+                            <select id="combineTargetId"
+                                wire:model="combineTargetId"
+                                :disabled="phase !== 'idle'"
+                                class="w-full text-xs sm:text-sm font-normal py-2 px-3 rounded-lg border border-slate-300 bg-white text-slate-900 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-500">
+                                <option value="">-- Pilih Katalog Tujuan --</option>
+                                @foreach($combineTargetOptions as $targetOption)
+                                    <option wire:key="combine-target-{{ $targetOption->id }}" value="{{ $targetOption->id }}">
+                                        {{ $targetOption->name }}{{ $targetOption->is_active ? '' : ' [Nonaktif]' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        @endif
                         @error('combineTargetId')
                             <p class="text-xs font-semibold text-rose-600 mt-1">{{ $message }}</p>
                         @enderror
@@ -405,26 +481,68 @@
                         @enderror
                     </div>
 
-                    <div class="bg-blue-50/70 border border-blue-200 rounded-lg p-3 text-xs text-blue-900 space-y-1">
-                        <p class="font-semibold">Dampak penggabungan:</p>
-                        <ul class="list-disc pl-4 space-y-0.5 text-blue-800">
-                            <li>Seluruh alias dari <strong>{{ $combineSourceCatalog->name }}</strong> dipindahkan ke katalog tujuan.</li>
-                            <li>Nama <strong>{{ $combineSourceCatalog->name }}</strong> otomatis didaftarkan sebagai alias di katalog tujuan.</li>
-                            <li>Record NG historis yang cocok langsung diperbarui ke nama katalog tujuan, lalu katalog asal dihapus.</li>
+                    <div class="rounded-lg border p-3.5 text-xs space-y-2 transition-colors duration-200"
+                        :class="phase === 'done' ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900' : 'bg-blue-50/70 border-blue-200 text-blue-900'">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="font-semibold">Dampak penggabungan:</p>
+                            <span x-show="phase === 'running'" x-cloak class="text-[11px] font-semibold text-blue-700">
+                                Memproses...
+                            </span>
+                            <span x-show="phase === 'done'" x-cloak class="text-[11px] font-semibold text-emerald-700">
+                                Selesai
+                            </span>
+                        </div>
+
+                        <ul class="space-y-2">
+                            @foreach($combineSteps as $stepIdx => $stepInfo)
+                                <li class="flex items-start gap-2.5 transition-opacity duration-200"
+                                    :class="phase === 'running' && step < {{ $stepIdx }} ? 'opacity-50' : 'opacity-100'">
+                                    <span class="mt-0.5 shrink-0 w-4 h-4 flex items-center justify-center">
+                                        <!-- Completed check -->
+                                        <svg x-show="phase === 'done' || step > {{ $stepIdx }}" x-cloak
+                                            class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                        </svg>
+                                        <!-- Active spinner -->
+                                        <svg x-show="phase === 'running' && step === {{ $stepIdx }}" x-cloak
+                                            class="w-4 h-4 text-blue-600 animate-spin" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                                        </svg>
+                                        <!-- Pending dot -->
+                                        <span x-show="phase === 'idle' || (phase === 'running' && step < {{ $stepIdx }})"
+                                            class="w-2 h-2 rounded-full border border-blue-400 bg-white"></span>
+                                    </span>
+                                    <span class="leading-relaxed transition-colors duration-200"
+                                        :class="(phase === 'done' || step > {{ $stepIdx }}) ? 'text-emerald-900 font-medium' : ((phase === 'running' && step === {{ $stepIdx }}) ? 'text-blue-950 font-semibold' : 'text-blue-800')">
+                                        {{ $stepInfo['prefix'] }}@if($stepInfo['highlight'] !== '')<strong class="font-semibold">{{ $stepInfo['highlight'] }}</strong>@endif{{ $stepInfo['suffix'] }}
+                                    </span>
+                                </li>
+                            @endforeach
                         </ul>
+
+                        <p x-show="phase === 'done'" x-cloak class="pt-1 border-t border-emerald-200 text-[11px] font-semibold text-emerald-800">
+                            Semua tahapan selesai. Menutup dialog...
+                        </p>
                     </div>
 
                     <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                        <button type="button" wire:click="closeCombineModal"
-                            class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 transition cursor-pointer">
+                        <button type="button"
+                            @click="if (phase === 'idle') { $wire.closeCombineModal(); }"
+                            :disabled="phase !== 'idle'"
+                            class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                             Batal
                         </button>
                         <button type="submit"
-                            wire:loading.attr="disabled"
-                            wire:target="combineCatalogs"
-                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-sm transition cursor-pointer disabled:opacity-50">
-                            <span wire:loading.remove wire:target="combineCatalogs">Gabungkan Katalog</span>
-                            <span wire:loading wire:target="combineCatalogs">Menggabungkan...</span>
+                            :disabled="phase !== 'idle'"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-lg shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                            <svg x-show="phase === 'running'" x-cloak class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                            </svg>
+                            <span x-show="phase === 'idle'">Gabungkan Katalog</span>
+                            <span x-show="phase === 'running'" x-cloak>Memproses Penggabungan...</span>
+                            <span x-show="phase === 'done'" x-cloak>Selesai</span>
                         </button>
                     </div>
                 </form>
