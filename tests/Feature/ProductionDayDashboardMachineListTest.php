@@ -453,6 +453,7 @@ class ProductionDayDashboardMachineListTest extends TestCase
         ]));
 
         $response->assertOk();
+        $response->assertSee('Daily Machine Report');
         $response->assertSee('Change Machine');
         $response->assertSee('Change Filter');
         $response->assertSee('M-01');
@@ -460,15 +461,37 @@ class ProductionDayDashboardMachineListTest extends TestCase
         $response->assertSee('Output vs Target');
         $response->assertSee('Machine Efficiency');
         $response->assertSee('Scrap / NG Rate');
+        $response->assertSee('Setup &amp; Repair', false);
         $response->assertSee('2.5 KG');
         $response->assertSee('All Shifts');
         $response->assertSee('Shift 1');
         $response->assertSee('Shift 2');
         $response->assertSee('Shift 3');
+        $response->assertSee('Charts &amp; Visual Breakdown', false);
         $response->assertSee('js-hourly-chart', false);
         $response->assertSee('Hourly Output vs Target', false);
         $response->assertSee('Time Utilization', false);
+        $response->assertSee('01 / Production');
+        $response->assertSee('02 / Schedule &amp; Traceability', false);
+        $response->assertSee('03 / Downtime &amp; Maintenance', false);
+        $response->assertSee('04 / Quality Assurance');
+        $response->assertSee('Shift 1 Totals');
+        $response->assertSee('Dibuat Jam');
+        $response->assertSee('Actual Scan');
+        $response->assertDontSee('All Sections');
+        $response->assertDontSee('Catatan Penting');
+        $response->assertDontSee('Tidak ada remark hari ini');
         $this->assertSame(1, substr_count($response->getContent(), 'id="ngDetailModal"'));
+
+        // Catatan Penting renders when daily item remark is present
+        $dic1->update(['remark' => 'Check nozzle heater']);
+        $withNoteResponse = $this->actingAs($admin)->get(route('djoni.dashboard', [
+            'machine_name' => 'M-02',
+            'date' => '2026-12-02',
+        ]));
+        $withNoteResponse->assertOk();
+        $withNoteResponse->assertSee('Catatan Penting');
+        $withNoteResponse->assertSee('Check nozzle heater');
     }
 
     public function test_lazy_alert_endpoints_return_long_mould_and_zero_actual_rows(): void

@@ -1,12 +1,71 @@
 <x-dashboard-layout>
+    @php
+        $hasSelectedMachine = filled(request('machine_name'));
+    @endphp
+
     <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="font-bold text-lg text-slate-800 leading-tight">
-                Production Dashboard
-            </h2>
-            <span class="text-xs font-medium text-slate-500">
-                Daily Production &middot; {{ $selectedDate }}
-            </span>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <h2 class="font-bold text-lg text-slate-900 leading-tight">
+                    Production Dashboard
+                </h2>
+                <span class="text-xs font-medium text-slate-500 border-l border-slate-200 pl-3">
+                    Daily Production &middot; {{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }}
+                </span>
+            </div>
+
+            @if ($hasSelectedMachine)
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('djoni.dashboard.machine-status') }}"
+                       class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition"
+                       title="Open dedicated no-scroll machine status screen">
+                        <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                        <span>Machine Status Screen</span>
+                    </a>
+
+                    <a href="{{ route('master-machine.index') }}" target="_blank"
+                       class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 rounded-md transition"
+                       title="Kelola daftar mesin yang ditampilkan di dashboard">
+                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>Manage Machines</span>
+                    </a>
+
+                    @if(($longMouldCount ?? 0) > 0)
+                        <button type="button" id="showLongMouldModal"
+                                data-date="{{ $selectedDate }}"
+                                data-url="{{ route('production-dashboard.alerts.long-moulds') }}"
+                                class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm transition">
+                            <span>Mould Change &gt; 20m</span>
+                            <span class="bg-white text-rose-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none">{{ $longMouldCount }}</span>
+                        </button>
+                    @else
+                        <button type="button" disabled class="bg-slate-100 text-slate-500 border border-slate-200 px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-medium cursor-not-allowed">
+                            <span>Mould Change &gt; 20m</span>
+                            <span class="bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none">0</span>
+                        </button>
+                    @endif
+
+                    @if(($zeroActualCount ?? 0) > 0)
+                        <button type="button" id="showZeroActualModal"
+                                data-date="{{ $selectedDate }}"
+                                data-url="{{ route('production-dashboard.alerts.zero-actuals') }}"
+                                class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm transition">
+                            <span>Actual Produksi 0</span>
+                            <span class="bg-white text-amber-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none">{{ $zeroActualCount }}</span>
+                        </button>
+                    @else
+                        <button type="button" disabled class="bg-slate-100 text-slate-500 border border-slate-200 px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-medium cursor-not-allowed">
+                            <span>Actual Produksi 0</span>
+                            <span class="bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none">0</span>
+                        </button>
+                    @endif
+                </div>
+            @endif
         </div>
     </x-slot>
 
@@ -22,142 +81,154 @@
         </div>
     </div>
 
-    <div class="py-4">
+    <div class="py-5 sm:py-6">
         <div class="w-full px-3 sm:px-5 lg:px-6">
-            <div class="bg-white shadow-sm border border-slate-200 rounded-lg p-4 sm:p-5 space-y-4">
+            @if (! $hasSelectedMachine)
+                <div class="bg-white shadow-sm border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5">
+                    <!-- Top Action & Alert Toolbar (Initial Launcher Mode) -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('djoni.dashboard.machine-status') }}"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-md transition"
+                               title="Open dedicated no-scroll machine status screen">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                </svg>
+                                <span>Machine Status Screen</span>
+                            </a>
 
-                <!-- Top Action & Alert Toolbar -->
-                <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <a href="{{ route('djoni.dashboard.machine-status') }}"
-                           class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-md transition"
-                           title="Open dedicated no-scroll machine status screen">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                            </svg>
-                            <span>Machine Status Screen</span>
-                        </a>
+                            <a href="{{ route('master-machine.index') }}" target="_blank"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition"
+                               title="Kelola daftar mesin yang ditampilkan di dashboard">
+                                <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                                <span>Manage Machines</span>
+                            </a>
+                        </div>
 
-                        <a href="{{ route('master-machine.index') }}" target="_blank"
-                           class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition"
-                           title="Kelola daftar mesin yang ditampilkan di dashboard">
-                            <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            </svg>
-                            <span>Manage Machines</span>
-                        </a>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if(($longMouldCount ?? 0) > 0)
+                                <button type="button" id="showLongMouldModal"
+                                        data-date="{{ $selectedDate }}"
+                                        data-url="{{ route('production-dashboard.alerts.long-moulds') }}"
+                                        class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold shadow-sm transition">
+                                    <span>Mould Change &gt; 20m</span>
+                                    <span class="bg-white text-rose-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold">{{ $longMouldCount }}</span>
+                                </button>
+                            @else
+                                <button type="button" disabled class="bg-slate-200 text-slate-500 px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-medium cursor-not-allowed">
+                                    <span>Mould Change &gt; 20m</span>
+                                    <span class="bg-slate-300 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
+                                </button>
+                            @endif
+
+                            @if(($zeroActualCount ?? 0) > 0)
+                                <button type="button" id="showZeroActualModal"
+                                        data-date="{{ $selectedDate }}"
+                                        data-url="{{ route('production-dashboard.alerts.zero-actuals') }}"
+                                        class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold shadow-sm transition">
+                                    <span>Actual Produksi 0</span>
+                                    <span class="bg-white text-amber-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold">{{ $zeroActualCount }}</span>
+                                </button>
+                            @else
+                                <button type="button" disabled class="bg-slate-200 text-slate-500 px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-medium cursor-not-allowed">
+                                    <span>Actual Produksi 0</span>
+                                    <span class="bg-slate-300 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
+                                </button>
+                            @endif
+                        </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        @if(($longMouldCount ?? 0) > 0)
-                            <button type="button" id="showLongMouldModal"
-                                    data-date="{{ $selectedDate }}"
-                                    data-url="{{ route('production-dashboard.alerts.long-moulds') }}"
-                                    class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold shadow-sm transition">
-                                <span>Mould Change &gt; 20m</span>
-                                <span class="bg-white text-rose-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold">{{ $longMouldCount }}</span>
-                            </button>
-                        @else
-                            <button type="button" disabled class="bg-slate-200 text-slate-500 px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-medium cursor-not-allowed">
-                                <span>Mould Change &gt; 20m</span>
-                                <span class="bg-slate-300 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
-                            </button>
-                        @endif
-
-                        @if(($zeroActualCount ?? 0) > 0)
-                            <button type="button" id="showZeroActualModal"
-                                    data-date="{{ $selectedDate }}"
-                                    data-url="{{ route('production-dashboard.alerts.zero-actuals') }}"
-                                    class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold shadow-sm transition">
-                                <span>Actual Produksi 0</span>
-                                <span class="bg-white text-amber-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold">{{ $zeroActualCount }}</span>
-                            </button>
-                        @else
-                            <button type="button" disabled class="bg-slate-200 text-slate-500 px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-medium cursor-not-allowed">
-                                <span>Actual Produksi 0</span>
-                                <span class="bg-slate-300 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
-                            </button>
-                        @endif
-                    </div>
+                    @include('dashboards.production.partials.filter-bar')
+                    @include('dashboards.production.partials.modals')
                 </div>
-
+            @else
                 @include('dashboards.production.partials.filter-bar')
 
-                @if (filled(request('machine_name')))
-                    @forelse($structuredData as $machineName => $data)
-                        @php
-                            $zoneName = collect($data['pengawas'])->pluck('zone_name')->first();
-                            $ins = $data['insights'] ?? [];
-                            $shiftsMap = $ins['shifts'] ?? [];
-                            $topDefects = $ins['top_defects'] ?? [];
-                            $hourlyChart = $ins['hourly_chart'] ?? [];
-                            $chartId = 'hourlyChart_' . \Illuminate\Support\Str::slug($machineName, '_');
+                @forelse($structuredData as $machineName => $data)
+                    @php
+                        $zoneName = collect($data['pengawas'])->pluck('zone_name')->first();
+                        $ins = $data['insights'] ?? [];
+                        $shiftsMap = $ins['shifts'] ?? [];
+                        $topDefects = $ins['top_defects'] ?? [];
+                        $hourlyChart = $ins['hourly_chart'] ?? [];
+                        $chartId = 'hourlyChart_' . \Illuminate\Support\Str::slug($machineName, '_');
 
-                            $remarksNotes = collect($data['daily_item_code'] ?? [])->filter(fn ($dic) => ! empty($dic['remark']));
-                            $filteredRepairLogs = collect($data['repair_machine_logs'] ?? [])->values();
-                            $combinedMouldAdjustLogs = array_merge($data['mould_change_log'] ?? [], $data['adjust_machine_logs'] ?? []);
-                            usort($combinedMouldAdjustLogs, fn ($a, $b) => strcmp($a['item_code'] ?? '', $b['item_code'] ?? ''));
+                        $remarksNotes = collect($data['daily_item_code'] ?? [])->filter(fn ($dic) => ! empty($dic['remark']));
+                        $filteredRepairLogs = collect($data['repair_machine_logs'] ?? [])->values();
+                        $combinedMouldAdjustLogs = array_merge($data['mould_change_log'] ?? [], $data['adjust_machine_logs'] ?? []);
+                        usort($combinedMouldAdjustLogs, fn ($a, $b) => strcmp($a['item_code'] ?? '', $b['item_code'] ?? ''));
 
-                            $prodMin = (float) ($ins['total_prod_menit'] ?? 0);
-                            $mouldMin = (float) ($ins['mould_change_minutes'] ?? 0);
-                            $adjustMin = (float) ($ins['adjust_minutes'] ?? 0);
-                            $repairMin = (float) ($ins['repair_minutes'] ?? 0);
-                            $lossMin = (float) ($ins['unplanned_loss_minutes'] ?? 0);
-                            $barTotalMin = max($prodMin + $mouldMin + $adjustMin + $repairMin + $lossMin, 1);
-                            $ngRate = $ins['ng_rate_pct'] ?? 0;
+                        $prodMin = (float) ($ins['total_prod_menit'] ?? 0);
+                        $mouldMin = (float) ($ins['mould_change_minutes'] ?? 0);
+                        $adjustMin = (float) ($ins['adjust_minutes'] ?? 0);
+                        $repairMin = (float) ($ins['repair_minutes'] ?? 0);
+                        $lossMin = (float) ($ins['unplanned_loss_minutes'] ?? 0);
+                        $barTotalMin = max($prodMin + $mouldMin + $adjustMin + $repairMin + $lossMin, 1);
+                        $ngRate = $ins['ng_rate_pct'] ?? 0;
 
-                            $spkSummary = [];
-                            $spkDetails = [];
-                            foreach ($data['daily_item_code'] ?? [] as $dailyItem) {
-                                foreach ($dailyItem['scanned_data'] ?? [] as $scan) {
-                                    $sItemCode = $scan['item_code'];
-                                    $sSpkCode = $scan['spk_code'];
-                                    $spkKey = $sItemCode . '-' . $sSpkCode;
-                                    if (! isset($spkSummary[$spkKey])) {
-                                        $spkSummary[$spkKey] = [
-                                            'item_code' => $sItemCode,
-                                            'spk_code' => $sSpkCode,
-                                            'accumulated_quantity' => 0,
-                                        ];
-                                        $spkDetails[$spkKey] = [];
-                                    }
-                                    $spkSummary[$spkKey]['accumulated_quantity'] += $scan['quantity'];
-                                    $spkDetails[$spkKey][] = [
-                                        'warehouse' => $scan['warehouse'],
-                                        'quantity' => $scan['quantity'],
-                                        'label' => $scan['label'],
-                                        'user' => $scan['user'],
-                                        'scanned_at' => $scan['scanned_at'],
-                                        'pallet_id' => $scan['pallet_id'] ?? null,
-                                        'pallet_status' => $scan['pallet_status'] ?? null,
-                                        'rack_position' => $scan['rack_position'] ?? null,
-                                        'pallet_assigned_at' => $scan['pallet_assigned_at'] ?? null,
+                        $spkSummary = [];
+                        $spkDetails = [];
+                        foreach ($data['daily_item_code'] ?? [] as $dailyItem) {
+                            foreach ($dailyItem['scanned_data'] ?? [] as $scan) {
+                                $sItemCode = $scan['item_code'];
+                                $sSpkCode = $scan['spk_code'];
+                                $spkKey = $sItemCode . '-' . $sSpkCode;
+                                if (! isset($spkSummary[$spkKey])) {
+                                    $spkSummary[$spkKey] = [
+                                        'item_code' => $sItemCode,
+                                        'spk_code' => $sSpkCode,
+                                        'accumulated_quantity' => 0,
                                     ];
+                                    $spkDetails[$spkKey] = [];
                                 }
+                                $spkSummary[$spkKey]['accumulated_quantity'] += $scan['quantity'];
+                                $spkDetails[$spkKey][] = [
+                                    'warehouse' => $scan['warehouse'],
+                                    'quantity' => $scan['quantity'],
+                                    'label' => $scan['label'],
+                                    'user' => $scan['user'],
+                                    'scanned_at' => $scan['scanned_at'],
+                                    'pallet_id' => $scan['pallet_id'] ?? null,
+                                    'pallet_status' => $scan['pallet_status'] ?? null,
+                                    'rack_position' => $scan['rack_position'] ?? null,
+                                    'pallet_assigned_at' => $scan['pallet_assigned_at'] ?? null,
+                                ];
                             }
-                        @endphp
+                        }
+                    @endphp
 
-                        <div class="space-y-4" x-data="{ activeTab: 'all', shiftFilter: 'all' }">
-                            @include('dashboards.production.partials.drilldown-header')
+                    <div class="space-y-8"
+                         x-data="{ shiftFilter: 'all', showCharts: false, filterExpanded: false, showItemLookup: false }">
+                        @include('dashboards.production.partials.drilldown-header')
+
+                        <div class="space-y-10">
                             @include('dashboards.production.partials.tab-production')
-                            @include('dashboards.production.partials.tab-downtime')
                             @include('dashboards.production.partials.tab-schedule')
+                            @include('dashboards.production.partials.tab-downtime')
                             @include('dashboards.production.partials.tab-ipqc')
                         </div>
+                    </div>
 
-                        @include('dashboards.production.partials.modals')
-                    @empty
-                        <div class="border border-slate-200 rounded-lg p-6 text-center bg-slate-50 text-sm text-slate-600">
-                            No machine data found for <span class="font-semibold">{{ request('machine_name') }}</span> on {{ $selectedDate }}.
-                        </div>
-                        @include('dashboards.production.partials.modals')
-                    @endforelse
-                @else
                     @include('dashboards.production.partials.modals')
-                @endif
-
-            </div>
+                @empty
+                    <div class="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3 shadow-sm">
+                        <p class="text-sm text-slate-600">
+                            No machine data found for <span class="font-semibold text-slate-900">{{ request('machine_name') }}</span> on {{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }}.
+                        </p>
+                        <div>
+                            <a href="{{ route('djoni.dashboard', ['date' => $selectedDate]) }}"
+                               data-loading-link
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md transition">
+                                Change Machine
+                            </a>
+                        </div>
+                    </div>
+                    @include('dashboards.production.partials.modals')
+                @endforelse
+            @endif
         </div>
     </div>
 
