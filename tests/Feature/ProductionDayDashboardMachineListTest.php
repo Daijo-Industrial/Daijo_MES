@@ -271,4 +271,255 @@ class ProductionDayDashboardMachineListTest extends TestCase
             ->call('syncFromOperatorUsers')
             ->assertDontSeeHtml('AMANDA'); // AMANDA tetap tersembunyi karena sudah dihapus
     }
+
+    public function test_dashboard_initial_load_shows_step_picker_and_dedicated_machine_status_screen_shows_minimal_cards(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+
+        $runningUser = User::firstOrCreate(
+            ['name' => 'M-RUN'],
+            ['email' => 'mrun@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+        $idleUser = User::firstOrCreate(
+            ['name' => 'M-IDLE'],
+            ['email' => 'midle@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+
+        \App\Models\MasterMachine::firstOrCreate(['name' => 'M-RUN'], ['plant' => 'KBN', 'is_active' => true]);
+        \App\Models\MasterMachine::firstOrCreate(['name' => 'M-IDLE'], ['plant' => 'KBN', 'is_active' => true]);
+
+        \App\Models\MachineJob::create([
+            'user_id' => $runningUser->id,
+            'item_code' => 'ITEM-999',
+            'shift' => 1,
+            'employee_name' => 'Budi',
+        ]);
+        \App\Models\MachineJob::create([
+            'user_id' => $idleUser->id,
+            'item_code' => null,
+            'dic_id' => null,
+        ]);
+
+        // Main dashboard initial load: step-by-step picker, no heavy Machine Status Overview grid
+        $response = $this->actingAs($admin)->get(route('djoni.dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('<meta name="viewport"', false);
+        $response->assertSee('livewire.js', false);
+        $response->assertSee('Production Dashboard');
+        $response->assertSee('w-full px-3 sm:px-5 lg:px-6', false);
+        $response->assertDontSee('max-w-7xl', false);
+        $response->assertSee('Which machine do you want to inspect?');
+        $response->assertSee('Machine Status Screen');
+        $response->assertSee('dashboardLoadingOverlay', false);
+        $response->assertDontSee('Machine Status Overview');
+
+        // Dedicated no-scroll Machine Status Screen: only status + part number
+        $statusResponse = $this->actingAs($admin)->get(route('djoni.dashboard.machine-status'));
+        $statusResponse->assertOk();
+        $statusResponse->assertSee('h-screen overflow-hidden', false);
+        $statusResponse->assertSee('Live');
+        $statusResponse->assertSee('liveTime', false);
+        $statusResponse->assertSee('1000', false);
+        $statusResponse->assertSee('Running (', false);
+        $statusResponse->assertSee('Idle (', false);
+        $statusResponse->assertSee('M-RUN');
+        $statusResponse->assertSee('ITEM-999');
+        $statusResponse->assertSee('M-IDLE');
+        $statusResponse->assertDontSee('Budi');
+
+        $jsonResponse = $this->actingAs($admin)->getJson(route('djoni.dashboard.machine-status', ['format' => 'json']));
+        $jsonResponse->assertOk();
+        $jsonResponse->assertJsonFragment([
+            'machine_name' => 'M-RUN',
+            'is_running' => true,
+            'part_number' => 'ITEM-999',
+        ]);
+        $jsonResponse->assertJsonFragment([
+            'machine_name' => 'M-IDLE',
+            'is_running' => false,
+            'part_number' => null,
+        ]);
+    }
+
+    public function test_search_item_codes_returns_distinct_matching_items(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+        $machine = User::firstOrCreate(
+            ['name' => 'M-ITEM'],
+            ['email' => 'mitem@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'ABC-100', 'schedule_date' => '2026-12-01', 'shift' => 1]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'ABC-100', 'schedule_date' => '2026-12-02', 'shift' => 1]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'ABC-200', 'schedule_date' => '2026-12-02', 'shift' => 1]);
+        \App\Models\DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'XYZ-999', 'schedule_date' => '2026-12-02', 'shift' => 1]);
+
+        $response = $this->actingAs($admin)->getJson(route('production-dashboard.search-item-codes', ['q' => 'ABC']));
+
+        $response->assertOk();
+        $response->assertExactJson(['ABC-100', 'ABC-200']);
+    }
+
+    public function test_get_machines_by_item_returns_latest_15_runs_newest_first(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+        $machine = User::firstOrCreate(
+            ['name' => 'M-HIST'],
+            ['email' => 'mhist@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+
+        for ($i = 1; $i <= 17; $i++) {
+            \App\Models\DailyItemCode::create([
+                'user_id' => $machine->id,
+                'item_code' => 'ITEM-LIMIT',
+                'schedule_date' => sprintf('2026-11-%02d', $i),
+                'shift' => 1,
+            ]);
+        }
+
+        $response = $this->actingAs($admin)->getJson('/get-machines-by-item?item_code=ITEM-LIMIT');
+
+        $response->assertOk();
+        $data = $response->json();
+        $this->assertCount(15, $data);
+        $this->assertSame('2026-11-17', $data[0]['date']);
+        $this->assertSame('2026-11-03', $data[14]['date']);
+    }
+
+    public function test_machine_drilldown_renders_plastic_injection_kpis_shifts_tabs_chart_and_navigation(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+
+        foreach (['M-01', 'M-02', 'M-03'] as $name) {
+            User::firstOrCreate(
+                ['name' => $name],
+                ['email' => strtolower($name) . '@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+            );
+            \App\Models\MasterMachine::firstOrCreate(['name' => $name], ['plant' => 'KBN', 'is_active' => true]);
+        }
+
+        $m02 = User::where('name', 'M-02')->firstOrFail();
+        $dic1 = \App\Models\DailyItemCode::create([
+            'user_id' => $m02->id,
+            'item_code' => 'INJ-PART-01',
+            'schedule_date' => '2026-12-02',
+            'shift' => 1,
+            'quantity' => 500,
+            'resin_usage' => 2.5,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-02',
+            'start_time' => '07:30:00',
+            'end_time' => '15:30:00',
+        ]);
+
+        \App\Models\HourlyRemark::create([
+            'dic_id' => $dic1->id,
+            'start_time' => '08:00:00',
+            'end_time' => '09:00:00',
+            'target' => 100,
+            'actual' => 90,
+            'actual_production' => 95,
+            'NG' => 5,
+            'is_achieve' => 0,
+            'pic' => 'Operator 1',
+            'remark' => 'Short shot check',
+        ]);
+
+        \App\Models\HourlyRemark::create([
+            'dic_id' => $dic1->id,
+            'start_time' => '09:00:00',
+            'end_time' => '10:00:00',
+            'target' => 100,
+            'actual' => 100,
+            'actual_production' => 100,
+            'NG' => 0,
+            'is_achieve' => 1,
+            'pic' => 'Operator 1',
+            'remark' => '-',
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('djoni.dashboard', [
+            'machine_name' => 'M-02',
+            'date' => '2026-12-02',
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('Change Machine');
+        $response->assertSee('Change Filter');
+        $response->assertSee('M-01');
+        $response->assertSee('M-03');
+        $response->assertSee('Output vs Target');
+        $response->assertSee('Machine Efficiency');
+        $response->assertSee('Scrap / NG Rate');
+        $response->assertSee('2.5 KG');
+        $response->assertSee('All Shifts');
+        $response->assertSee('Shift 1');
+        $response->assertSee('Shift 2');
+        $response->assertSee('Shift 3');
+        $response->assertSee('js-hourly-chart', false);
+        $response->assertSee('Hourly Output vs Target', false);
+        $response->assertSee('Time Utilization', false);
+        $this->assertSame(1, substr_count($response->getContent(), 'id="ngDetailModal"'));
+    }
+
+    public function test_lazy_alert_endpoints_return_long_mould_and_zero_actual_rows(): void
+    {
+        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $admin = User::factory()->create(['role_id' => $adminRole->id]);
+        $machine = User::firstOrCreate(
+            ['name' => 'M-ALERT'],
+            ['email' => 'malert@daijo.co.id', 'password' => bcrypt('password'), 'role_id' => $operatorRole->id]
+        );
+
+        $mouldLog = \App\Models\MouldChangeLog::create([
+            'user_id' => $machine->id,
+            'item_code' => 'MC-LONG-01',
+            'pic' => 'Tech A',
+            'end_time' => '2026-12-02 08:35:00',
+            'remark' => 'Bolt stuck',
+        ]);
+        \App\Models\MouldChangeLog::where('id', $mouldLog->id)->update(['created_at' => '2026-12-02 08:00:00']);
+
+        $dic = \App\Models\DailyItemCode::create([
+            'user_id' => $machine->id,
+            'item_code' => 'ZERO-PART-01',
+            'schedule_date' => '2026-12-02',
+            'shift' => 1,
+            'start_date' => '2026-12-02',
+            'end_date' => '2026-12-02',
+            'start_time' => '07:30:00',
+            'end_time' => '15:30:00',
+        ]);
+
+        \App\Models\HourlyRemark::create([
+            'dic_id' => $dic->id,
+            'start_time' => '08:00:00',
+            'end_time' => '09:00:00',
+            'target' => 80,
+            'actual' => 0,
+            'actual_production' => 0,
+            'NG' => 0,
+            'is_achieve' => 0,
+            'pic' => 'Op Zero',
+            'remark' => 'Waiting material',
+        ]);
+
+        $mouldResp = $this->actingAs($admin)->getJson(route('production-dashboard.alerts.long-moulds', ['date' => '2026-12-02']));
+        $mouldResp->assertOk();
+        $mouldResp->assertJsonFragment(['machine_name' => 'M-ALERT', 'item_code' => 'MC-LONG-01', 'actual_time' => 35]);
+
+        $zeroResp = $this->actingAs($admin)->getJson(route('production-dashboard.alerts.zero-actuals', ['date' => '2026-12-02']));
+        $zeroResp->assertOk();
+        $zeroResp->assertJsonFragment(['machine_name' => 'M-ALERT', 'item_code' => 'ZERO-PART-01', 'actual_production' => 0]);
+    }
 }
