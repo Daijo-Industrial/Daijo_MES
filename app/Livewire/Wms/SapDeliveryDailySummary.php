@@ -518,7 +518,7 @@ class SapDeliveryDailySummary extends Component
     {
         $targetDate = Carbon::parse($this->date ?: now()->format('Y-m-d'))->format('Y-m-d');
 
-        $rawDetails = WmsPalletFormDetail::query()
+        $rawDetails = WmsPalletFormDetail::withTrashed()
             ->join('wms_pallet_forms as p', 'wms_pallet_form_details.pallet_form_id', '=', 'p.pallet_id')
             ->whereNull('p.deleted_at')
             ->whereRaw('DATE(COALESCE(p.prod_date, p.created_at)) = ?', [$targetDate])

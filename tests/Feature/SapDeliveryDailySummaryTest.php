@@ -194,4 +194,40 @@ class SapDeliveryDailySummaryTest extends TestCase
         $this->assertEquals(0, $res2['stats']['only_mes_count']);
         $this->assertEquals(0, $res2['stats']['only_sap_count']);
     }
+
+    public function test_includes_soft_deleted_shipped_boxes_in_inventory_transfer_summary(): void
+    {
+        $targetDate = '2026-12-01';
+
+        DB::table('wms_pallet_forms')->insert([
+            'pallet_id' => 'PLT-20261201-0104',
+            'part_no' => 'R1220910.',
+            'prod_date' => $targetDate,
+            'box_qty' => 2,
+            'total_pallet_qty' => 14,
+            'sap_sync_status' => 1,
+            'created_at' => '2026-12-01 09:00:00',
+        ]);
+
+        // 2 boxes remaining in warehouse (14 pcs) + 14 boxes already shipped out / soft-deleted (98 pcs) = 112 pcs
+        DB::table('wms_pallet_form_details')->insert([
+            ['pallet_form_id' => 'PLT-20261201-0104', 'part_no' => 'R1220910.', 'spk_no' => '26037184', 'qty' => 14, 'warehouse' => 'FG', 'sap_sync_status' => 1, 'deleted_at' => null],
+            ['pallet_form_id' => 'PLT-20261201-0104', 'part_no' => 'R1220910.', 'spk_no' => '26037184', 'qty' => 98, 'warehouse' => 'FG', 'sap_sync_status' => 1, 'deleted_at' => '2026-12-02 10:00:00'],
+        ]);
+
+        $sapDetailPaste = implode("\n", [
+            "#\tDocument Number\tPosting Date\tRemarks\tItem Code\tItem/Service Description\tQuantity\tFilter\tWarehouse Code",
+            "121\t26012516\t01.12.26\tInventory Transfer created from PLT-20261201-0104\tR1220910.\tCOVER MAIN PIPE CENTER FRONT (NEO)\t112\tFFI\tFG",
+        ]);
+
+        $component = Livewire::test(SapDeliveryDailySummary::class, ['date' => $targetDate])
+            ->set('viewMode', 'verify')
+            ->set('sapRawText', $sapDetailPaste)
+            ->call('runSapVerification');
+
+        $res = $component->get('verificationResult');
+        $this->assertEquals(112, $res['stats']['mes_total_qty']);
+        $this->assertEquals(112, $res['stats']['sap_total_qty']);
+        $this->assertEquals(1, $res['stats']['match_count']);
+    }
 }
