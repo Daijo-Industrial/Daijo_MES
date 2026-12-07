@@ -212,4 +212,68 @@ class ProductionDashboardIpqcAndMachineStatusTest extends TestCase
         $this->assertSame('idle', $machines['INJ-I1']['status']);
         $this->assertNull($machines['INJ-I1']['part_number']);
     }
+
+    public function test_dashboard_plant_context_and_alert_scoping_by_machine_plant_and_date(): void
+    {
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $mKarawang = User::factory()->create(['name' => 'INJ-KW1', 'role_id' => $operatorRole->id]);
+        $mKbn = User::factory()->create(['name' => 'INJ-KBN1', 'role_id' => $operatorRole->id]);
+
+        MasterMachine::create(['name' => 'INJ-KW1', 'plant' => 'KARAWANG', 'is_active' => true]);
+        MasterMachine::create(['name' => 'INJ-KBN1', 'plant' => 'KBN', 'is_active' => true]);
+
+        $today = now()->toDateString();
+
+        // Mould Change > 20m on both machines
+        MouldChangeLog::create([
+            'user_id' => $mKarawang->id,
+            'item_code' => 'ITEM-KW',
+            'pic' => 'Setter KW',
+            'created_at' => $today . ' 08:00:00',
+            'end_time' => $today . ' 08:30:00',
+        ]);
+        MouldChangeLog::create([
+            'user_id' => $mKbn->id,
+            'item_code' => 'ITEM-KBN',
+            'pic' => 'Setter KBN',
+            'created_at' => $today . ' 09:00:00',
+            'end_time' => $today . ' 09:35:00',
+        ]);
+
+        // Launcher defaults to ALL plants (2 long moulds)
+        $launcherAll = $this->get(route('djoni.dashboard', ['date' => $today]));
+        $launcherAll->assertOk();
+        $launcherAll->assertViewHas('selectedPlant', 'ALL');
+        $launcherAll->assertViewHas('longMouldCount', 2);
+
+        // Selected machine scopes count to that machine (1 long mould)
+        $machineView = $this->get(route('djoni.dashboard', [
+            'date' => $today,
+            'machine_name' => 'INJ-KW1',
+            'plant' => 'KARAWANG',
+        ]));
+        $machineView->assertOk();
+        $machineView->assertViewHas('longMouldCount', 1);
+
+        // Alert endpoint supports machine_name, plant, and date-only (ALL)
+        $byMachine = $this->getJson(route('production-dashboard.alerts.long-moulds', [
+            'date' => $today,
+            'machine_name' => 'INJ-KW1',
+        ]));
+        $byMachine->assertOk()->assertJsonCount(1);
+        $this->assertSame('INJ-KW1', $byMachine->json('0.machine_name'));
+
+        $byPlant = $this->getJson(route('production-dashboard.alerts.long-moulds', [
+            'date' => $today,
+            'plant' => 'KBN',
+        ]));
+        $byPlant->assertOk()->assertJsonCount(1);
+        $this->assertSame('INJ-KBN1', $byPlant->json('0.machine_name'));
+
+        $byDateOnly = $this->getJson(route('production-dashboard.alerts.long-moulds', [
+            'date' => $today,
+            'plant' => 'ALL',
+        ]));
+        $byDateOnly->assertOk()->assertJsonCount(2);
+    }
 }

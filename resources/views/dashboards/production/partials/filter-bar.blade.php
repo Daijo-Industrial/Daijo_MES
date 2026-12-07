@@ -14,7 +14,8 @@
 @if (!$hasSelectedMachine)
     <!-- STEP-BY-STEP LAUNCHER (Single Input At A Time) -->
     <div class="max-w-3xl mx-auto py-4 sm:py-8 space-y-4"
-         x-data="stepFilterFlow(@js($machineList), @js($selectedDate), @js($todayDate), @js(route('djoni.dashboard')), @js(route('production-dashboard.machine-schedules')))">
+         @plant-changed.window="setPlant($event.detail)"
+         x-data="stepFilterFlow(@js($machineList), @js($selectedDate), @js($todayDate), @js(route('djoni.dashboard')), @js(route('production-dashboard.machine-schedules')), @js($machinePlants ?? []), @js($selectedPlant ?? 'ALL'))">
 
         <div class="border border-slate-200 rounded-xl bg-slate-50/70 p-5 sm:p-7 shadow-xs">
             <!-- Step Progress Indicator -->
@@ -91,19 +92,18 @@
                     </div>
                 </div>
 
-                @if(count($machineList) > 0)
+                <template x-if="plantFilteredMachines.length > 0">
                     <div class="pt-2">
                         <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-2">Quick Pick</div>
                         <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
-                            @foreach(array_slice($machineList, 0, 16) as $quickMachine)
-                                <button type="button" @click="pickMachine(@js($quickMachine))"
-                                        class="px-2.5 py-1 text-xs font-semibold bg-white hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-300 rounded-md transition">
-                                    {{ $quickMachine }}
-                                </button>
-                            @endforeach
+                            <template x-for="quickMachine in plantFilteredMachines.slice(0, 16)" :key="quickMachine">
+                                <button type="button" @click="pickMachine(quickMachine)"
+                                        class="px-2.5 py-1 text-xs font-semibold bg-white hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-300 rounded-md transition"
+                                        x-text="quickMachine"></button>
+                            </template>
                         </div>
                     </div>
-                @endif
+                </template>
             </div>
 
             <!-- STEP 2: Date Selector + Optional Hidden Recent Item Schedules -->
@@ -125,6 +125,7 @@
                       @submit="if (!selectedMachine || !selectedDate) { $event.preventDefault(); return; } window.showDashboardLoading()"
                       class="bg-white border border-slate-300 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">
                     <input type="hidden" name="machine_name" :value="selectedMachine">
+                    <input type="hidden" name="plant" :value="selectedPlant">
                     <input id="step_date_input"
                            name="date"
                            type="date"

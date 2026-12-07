@@ -113,9 +113,15 @@
     <div class="bg-white rounded-lg shadow-xl w-11/12 md:w-3/4 max-h-[90vh] flex flex-col border border-slate-200 overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 bg-rose-700 text-white flex justify-between items-center">
             <h2 class="text-base font-bold">
-                Mould Changes Exceeding 20 Minutes ({{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }})
+                Mould Changes Exceeding 20 Minutes (<span id="longMouldTitleDate">{{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }}</span>)
             </h2>
             <button type="button" id="closeLongMouldModalTop" class="text-white hover:text-rose-200 text-2xl font-semibold">&times;</button>
+        </div>
+        <div class="px-5 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2 text-xs">
+            <label for="longMouldScopeSelect" class="font-semibold text-slate-600">Scope:</label>
+            <select id="longMouldScopeSelect" class="text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md px-2.5 py-1 focus:border-slate-800 focus:ring-slate-800"></select>
+            <label for="longMouldDateInput" class="font-semibold text-slate-600 ml-1">Prod Date:</label>
+            <input type="date" id="longMouldDateInput" value="{{ $selectedDate }}" class="text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md px-2.5 py-1 focus:border-slate-800 focus:ring-slate-800">
         </div>
         <div id="longMouldModalBody" class="p-5 overflow-y-auto flex-1">
             <p class="text-center text-slate-500 py-8 text-sm">Loading...</p>
@@ -134,9 +140,15 @@
         <div class="px-5 py-4 border-b border-slate-200 bg-amber-600 text-white flex justify-between items-center">
             <div>
                 <h2 class="text-base font-bold">Hourly Remarks (Actual Produksi = 0)</h2>
-                <p class="text-amber-100 text-xs mt-0.5">Jadwal Tanggal: {{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }}</p>
+                <p class="text-amber-100 text-xs mt-0.5">Jadwal Tanggal: <span id="zeroActualTitleDate">{{ \Carbon\Carbon::parse($selectedDate)->format('d M Y') }}</span></p>
             </div>
             <button type="button" id="closeZeroActualBtnTop" class="text-white hover:text-amber-200 transition-colors text-2xl font-semibold">&times;</button>
+        </div>
+        <div class="px-5 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center gap-2 text-xs">
+            <label for="zeroActualScopeSelect" class="font-semibold text-slate-600">Scope:</label>
+            <select id="zeroActualScopeSelect" class="text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md px-2.5 py-1 focus:border-slate-800 focus:ring-slate-800"></select>
+            <label for="zeroActualDateInput" class="font-semibold text-slate-600 ml-1">Prod Date:</label>
+            <input type="date" id="zeroActualDateInput" value="{{ $selectedDate }}" class="text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md px-2.5 py-1 focus:border-slate-800 focus:ring-slate-800">
         </div>
         <div id="zeroActualModalBody" class="p-5 overflow-y-auto flex-1 bg-slate-50">
             <p class="text-center text-slate-500 py-8 text-sm">Loading...</p>
