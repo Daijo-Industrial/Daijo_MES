@@ -724,6 +724,7 @@ class DashboardController extends Controller
     // function untuk update employee name di table machine job (operator)
     public function updateEmployeeName(Request $request)
     {
+        $loggedInUserId = $this->resolveTargetMachineUser($request)->id;
         $machineJob = MachineJob::where('user_id', $loggedInUserId)->first();
         if (! $machineJob) {
             if ($request->ajax() || $request->wantsJson()) {
@@ -733,8 +734,12 @@ class DashboardController extends Controller
             return redirect()->back()->with('error', 'Machine job not found.');
         }
 
-        // Update the employee_name (support both array of operators and single string)
-        if ($request->has('operators')) {
+        // Update the employee_name (support JSON, array of operators, and single string)
+        if ($request->has('operators_json')) {
+            $decoded = json_decode((string) $request->input('operators_json'), true);
+            $operators = is_array($decoded) ? $decoded : [];
+            $machineJob->employee_name = implode(', ', array_values(array_filter(array_map('trim', $operators))));
+        } elseif ($request->has('operators')) {
             $operators = (array) $request->input('operators');
             $machineJob->employee_name = implode(', ', array_values(array_filter(array_map('trim', $operators))));
         } elseif ($request->has('employee_name')) {
@@ -2376,8 +2381,8 @@ class DashboardController extends Controller
         }
 
         $pic1 = $request->input('pic') ?: $request->input('nik') ?: ($assignedOps[0] ?? null) ?: ($daily->user?->name ?? auth()->user()->name);
-        $pic2 = $request->input('pic_2') ?: ($assignedOps[1] ?? null);
-        $pic3 = $request->input('pic_3') ?: ($assignedOps[2] ?? null);
+        $pic2 = $request->has('pic_2') ? ($request->input('pic_2') ?: null) : ($assignedOps[1] ?? null);
+        $pic3 = $request->has('pic_3') ? ($request->input('pic_3') ?: null) : ($assignedOps[2] ?? null);
 
         // Hitung total scan actual jika sudah ada scan pada rentang jam tersebut
         $timeTz = $this->timeConvertTzSql();

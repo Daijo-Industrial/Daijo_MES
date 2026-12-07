@@ -1539,7 +1539,7 @@
                                                     <td class="py-2 px-4 border">{{ $slot->remark ?? '-' }}</td>
                                                     <td class="py-2 px-4 border">
                                                         <button 
-                                                            onclick="editRemark({{ $slot->id }}, @js($slot->remark))"
+                                                            onclick="editRemark({{ $slot->id }}, @js($slot->remark), @js($slot->pic ?? ''), @js($slot->pic_2 ?? ''), @js($slot->pic_3 ?? ''))"
                                                             class="ml-2 bg-red-500 text-white text-xs px-2 py-1 rounded hover:bg-red-600"
                                                         >
                                                             Edit Remark
@@ -1690,16 +1690,52 @@
 
                             <dialog id="remarkModal" class="rounded-md shadow-lg p-4 w-full max-w-md">
                                 <div class="flex justify-between items-center mb-4">
-                                    <h3 class="text-lg font-bold">Edit Remark</h3>
+                                    <h3 class="text-lg font-bold">Edit Remark &amp; Operator</h3>
                                     <button onclick="document.getElementById('remarkModal').close()" class="text-red-500 hover:text-red-700">X</button>
                                 </div>
 
-                                <form id="remarkForm">
+                                <form id="remarkForm" class="space-y-3">
                                     @csrf
                                     <input type="hidden" name="id" id="remarkId">
-                                    <textarea name="remark" id="remarkInput" rows="4" class="w-full border rounded p-2" placeholder="Tulis remark..."></textarea>
+
+                                    <div>
+                                        <label for="remarkPicInput" class="block text-xs font-bold text-gray-700 mb-1">Operator Utama (PIC 1)</label>
+                                        <select name="pic" id="remarkPicInput" class="w-full border rounded p-2 text-xs">
+                                            <option value="">-- Pilih PIC 1 --</option>
+                                            @foreach(($allOperators ?? []) as $op)
+                                                <option value="{{ $op->name }}">{{ $op->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label for="remarkPic2Input" class="block text-xs font-bold text-gray-700 mb-1">Operator 2 (Opsional)</label>
+                                            <select name="pic_2" id="remarkPic2Input" class="w-full border rounded p-2 text-xs">
+                                                <option value="">-- Kosong --</option>
+                                                @foreach(($allOperators ?? []) as $op)
+                                                    <option value="{{ $op->name }}">{{ $op->name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label for="remarkPic3Input" class="block text-xs font-bold text-gray-700 mb-1">Operator 3 (Opsional)</label>
+                                            <select name="pic_3" id="remarkPic3Input" class="w-full border rounded p-2 text-xs">
+                                                <option value="">-- Kosong --</option>
+                                                @foreach(($allOperators ?? []) as $op)
+                                                    <option value="{{ $op->name }}">{{ $op->name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label for="remarkInput" class="block text-xs font-bold text-gray-700 mb-1">Remark</label>
+                                        <textarea name="remark" id="remarkInput" rows="3" class="w-full border rounded p-2 text-sm" placeholder="Tulis remark..."></textarea>
+                                    </div>
+
                                     <div class="flex justify-end mt-4">
-                                        <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">Simpan</button>
+                                        <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 text-sm font-semibold">Simpan</button>
                                     </div>
                                 </form>
                             </dialog>
@@ -2903,6 +2939,9 @@
                 e.preventDefault();
                 const id = $('#remarkId').val();
                 const remark = $('#remarkInput').val();
+                const pic = $('#remarkPicInput').val() || '';
+                const pic_2 = $('#remarkPic2Input').val() || '';
+                const pic_3 = $('#remarkPic3Input').val() || '';
                 const token = $('input[name="_token"]').val();
 
                 $.ajax({
@@ -2910,7 +2949,7 @@
                     type: 'POST',
                     contentType: 'application/json',
                     headers: { 'X-CSRF-TOKEN': token },
-                    data: JSON.stringify({ remark }),
+                    data: JSON.stringify({ remark, pic, pic_2, pic_3 }),
                     success: function (data) {
                         if (data.success) {
                             alert('Remark saved successfully!');
@@ -3178,9 +3217,14 @@
                                     <span class="text-[9px] text-indigo-600 font-semibold uppercase block">Operator 2</span>
                                 </div>
                             </div>
-                            <button type="button" onclick="removeAdditionalOperator(2)" class="text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded-lg transition text-xs font-bold" title="Hapus Operator 2">
-                                ✕
-                            </button>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="editAdditionalOperator(2)" class="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-100 px-2 py-1 rounded-lg transition text-xs font-bold" title="Edit Operator 2">
+                                    Edit
+                                </button>
+                                <button type="button" onclick="removeAdditionalOperator(2)" class="text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded-lg transition text-xs font-bold" title="Hapus Operator 2">
+                                    ✕
+                                </button>
+                            </div>
                         </div>
                     `);
                 }
@@ -3197,9 +3241,14 @@
                                     <span class="text-[9px] text-indigo-600 font-semibold uppercase block">Operator 3</span>
                                 </div>
                             </div>
-                            <button type="button" onclick="removeAdditionalOperator(3)" class="text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded-lg transition text-xs font-bold" title="Hapus Operator 3">
-                                ✕
-                            </button>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="editAdditionalOperator(3)" class="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-100 px-2 py-1 rounded-lg transition text-xs font-bold" title="Edit Operator 3">
+                                    Edit
+                                </button>
+                                <button type="button" onclick="removeAdditionalOperator(3)" class="text-red-500 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded-lg transition text-xs font-bold" title="Hapus Operator 3">
+                                    ✕
+                                </button>
+                            </div>
                         </div>
                     `);
                 }
@@ -3252,25 +3301,52 @@
             };
 
             function syncOperatorsToDB() {
-                const op1 = localStorage.getItem('operator_name') || '';
+                const op1 = localStorage.getItem('operator_name') || localStorage.getItem('nik') || $('#operatorName').text().trim() || '';
                 const op2 = localStorage.getItem('operator_name_2') || '';
                 const op3 = localStorage.getItem('operator_name_3') || '';
                 const operators = [op1, op2, op3].filter(Boolean);
 
-                $.ajax({
-                    url: "{{ route('updateEmployeeName') }}",
-                    type: "POST",
-                    headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-                    data: { operators: operators },
-                    success: function() {
-                        $.get(window.location.href, function (html) {
-                            const $html = $(html);
-                            $('#detailRemarkModalTbody').html($html.find('#detailRemarkModalTbody').html());
-                            $('#summaryTableContainer').html($html.find('#summaryTableContainer').html());
-                        });
-                    }
+                fetch("{{ route('updateEmployeeName') }}", {
+                    method: "POST",
+                    keepalive: true,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                    },
+                    body: JSON.stringify({
+                        operators: operators,
+                        operators_json: JSON.stringify(operators),
+                        target_user_id: {{ (int) ($targetUserId ?? $user->id) }}
+                    })
+                })
+                .then(res => {
+                    if (!res.ok) throw new Error('Sync operator gagal (' + res.status + ')');
+                    return res.json();
+                })
+                .then(() => {
+                    $.get(window.location.href, function (html) {
+                        const $html = $(html);
+                        $('#detailRemarkModalTbody').html($html.find('#detailRemarkModalTbody').html());
+                        $('#summaryTableContainer').html($html.find('#summaryTableContainer').html());
+                    });
+                })
+                .catch(err => {
+                    console.error(err);
+                    alert('Gagal menyimpan perubahan operator ke server. Silakan coba lagi.');
                 });
             }
+
+            let editingAdditionalSlot = null;
+
+            window.editAdditionalOperator = function(index) {
+                editingAdditionalSlot = index;
+                const currentVal = localStorage.getItem(index === 2 ? 'operator_name_2' : 'operator_name_3') || '';
+                $('#select_additional_operator').val(currentVal);
+                $('#addOperatorSelectWrapper').removeClass('hidden');
+                $('#btnShowAddOperator').addClass('hidden');
+            };
 
             window.removeAdditionalOperator = function(index) {
                 if (index === 2) {
@@ -3313,11 +3389,14 @@
                     }
 
                     $('#btnShowAddOperator').on('click', function() {
+                        editingAdditionalSlot = null;
+                        $('#select_additional_operator').val('');
                         $('#addOperatorSelectWrapper').removeClass('hidden');
                         $(this).addClass('hidden');
                     });
 
                     $('#btnCancelAddOperator').on('click', function() {
+                        editingAdditionalSlot = null;
                         $('#addOperatorSelectWrapper').addClass('hidden');
                         $('#btnShowAddOperator').removeClass('hidden');
                     });
@@ -3333,17 +3412,22 @@
                         const op2 = localStorage.getItem('operator_name_2') || '';
                         const op3 = localStorage.getItem('operator_name_3') || '';
 
-                        if (selected === op1 || selected === op2 || selected === op3) {
+                        if (selected === op1 || (editingAdditionalSlot !== 2 && selected === op2) || (editingAdditionalSlot !== 3 && selected === op3)) {
                             alert("Operator " + selected + " sudah terdaftar sebagai operator aktif.");
                             return;
                         }
 
-                        if (!op2) {
+                        if (editingAdditionalSlot === 2) {
+                            localStorage.setItem('operator_name_2', selected);
+                        } else if (editingAdditionalSlot === 3) {
+                            localStorage.setItem('operator_name_3', selected);
+                        } else if (!op2) {
                             localStorage.setItem('operator_name_2', selected);
                         } else if (!op3) {
                             localStorage.setItem('operator_name_3', selected);
                         }
 
+                        editingAdditionalSlot = null;
                         $('#select_additional_operator').val('');
                         $('#addOperatorSelectWrapper').addClass('hidden');
                         renderAdditionalOperators();
@@ -3473,7 +3557,20 @@
                                         localStorage.setItem('nik', this.nikInput);
                                         this.startIdleTimer(); // Start the idle timer
                                         localStorage.setItem('operator_name', response.operator_name);
+                                        localStorage.removeItem('operator_name_2');
+                                        localStorage.removeItem('operator_name_3');
                                         localStorage.setItem('profile_picture', response.profile_picture);
+
+                                        $.ajax({
+                                            url: "{{ route('updateEmployeeName') }}",
+                                            type: "POST",
+                                            async: false,
+                                            headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                                            data: {
+                                                operators: [response.operator_name],
+                                                target_user_id: {{ (int) ($targetUserId ?? $user->id) }}
+                                            }
+                                        });
 
 
                                         $('#profileImage').attr('src', response.profile_picture);
@@ -3639,10 +3736,16 @@
                 updateWaktuIndonesia();
 
 
-            function editRemark(id, remark) {
+            function editRemark(id, remark, pic = '', pic2 = '', pic3 = '') {
                 currentHourlyRemarkId = id;
                 document.getElementById('remarkId').value = id;
                 document.getElementById('remarkInput').value = remark || '';
+                const pic1El = document.getElementById('remarkPicInput');
+                const pic2El = document.getElementById('remarkPic2Input');
+                const pic3El = document.getElementById('remarkPic3Input');
+                if (pic1El) pic1El.value = pic || '';
+                if (pic2El) pic2El.value = pic2 || '';
+                if (pic3El) pic3El.value = pic3 || '';
                 document.getElementById('remarkModal').showModal();
             }
 
