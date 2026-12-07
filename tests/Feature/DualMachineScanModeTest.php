@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\DailyItemCode;
+use App\Models\HourlyRemark;
 use App\Models\MachineJob;
 use App\Models\ProductionOutputLog;
 use App\Models\Role;
@@ -146,5 +147,66 @@ class DualMachineScanModeTest extends TestCase
             'operator_name' => 'BUDI',
         ]);
         $this->assertEquals(0, ProductionOutputLog::where('dic_id', $dic1->id)->count());
+    }
+
+    public function test_update_employee_name_and_hourly_remark_do_not_leak_stale_second_operator(): void
+    {
+        $m1 = $this->createOperatorMachine('0450S-OPFIX');
+        $today = Carbon::today()->toDateString();
+
+        $dic = DailyItemCode::create([
+            'user_id' => $m1->id,
+            'item_code' => 'ITEM-OPFIX',
+            'schedule_date' => $today,
+            'shift' => 1,
+            'quantity' => 100,
+        ]);
+
+        // Stale employee_name from previous shift
+        $job = MachineJob::create([
+            'user_id' => $m1->id,
+            'item_code' => 'ITEM-OPFIX',
+            'shift' => 1,
+            'dic_id' => $dic->id,
+            'employee_name' => 'Clarissa Stephany Sianturi, Bambang Adi Santoso',
+        ]);
+
+        // 1) updateEmployeeName replaces with just Clarissa (no undefined $loggedInUserId)
+        $this->actingAs($m1)->postJson(route('updateEmployeeName'), [
+            'operators' => ['Clarissa Stephany Sianturi'],
+        ])->assertStatus(200);
+
+        $this->assertEquals('Clarissa Stephany Sianturi', $job->fresh()->employee_name);
+
+        // 2) Even if MachineJob still had stale employee_name, explicit empty pic_2="" must NOT fallback to Bambang
+        $job->update(['employee_name' => 'Clarissa Stephany Sianturi, Bambang Adi Santoso']);
+
+        $this->actingAs($m1)->postJson(route('hourly-remarks.store'), [
+            'dic_id' => $dic->id,
+            'start_time' => '08:00',
+            'end_time' => '09:00',
+            'target' => 50,
+            'nik' => 'Clarissa Stephany Sianturi',
+            'pic_2' => '',
+            'pic_3' => '',
+        ])->assertStatus(200);
+
+        $remark = HourlyRemark::where('dic_id', $dic->id)->first();
+        $this->assertNotNull($remark);
+        $this->assertEquals('Clarissa Stephany Sianturi', $remark->pic);
+        $this->assertNull($remark->pic_2);
+
+        // 3) updateRemark can edit pic, pic_2, pic_3, and remark
+        $this->actingAs($m1)->postJson("/hourly-remarks/{$remark->id}/update-remark", [
+            'remark' => 'Updated note',
+            'pic' => 'Clarissa Stephany Sianturi',
+            'pic_2' => 'Andi Wijaya',
+            'pic_3' => '',
+        ])->assertStatus(200)->assertJson(['success' => true]);
+
+        $freshRemark = $remark->fresh();
+        $this->assertEquals('Updated note', $freshRemark->remark);
+        $this->assertEquals('Andi Wijaya', $freshRemark->pic_2);
+        $this->assertNull($freshRemark->pic_3);
     }
 }
