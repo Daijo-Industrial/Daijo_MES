@@ -643,6 +643,11 @@ class ProductionDashboardController extends Controller
         $machines = $this->getActiveMachines();
         $userIds = $machines->keys();
 
+        $plantsByName = $machines->isNotEmpty()
+            ? MasterMachine::whereIn('name', $machines->values())
+                ->pluck('plant', 'name')
+            : collect();
+
         $jobsByUserId = $userIds->isNotEmpty()
             ? MachineJob::with('activeDailyItemCode')
                 ->whereIn('user_id', $userIds)
@@ -684,6 +689,7 @@ class ProductionDashboardController extends Controller
             $activeRepairsByUserId,
             $activeMouldChangesByUserId,
             $activeAdjustsByUserId,
+            $plantsByName,
             $now
         ) {
             $job = $jobsByUserId->get($userId);
@@ -720,8 +726,11 @@ class ProductionDashboardController extends Controller
                 ? (int) Carbon::parse($activeLog->created_at)->diffInMinutes($now)
                 : null;
 
+            $rawPlant = $plantsByName->get($name);
+
             return [
                 'machine_name' => $name,
+                'plant' => $rawPlant ? strtoupper(trim((string) $rawPlant)) : null,
                 'status' => $status,
                 'status_label' => $statusLabel,
                 'is_running' => $isRunning,
