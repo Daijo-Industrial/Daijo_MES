@@ -19,6 +19,14 @@
                         title="Toggle 1-second live updates">
                     <span x-text="live ? 'Live' : 'Paused'">Live</span>
                 </button>
+                <select x-model="plantFilter"
+                        aria-label="Filter by plant"
+                        class="text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md px-2.5 py-1 focus:border-slate-800 focus:ring-slate-800">
+                    <option value="ALL">All Plants</option>
+                    <template x-for="plant in availablePlants" :key="plant">
+                        <option :value="plant" x-text="plant"></option>
+                    </template>
+                </select>
             </div>
 
             <!-- Status Filter Pills -->
@@ -26,7 +34,7 @@
                 <button type="button" @click="filter = 'all'"
                         :class="filter === 'all' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
                         class="px-3 py-1 text-xs font-semibold border rounded-md transition">
-                    All (<span x-text="machines.length">{{ $machineStatuses->count() }}</span>)
+                    All (<span x-text="plantScopedMachines.length">{{ $machineStatuses->count() }}</span>)
                 </button>
                 <button type="button" @click="filter = 'active'"
                         :class="filter === 'active' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
@@ -73,14 +81,14 @@
             </div>
         </header>
 
-        <!-- Zero-Scroll Wallboard Grid -->
-        <div class="flex-1 min-h-0 overflow-hidden">
+        <!-- Wallboard Grid -->
+        <div class="flex-1 min-h-0 overflow-y-auto">
             @if($machineStatuses->isEmpty())
                 <div class="h-full bg-white border border-slate-200 rounded-lg flex items-center justify-center text-sm text-slate-500">
                     No active machines configured.
                 </div>
             @else
-                <div class="h-full grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 auto-rows-fr gap-2.5">
+                <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 content-start auto-rows-max gap-2.5">
                     <template x-for="m in filteredMachines" :key="m.machine_name">
                         <a :href="drilldownUrl(m.machine_name)"
                            :class="cardClass(m.status)"
@@ -125,6 +133,7 @@
             return {
                 machines: initialMachines || [],
                 filter: 'active',
+                plantFilter: 'ALL',
                 live: true,
                 inFlight: false,
                 manualLoading: false,
@@ -150,16 +159,23 @@
                         this.refresh(false);
                     }
                 },
+                get availablePlants() {
+                    return [...new Set(this.machines.map(m => m.plant).filter(Boolean))].sort();
+                },
+                get plantScopedMachines() {
+                    if (this.plantFilter === 'ALL') return this.machines;
+                    return this.machines.filter(m => m.plant === this.plantFilter);
+                },
                 get activeCount() {
-                    return this.machines.filter(m => m.status !== 'idle').length;
+                    return this.plantScopedMachines.filter(m => m.status !== 'idle').length;
                 },
                 countByStatus(status) {
-                    return this.machines.filter(m => m.status === status).length;
+                    return this.plantScopedMachines.filter(m => m.status === status).length;
                 },
                 get filteredMachines() {
-                    if (this.filter === 'all') return this.machines;
-                    if (this.filter === 'active') return this.machines.filter(m => m.status !== 'idle');
-                    return this.machines.filter(m => m.status === this.filter);
+                    if (this.filter === 'all') return this.plantScopedMachines;
+                    if (this.filter === 'active') return this.plantScopedMachines.filter(m => m.status !== 'idle');
+                    return this.plantScopedMachines.filter(m => m.status === this.filter);
                 },
                 cardClass(status) {
                     switch (status) {

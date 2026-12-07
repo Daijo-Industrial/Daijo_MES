@@ -125,8 +125,12 @@ class ProductionDashboardIpqcAndMachineStatusTest extends TestCase
         $mRun = User::factory()->create(['name' => 'INJ-U1', 'role_id' => $operatorRole->id]);
         $mIdle = User::factory()->create(['name' => 'INJ-I1', 'role_id' => $operatorRole->id]);
 
-        foreach (['INJ-R1', 'INJ-M1', 'INJ-A1', 'INJ-U1', 'INJ-I1'] as $name) {
-            MasterMachine::create(['name' => $name, 'is_active' => true]);
+        foreach (['INJ-R1', 'INJ-M1', 'INJ-A1', 'INJ-U1', 'INJ-I1'] as $index => $name) {
+            MasterMachine::create([
+                'name' => $name,
+                'plant' => $index % 2 === 0 ? 'KARAWANG' : 'KBN',
+                'is_active' => true,
+            ]);
         }
 
         // Running job on all except idle
@@ -189,10 +193,12 @@ class ProductionDashboardIpqcAndMachineStatusTest extends TestCase
         $machines = collect($response->json('machines'))->keyBy('machine_name');
 
         $this->assertSame('repairing', $machines['INJ-R1']['status']);
+        $this->assertSame('KARAWANG', $machines['INJ-R1']['plant']);
         $this->assertSame('Repairing', $machines['INJ-R1']['status_label']);
         $this->assertSame('Tech A', $machines['INJ-R1']['pic']);
 
         $this->assertSame('mould_change', $machines['INJ-M1']['status']);
+        $this->assertSame('KBN', $machines['INJ-M1']['plant']);
         $this->assertSame('Mould Change', $machines['INJ-M1']['status_label']);
         $this->assertSame('Setter B', $machines['INJ-M1']['pic']);
 
