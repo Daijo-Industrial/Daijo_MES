@@ -126,8 +126,23 @@ class InspectionIndex extends Component
             $this->determinePresetFromDates();
         }
 
+        if ($this->filters['machine_number'] === '') {
+            $this->filters['machine_number'] = $this->resolveDefaultMachineFilter();
+        }
+
         $this->draftFilters = $this->filters;
         $this->draftShiftWindow = $this->shiftWindow;
+    }
+
+    private function resolveDefaultMachineFilter(): string
+    {
+        $user = auth()->user();
+
+        if ($user && $user->hasRole('OPERATOR')) {
+            return strtoupper(trim((string) $user->name));
+        }
+
+        return '';
     }
 
     private function resolvePresetDates(string $preset): array
@@ -298,7 +313,7 @@ class InspectionIndex extends Component
             'date_to' => $to,
             'shift' => '',
             'customer' => '',
-            'machine_number' => '',
+            'machine_number' => $this->resolveDefaultMachineFilter(),
             'inspector' => '',
             'part_number' => '',
             'status' => '',

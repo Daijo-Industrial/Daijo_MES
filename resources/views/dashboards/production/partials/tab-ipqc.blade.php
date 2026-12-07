@@ -21,7 +21,7 @@
                 <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm">
                     <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm">
                         <div class="flex flex-wrap items-center gap-3">
-                            <a href="{{ route('inspection-reports.show', $ipqc['id']) }}"
+                            <a href="{{ route('djoni.dashboard.ipqc-show', $ipqc['id']) }}"
                                target="_blank"
                                rel="noopener noreferrer"
                                class="font-semibold text-slate-900 hover:underline">

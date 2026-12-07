@@ -48,7 +48,7 @@
                         <tr>
                             <th class="px-2.5 py-3">PIC</th>
                             <th class="px-2.5 py-3">Item Code</th>
-                            <th class="px-2.5 py-3">Dibuat Jam</th>
+                            <th class="px-2.5 py-3">Terakhir update</th>
                             <th class="px-2.5 py-3 text-center">Time Range</th>
                             <th class="px-2 py-3 text-center">Shift</th>
                             <th class="px-2.5 py-3 text-right">Target</th>
@@ -181,7 +181,7 @@
                                 </td>
                                 <td class="px-1.5 py-2.5 font-mono text-xs font-semibold text-slate-800 break-all">{{ $remark['item_code'] }}</td>
                                 <td class="px-1.5 py-2.5 text-[11px] text-slate-500 whitespace-nowrap">
-                                    {{ \Carbon\Carbon::parse($remark['updated_at'])->format('d M, H:i') }}
+                                    {{ \Carbon\Carbon::parse($remark['updated_at'])->timezone('Asia/Jakarta')->format('d M, H:i') }}
                                 </td>
                                 <td class="px-1.5 py-2.5 text-center font-medium text-[11px] text-slate-700 whitespace-nowrap">{{ $remark['time_range'] }}</td>
                                 <td class="px-1 py-2.5 text-center">

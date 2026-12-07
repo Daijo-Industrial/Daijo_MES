@@ -1269,4 +1269,63 @@ class InspectionIndexTest extends TestCase
         $this->assertStringContainsString('INSP-EMPTY-DFT', $csvText);
         $this->assertStringContainsString('INSP-FULL-SRT', $csvText);
     }
+
+    public function test_operator_role_auto_filters_machine_number_and_allows_override(): void
+    {
+        $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
+        $operatorRole->givePermission('view-quality-links');
+        $operatorUser = User::factory()->create([
+            'name' => 'inj-05',
+            'role_id' => $operatorRole->id,
+            'email_verified_at' => now(),
+        ]);
+
+        InspectionReport::create([
+            'document_number' => 'INSP-OP-05',
+            'customer' => 'PT Daijo Industrial',
+            'inspection_date' => now()->toDateString(),
+            'part_number' => 'PART-05',
+            'part_name' => 'PART 05',
+            'weight' => 10,
+            'weight_uom' => 'g',
+            'material' => 'ABS',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => 'CAV-1',
+            'machine_number' => 'INJ-05',
+            'shift' => 1,
+            'operator' => 'Budi',
+            'inspector' => 'Siti',
+        ]);
+
+        InspectionReport::create([
+            'document_number' => 'INSP-OP-06',
+            'customer' => 'PT Daijo Industrial',
+            'inspection_date' => now()->toDateString(),
+            'part_number' => 'PART-06',
+            'part_name' => 'PART 06',
+            'weight' => 10,
+            'weight_uom' => 'g',
+            'material' => 'ABS',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => 'CAV-1',
+            'machine_number' => 'INJ-06',
+            'shift' => 1,
+            'operator' => 'Budi',
+            'inspector' => 'Siti',
+        ]);
+
+        Livewire::actingAs($operatorUser)
+            ->test(InspectionIndex::class)
+            ->assertSet('filters.machine_number', 'INJ-05')
+            ->assertSet('draftFilters.machine_number', 'INJ-05')
+            ->call('loadData')
+            ->assertSee('INSP-OP-05')
+            ->assertDontSee('INSP-OP-06')
+            ->set('draftFilters.machine_number', '')
+            ->call('applyFilters')
+            ->assertSee('INSP-OP-05')
+            ->assertSee('INSP-OP-06')
+            ->call('clearFilters')
+            ->assertSet('filters.machine_number', 'INJ-05');
+    }
 }
