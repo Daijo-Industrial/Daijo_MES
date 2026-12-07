@@ -28,6 +28,11 @@
                         class="px-3 py-1 text-xs font-semibold border rounded-md transition">
                     All (<span x-text="machines.length">{{ $machineStatuses->count() }}</span>)
                 </button>
+                <button type="button" @click="filter = 'active'"
+                        :class="filter === 'active' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                        class="px-3 py-1 text-xs font-semibold border rounded-md transition">
+                    Active (<span x-text="activeCount">{{ $machineStatuses->where('status', '!=', 'idle')->count() }}</span>)
+                </button>
                 <button type="button" @click="filter = 'running'"
                         :class="filter === 'running' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
                         class="px-3 py-1 text-xs font-semibold border rounded-md transition">
@@ -119,7 +124,7 @@
 
             return {
                 machines: initialMachines || [],
-                filter: 'all',
+                filter: 'active',
                 live: true,
                 inFlight: false,
                 manualLoading: false,
@@ -145,11 +150,15 @@
                         this.refresh(false);
                     }
                 },
+                get activeCount() {
+                    return this.machines.filter(m => m.status !== 'idle').length;
+                },
                 countByStatus(status) {
                     return this.machines.filter(m => m.status === status).length;
                 },
                 get filteredMachines() {
                     if (this.filter === 'all') return this.machines;
+                    if (this.filter === 'active') return this.machines.filter(m => m.status !== 'idle');
                     return this.machines.filter(m => m.status === this.filter);
                 },
                 cardClass(status) {
