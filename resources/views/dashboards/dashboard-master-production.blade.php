@@ -8,7 +8,7 @@
             <div class="flex flex-wrap items-center gap-3">
                 <h2 class="font-bold text-lg text-slate-900 leading-tight">
                     @if ($hasSelectedMachine)
-                        <a href="{{ route('djoni.dashboard') }}" data-loading-link class="hover:text-slate-700 transition">
+                        <a href="{{ route('djoni.dashboard', ($selectedPlant ?? 'ALL') !== 'ALL' ? ['plant' => $selectedPlant] : []) }}" data-loading-link class="hover:text-slate-700 transition">
                             Production Dashboard
                         </a>
                     @else
@@ -41,35 +41,25 @@
                         <span>Manage Machines</span>
                     </a>
 
-                    @if(($longMouldCount ?? 0) > 0)
-                        <button type="button" id="showLongMouldModal"
-                                data-date="{{ $selectedDate }}"
-                                data-url="{{ route('production-dashboard.alerts.long-moulds') }}"
-                                class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm transition">
-                            <span>Mould Change &gt; 20m</span>
-                            <span class="bg-white text-rose-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none">{{ $longMouldCount }}</span>
-                        </button>
-                    @else
-                        <button type="button" disabled class="bg-slate-100 text-slate-500 border border-slate-200 px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-medium cursor-not-allowed">
-                            <span>Mould Change &gt; 20m</span>
-                            <span class="bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none">0</span>
-                        </button>
-                    @endif
+                    <button type="button" id="showLongMouldModal"
+                            data-date="{{ $selectedDate }}"
+                            data-machine="{{ request('machine_name') }}"
+                            data-plant="{{ $selectedPlant ?? 'ALL' }}"
+                            data-url="{{ route('production-dashboard.alerts.long-moulds') }}"
+                            class="{{ ($longMouldCount ?? 0) > 0 ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200' }} px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm transition">
+                        <span>Mould Change &gt; 20m</span>
+                        <span class="{{ ($longMouldCount ?? 0) > 0 ? 'bg-white text-rose-700 font-bold' : 'bg-slate-200 text-slate-600 font-semibold' }} px-1.5 py-0.5 rounded-full text-[11px] leading-none">{{ $longMouldCount ?? 0 }}</span>
+                    </button>
 
-                    @if(($zeroActualCount ?? 0) > 0)
-                        <button type="button" id="showZeroActualModal"
-                                data-date="{{ $selectedDate }}"
-                                data-url="{{ route('production-dashboard.alerts.zero-actuals') }}"
-                                class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm transition">
-                            <span>Actual Produksi 0</span>
-                            <span class="bg-white text-amber-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none">{{ $zeroActualCount }}</span>
-                        </button>
-                    @else
-                        <button type="button" disabled class="bg-slate-100 text-slate-500 border border-slate-200 px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-medium cursor-not-allowed">
-                            <span>Actual Produksi 0</span>
-                            <span class="bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold leading-none">0</span>
-                        </button>
-                    @endif
+                    <button type="button" id="showZeroActualModal"
+                            data-date="{{ $selectedDate }}"
+                            data-machine="{{ request('machine_name') }}"
+                            data-plant="{{ $selectedPlant ?? 'ALL' }}"
+                            data-url="{{ route('production-dashboard.alerts.zero-actuals') }}"
+                            class="{{ ($zeroActualCount ?? 0) > 0 ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200' }} px-2.5 py-1 rounded-md inline-flex items-center gap-1.5 text-xs font-semibold shadow-sm transition">
+                        <span>Actual Produksi 0</span>
+                        <span class="{{ ($zeroActualCount ?? 0) > 0 ? 'bg-white text-amber-700 font-bold' : 'bg-slate-200 text-slate-600 font-semibold' }} px-1.5 py-0.5 rounded-full text-[11px] leading-none">{{ $zeroActualCount ?? 0 }}</span>
+                    </button>
                 </div>
             @endif
         </div>
@@ -90,7 +80,8 @@
     <div class="py-5 sm:py-6">
         <div class="w-full px-3 sm:px-5 lg:px-6">
             @if (! $hasSelectedMachine)
-                <div class="bg-white shadow-sm border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5">
+                <div x-data="{ selectedPlant: @js($selectedPlant ?? 'ALL'), plantCounts: @js($plantAlertCounts ?? ['ALL' => ['long_mould' => 0, 'zero_actual' => 0]]) }"
+                     class="bg-white shadow-sm border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5">
                     <!-- Top Action & Alert Toolbar (Initial Launcher Mode) -->
                     <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
                         <div class="flex flex-wrap items-center gap-2">
@@ -112,38 +103,45 @@
                                 </svg>
                                 <span>Manage Machines</span>
                             </a>
+
+                            <div class="flex items-center gap-1.5 pl-1 border-l border-slate-200">
+                                <label for="launcher_plant_filter" class="text-xs font-semibold text-slate-500">Plant:</label>
+                                <select id="launcher_plant_filter"
+                                        x-model="selectedPlant"
+                                        @change="$dispatch('plant-changed', selectedPlant)"
+                                        class="text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md px-2.5 py-1.5 focus:border-slate-800 focus:ring-slate-800">
+                                    <option value="ALL">All Plants</option>
+                                    @foreach ($plants ?? [] as $plantOption)
+                                        <option value="{{ $plantOption }}">{{ $plantOption }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            @if(($longMouldCount ?? 0) > 0)
-                                <button type="button" id="showLongMouldModal"
-                                        data-date="{{ $selectedDate }}"
-                                        data-url="{{ route('production-dashboard.alerts.long-moulds') }}"
-                                        class="bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold shadow-sm transition">
-                                    <span>Mould Change &gt; 20m</span>
-                                    <span class="bg-white text-rose-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold">{{ $longMouldCount }}</span>
-                                </button>
-                            @else
-                                <button type="button" disabled class="bg-slate-200 text-slate-500 px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-medium cursor-not-allowed">
-                                    <span>Mould Change &gt; 20m</span>
-                                    <span class="bg-slate-300 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
-                                </button>
-                            @endif
+                            <button type="button" id="showLongMouldModal"
+                                    data-date="{{ $selectedDate }}"
+                                    :data-plant="selectedPlant"
+                                    data-url="{{ route('production-dashboard.alerts.long-moulds') }}"
+                                    :class="(plantCounts[selectedPlant]?.long_mould ?? 0) > 0 ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-sm' : 'bg-slate-200 hover:bg-slate-300 text-slate-600'"
+                                    class="px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold transition">
+                                <span>Mould Change &gt; 20m</span>
+                                <span :class="(plantCounts[selectedPlant]?.long_mould ?? 0) > 0 ? 'bg-white text-rose-700 font-bold' : 'bg-slate-300 text-slate-600 font-semibold'"
+                                      class="px-1.5 py-0.5 rounded-full text-[11px]"
+                                      x-text="plantCounts[selectedPlant]?.long_mould ?? 0">{{ $longMouldCount ?? 0 }}</span>
+                            </button>
 
-                            @if(($zeroActualCount ?? 0) > 0)
-                                <button type="button" id="showZeroActualModal"
-                                        data-date="{{ $selectedDate }}"
-                                        data-url="{{ route('production-dashboard.alerts.zero-actuals') }}"
-                                        class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold shadow-sm transition">
-                                    <span>Actual Produksi 0</span>
-                                    <span class="bg-white text-amber-700 px-1.5 py-0.5 rounded-full text-[11px] font-bold">{{ $zeroActualCount }}</span>
-                                </button>
-                            @else
-                                <button type="button" disabled class="bg-slate-200 text-slate-500 px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-medium cursor-not-allowed">
-                                    <span>Actual Produksi 0</span>
-                                    <span class="bg-slate-300 text-slate-600 px-1.5 py-0.5 rounded-full text-[11px] font-semibold">0</span>
-                                </button>
-                            @endif
+                            <button type="button" id="showZeroActualModal"
+                                    data-date="{{ $selectedDate }}"
+                                    :data-plant="selectedPlant"
+                                    data-url="{{ route('production-dashboard.alerts.zero-actuals') }}"
+                                    :class="(plantCounts[selectedPlant]?.zero_actual ?? 0) > 0 ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-sm' : 'bg-slate-200 hover:bg-slate-300 text-slate-600'"
+                                    class="px-3.5 py-1.5 rounded-md flex items-center gap-2 text-xs font-semibold transition">
+                                <span>Actual Produksi 0</span>
+                                <span :class="(plantCounts[selectedPlant]?.zero_actual ?? 0) > 0 ? 'bg-white text-amber-700 font-bold' : 'bg-slate-300 text-slate-600 font-semibold'"
+                                      class="px-1.5 py-0.5 rounded-full text-[11px]"
+                                      x-text="plantCounts[selectedPlant]?.zero_actual ?? 0">{{ $zeroActualCount ?? 0 }}</span>
+                            </button>
                         </div>
                     </div>
 

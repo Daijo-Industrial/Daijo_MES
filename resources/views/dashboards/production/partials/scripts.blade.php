@@ -19,9 +19,11 @@
         window.hideDashboardLoading();
     });
 
-    window.stepFilterFlow = function (machines, initialDate, today, dashboardUrl, schedulesUrl) {
+    window.stepFilterFlow = function (machines, initialDate, today, dashboardUrl, schedulesUrl, machinePlants, initialPlant) {
         return {
             machines: machines || [],
+            machinePlants: machinePlants || {},
+            selectedPlant: initialPlant || 'ALL',
             search: '',
             selectedMachine: '',
             selectedDate: initialDate || today,
@@ -32,10 +34,23 @@
             showSchedules: false,
             loadingSchedules: false,
             schedulesByMachine: {},
+            get plantFilteredMachines() {
+                if (!this.selectedPlant || this.selectedPlant === 'ALL') return this.machines;
+                return this.machines.filter(m => this.machinePlants[m] === this.selectedPlant);
+            },
             get filtered() {
                 const q = this.search.trim().toLowerCase();
-                if (!q) return this.machines;
-                return this.machines.filter(m => m.toLowerCase().includes(q));
+                if (!q) return this.plantFilteredMachines;
+                return this.plantFilteredMachines.filter(m => m.toLowerCase().includes(q));
+            },
+            setPlant(plant) {
+                this.selectedPlant = plant || 'ALL';
+                this.highlightedIndex = 0;
+                if (this.selectedMachine && this.selectedPlant !== 'ALL' && this.machinePlants[this.selectedMachine] !== this.selectedPlant) {
+                    this.selectedMachine = '';
+                    this.search = '';
+                    this.step = 1;
+                }
             },
             get machineSchedules() {
                 return this.schedulesByMachine[this.selectedMachine] || [];
@@ -78,6 +93,9 @@
                 const url = new URL(dashboardUrl, window.location.origin);
                 url.searchParams.set('machine_name', this.selectedMachine);
                 url.searchParams.set('date', dateVal);
+                if (this.selectedPlant && this.selectedPlant !== 'ALL') {
+                    url.searchParams.set('plant', this.selectedPlant);
+                }
                 window.location.href = url.toString();
             },
             moveDown() {
@@ -592,13 +610,49 @@
             modalPhoto.addEventListener('click', function () { this.classList.toggle('scale-150'); });
         }
 
+        const populateAlertScopeSelect = (selectEl, machine, plant) => {
+            if (!selectEl) return;
+            const opts = [];
+            if (machine) {
+                opts.push(`<option value="machine:${escapeHtml(machine)}">Machine: ${escapeHtml(machine)}</option>`);
+            }
+            if (plant && plant !== 'ALL') {
+                opts.push(`<option value="plant:${escapeHtml(plant)}">Plant: ${escapeHtml(plant)}</option>`);
+            }
+            opts.push(`<option value="all">All Plants (Date Only)</option>`);
+            selectEl.innerHTML = opts.join('');
+            if (machine) {
+                selectEl.value = `machine:${machine}`;
+            } else if (plant && plant !== 'ALL') {
+                selectEl.value = `plant:${plant}`;
+            } else {
+                selectEl.value = 'all';
+            }
+        };
+
+        const buildAlertFetchUrl = (baseUrl, dateVal, scopeVal) => {
+            const params = new URLSearchParams();
+            if (dateVal) params.set('date', dateVal);
+            if (scopeVal && scopeVal.startsWith('machine:')) {
+                params.set('machine_name', scopeVal.slice(8));
+            } else if (scopeVal && scopeVal.startsWith('plant:')) {
+                params.set('plant', scopeVal.slice(6));
+            } else {
+                params.set('plant', 'ALL');
+            }
+            return `${baseUrl}?${params.toString()}`;
+        };
+
         // Lazy-Loaded Long Mould Changes Modal
         const showLongMouldBtn = document.getElementById('showLongMouldModal');
         const longMouldModal = document.getElementById('longMouldModal');
         const longMouldBody = document.getElementById('longMouldModalBody');
         const closeLongMouldBtn = document.getElementById('closeLongMouldModal');
         const closeLongMouldBtnTop = document.getElementById('closeLongMouldModalTop');
-        let longMouldLoadedDate = null;
+        const longMouldScopeSelect = document.getElementById('longMouldScopeSelect');
+        const longMouldDateInput = document.getElementById('longMouldDateInput');
+        const longMouldTitleDate = document.getElementById('longMouldTitleDate');
+        let longMouldLoadedKey = null;
 
         if (showLongMouldBtn && longMouldModal && longMouldBody) {
             const hideLongMould = () => {
@@ -609,22 +663,26 @@
             if (closeLongMouldBtnTop) closeLongMouldBtnTop.addEventListener('click', hideLongMould);
             longMouldModal.addEventListener('click', e => { if (e.target === longMouldModal) hideLongMould(); });
 
-            showLongMouldBtn.addEventListener('click', () => {
-                const targetDate = showLongMouldBtn.getAttribute('data-date');
+            const loadLongMouldAlerts = (force = false) => {
                 const url = showLongMouldBtn.getAttribute('data-url');
-                longMouldModal.classList.remove('hidden');
-                document.body.classList.add('overflow-hidden');
+                const targetDate = longMouldDateInput ? longMouldDateInput.value : showLongMouldBtn.getAttribute('data-date');
+                const scopeVal = longMouldScopeSelect ? longMouldScopeSelect.value : 'all';
+                const cacheKey = `${targetDate}|${scopeVal}`;
 
-                if (longMouldLoadedDate === targetDate) return;
+                if (!force && longMouldLoadedKey === cacheKey) return;
+
+                if (longMouldTitleDate && targetDate) {
+                    longMouldTitleDate.textContent = targetDate;
+                }
 
                 longMouldBody.innerHTML = `<div class="py-10 text-center text-xs text-slate-500 flex flex-col items-center gap-2"><svg class="animate-spin h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>Loading mould change alerts...</span></div>`;
 
-                fetch(`${url}?date=${encodeURIComponent(targetDate)}`)
+                fetch(buildAlertFetchUrl(url, targetDate, scopeVal))
                     .then(res => res.json())
                     .then(rows => {
-                        longMouldLoadedDate = targetDate;
+                        longMouldLoadedKey = cacheKey;
                         if (!Array.isArray(rows) || rows.length === 0) {
-                            longMouldBody.innerHTML = `<p class="text-center text-slate-500 py-8 text-sm">No mould changes exceeding 20 minutes found for this day.</p>`;
+                            longMouldBody.innerHTML = `<p class="text-center text-slate-500 py-8 text-sm">No mould changes exceeding 20 minutes found for this filter.</p>`;
                             return;
                         }
                         const bodyRows = rows.map(log => `
@@ -668,6 +726,21 @@
                     .catch(() => {
                         longMouldBody.innerHTML = `<p class="text-center text-rose-600 py-8 text-sm">Failed to load mould change alerts.</p>`;
                     });
+            };
+
+            if (longMouldScopeSelect) longMouldScopeSelect.addEventListener('change', () => loadLongMouldAlerts(true));
+            if (longMouldDateInput) longMouldDateInput.addEventListener('change', () => loadLongMouldAlerts(true));
+
+            showLongMouldBtn.addEventListener('click', () => {
+                const targetDate = showLongMouldBtn.getAttribute('data-date');
+                const machine = showLongMouldBtn.getAttribute('data-machine') || '';
+                const plant = showLongMouldBtn.getAttribute('data-plant') || 'ALL';
+                populateAlertScopeSelect(longMouldScopeSelect, machine, plant);
+                if (longMouldDateInput && targetDate) longMouldDateInput.value = targetDate;
+
+                longMouldModal.classList.remove('hidden');
+                document.body.classList.add('overflow-hidden');
+                loadLongMouldAlerts(false);
             });
         }
 
@@ -677,7 +750,10 @@
         const zeroActualBody = document.getElementById('zeroActualModalBody');
         const closeZeroActualBtn = document.getElementById('closeZeroActualModal');
         const closeZeroActualBtnTop = document.getElementById('closeZeroActualBtnTop');
-        let zeroActualLoadedDate = null;
+        const zeroActualScopeSelect = document.getElementById('zeroActualScopeSelect');
+        const zeroActualDateInput = document.getElementById('zeroActualDateInput');
+        const zeroActualTitleDate = document.getElementById('zeroActualTitleDate');
+        let zeroActualLoadedKey = null;
 
         if (showZeroActualBtn && zeroActualModal && zeroActualBody) {
             const hideZeroActual = () => {
@@ -688,22 +764,26 @@
             if (closeZeroActualBtnTop) closeZeroActualBtnTop.addEventListener('click', hideZeroActual);
             zeroActualModal.addEventListener('click', e => { if (e.target === zeroActualModal) hideZeroActual(); });
 
-            showZeroActualBtn.addEventListener('click', () => {
-                const targetDate = showZeroActualBtn.getAttribute('data-date');
+            const loadZeroActualAlerts = (force = false) => {
                 const url = showZeroActualBtn.getAttribute('data-url');
-                zeroActualModal.classList.remove('hidden');
-                document.body.classList.add('overflow-hidden');
+                const targetDate = zeroActualDateInput ? zeroActualDateInput.value : showZeroActualBtn.getAttribute('data-date');
+                const scopeVal = zeroActualScopeSelect ? zeroActualScopeSelect.value : 'all';
+                const cacheKey = `${targetDate}|${scopeVal}`;
 
-                if (zeroActualLoadedDate === targetDate) return;
+                if (!force && zeroActualLoadedKey === cacheKey) return;
+
+                if (zeroActualTitleDate && targetDate) {
+                    zeroActualTitleDate.textContent = targetDate;
+                }
 
                 zeroActualBody.innerHTML = `<div class="py-10 text-center text-xs text-slate-500 flex flex-col items-center gap-2"><svg class="animate-spin h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>Loading zero-production remarks...</span></div>`;
 
-                fetch(`${url}?date=${encodeURIComponent(targetDate)}`)
+                fetch(buildAlertFetchUrl(url, targetDate, scopeVal))
                     .then(res => res.json())
                     .then(rows => {
-                        zeroActualLoadedDate = targetDate;
+                        zeroActualLoadedKey = cacheKey;
                         if (!Array.isArray(rows) || rows.length === 0) {
-                            zeroActualBody.innerHTML = `<div class="text-center py-10 bg-white rounded-lg border border-dashed border-slate-300"><p class="text-slate-500 font-medium text-sm">Tidak ada hourly remark dengan actual produksi 0 pada hari ini.</p></div>`;
+                            zeroActualBody.innerHTML = `<div class="text-center py-10 bg-white rounded-lg border border-dashed border-slate-300"><p class="text-slate-500 font-medium text-sm">Tidak ada hourly remark dengan actual produksi 0 pada filter ini.</p></div>`;
                             return;
                         }
                         const bodyRows = rows.map(r => `
@@ -751,6 +831,21 @@
                     .catch(() => {
                         zeroActualBody.innerHTML = `<p class="text-center text-rose-600 py-8 text-sm">Failed to load zero-production remarks.</p>`;
                     });
+            };
+
+            if (zeroActualScopeSelect) zeroActualScopeSelect.addEventListener('change', () => loadZeroActualAlerts(true));
+            if (zeroActualDateInput) zeroActualDateInput.addEventListener('change', () => loadZeroActualAlerts(true));
+
+            showZeroActualBtn.addEventListener('click', () => {
+                const targetDate = showZeroActualBtn.getAttribute('data-date');
+                const machine = showZeroActualBtn.getAttribute('data-machine') || '';
+                const plant = showZeroActualBtn.getAttribute('data-plant') || 'ALL';
+                populateAlertScopeSelect(zeroActualScopeSelect, machine, plant);
+                if (zeroActualDateInput && targetDate) zeroActualDateInput.value = targetDate;
+
+                zeroActualModal.classList.remove('hidden');
+                document.body.classList.add('overflow-hidden');
+                loadZeroActualAlerts(false);
             });
         }
 

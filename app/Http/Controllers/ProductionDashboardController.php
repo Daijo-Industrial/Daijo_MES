@@ -26,27 +26,56 @@ class ProductionDashboardController extends Controller
     {
         $selectedDate = $request->input('date', Carbon::now()->toDateString());
         $requestedMachine = trim((string) $request->input('machine_name', ''));
+        $requestedPlant = strtoupper(trim((string) $request->input('plant', 'ALL'))) ?: 'ALL';
 
         $machines = $this->getActiveMachines();
+        ['machinePlants' => $machinePlants, 'plants' => $plants, 'plantUserIds' => $plantUserIds] = $this->resolveMachinePlantContext($machines);
+
+        $selectedPlant = ($requestedPlant !== 'ALL' && in_array($requestedPlant, $plants, true))
+            ? $requestedPlant
+            : 'ALL';
 
         $machineId = $requestedMachine !== '' ? User::where('name', $requestedMachine)->value('id') : null;
         $machineUserId = $machineId;
 
         // Lightweight alert counts for toolbar badges (full rows lazy-loaded only when clicked)
-        $longMouldCount = MouldChangeLog::whereDate('created_at', $selectedDate)
+        $longMouldLogs = MouldChangeLog::whereDate('created_at', $selectedDate)
             ->whereNotNull('end_time')
-            ->get(['created_at', 'end_time'])
-            ->filter(fn ($mc) => Carbon::parse($mc->created_at)->diffInMinutes(Carbon::parse($mc->end_time)) > 20)
-            ->count();
+            ->get(['user_id', 'created_at', 'end_time'])
+            ->filter(fn ($mc) => Carbon::parse($mc->created_at)->diffInMinutes(Carbon::parse($mc->end_time)) > 20);
 
-        $zeroActualCount = HourlyRemark::whereHas('dailyItemCode', function ($query) use ($selectedDate) {
+        $zeroActualRemarks = HourlyRemark::whereHas('dailyItemCode', function ($query) use ($selectedDate) {
             $query->where('schedule_date', $selectedDate);
         })
             ->where(function ($q) {
                 $q->where('actual_production', 0)
                     ->orWhereNull('actual_production');
             })
-            ->count();
+            ->with('dailyItemCode:id,user_id')
+            ->get(['id', 'dic_id']);
+
+        $plantAlertCounts = [
+            'ALL' => [
+                'long_mould' => $longMouldLogs->count(),
+                'zero_actual' => $zeroActualRemarks->count(),
+            ],
+        ];
+
+        foreach ($plants as $plantName) {
+            $uIds = $plantUserIds[$plantName] ?? [];
+            $plantAlertCounts[$plantName] = [
+                'long_mould' => $longMouldLogs->whereIn('user_id', $uIds)->count(),
+                'zero_actual' => $zeroActualRemarks->filter(fn ($hr) => in_array($hr->dailyItemCode?->user_id, $uIds, true))->count(),
+            ];
+        }
+
+        if ($machineId) {
+            $longMouldCount = $longMouldLogs->where('user_id', $machineId)->count();
+            $zeroActualCount = $zeroActualRemarks->filter(fn ($hr) => (int) $hr->dailyItemCode?->user_id === (int) $machineId)->count();
+        } else {
+            $longMouldCount = $plantAlertCounts[$selectedPlant]['long_mould'] ?? 0;
+            $zeroActualCount = $plantAlertCounts[$selectedPlant]['zero_actual'] ?? 0;
+        }
 
         $structuredData = [];
 
@@ -632,6 +661,10 @@ class ProductionDashboardController extends Controller
             'structuredData',
             'machines',
             'selectedDate',
+            'selectedPlant',
+            'plants',
+            'machinePlants',
+            'plantAlertCounts',
             'longMouldCount',
             'zeroActualCount',
             'machineUserId'
@@ -778,9 +811,17 @@ class ProductionDashboardController extends Controller
     public function longMouldAlerts(Request $request)
     {
         $selectedDate = $request->input('date', Carbon::now()->toDateString());
-        $allMouldChanges = MouldChangeLog::whereDate('created_at', $selectedDate)
-            ->with(['user'])
-            ->get();
+        $filterUserIds = $this->resolveAlertFilterUserIds($request);
+
+        $query = MouldChangeLog::whereDate('created_at', $selectedDate)
+            ->whereNotNull('end_time')
+            ->with(['user']);
+
+        if ($filterUserIds !== null) {
+            $query->whereIn('user_id', $filterUserIds);
+        }
+
+        $allMouldChanges = $query->get();
 
         $longRows = [];
         $picNames = [];
@@ -825,8 +866,13 @@ class ProductionDashboardController extends Controller
     public function zeroActualAlerts(Request $request)
     {
         $selectedDate = $request->input('date', Carbon::now()->toDateString());
-        $allHourlyRemarks = HourlyRemark::whereHas('dailyItemCode', function ($query) use ($selectedDate) {
+        $filterUserIds = $this->resolveAlertFilterUserIds($request);
+
+        $allHourlyRemarks = HourlyRemark::whereHas('dailyItemCode', function ($query) use ($selectedDate, $filterUserIds) {
             $query->where('schedule_date', $selectedDate);
+            if ($filterUserIds !== null) {
+                $query->whereIn('user_id', $filterUserIds);
+            }
         })
             ->where(function ($q) {
                 $q->where('actual_production', 0)
@@ -923,6 +969,76 @@ class ProductionDashboardController extends Controller
             ->whereIn('name', $machineNames)
             ->orderBy('name')
             ->pluck('name', 'id');
+    }
+
+    /**
+     * Resolve plant mapping for active machines.
+     *
+     * @return array{machinePlants: array<string, string|null>, plants: array<int, string>, plantUserIds: array<string, array<int, int>>}
+     */
+    private function resolveMachinePlantContext($machines): array
+    {
+        if ($machines->isEmpty()) {
+            return [
+                'machinePlants' => [],
+                'plants' => [],
+                'plantUserIds' => [],
+            ];
+        }
+
+        $rawPlants = MasterMachine::whereIn('name', $machines->values())
+            ->pluck('plant', 'name');
+
+        $machinePlants = [];
+        $plantUserIds = [];
+
+        foreach ($machines as $userId => $machineName) {
+            $rawPlant = $rawPlants->get($machineName);
+            $plant = $rawPlant ? strtoupper(trim((string) $rawPlant)) : null;
+            $machinePlants[$machineName] = $plant;
+
+            if ($plant) {
+                $plantUserIds[$plant][] = (int) $userId;
+            }
+        }
+
+        $plants = array_keys($plantUserIds);
+        sort($plants);
+
+        return [
+            'machinePlants' => $machinePlants,
+            'plants' => $plants,
+            'plantUserIds' => $plantUserIds,
+        ];
+    }
+
+    /**
+     * Resolve user IDs to filter alert endpoints by machine_name or plant.
+     * Returns null when no machine/plant filter should be applied (All Plants / Date Only).
+     *
+     * @return array<int, int>|null
+     */
+    private function resolveAlertFilterUserIds(Request $request): ?array
+    {
+        $machineName = trim((string) $request->input('machine_name', ''));
+        if ($machineName !== '') {
+            return User::where('name', $machineName)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        $plant = strtoupper(trim((string) $request->input('plant', 'ALL')));
+        if ($plant !== '' && $plant !== 'ALL') {
+            $machineNames = MasterMachine::where('is_active', true)
+                ->where('plant', $plant)
+                ->pluck('name');
+
+            if ($machineNames->isEmpty()) {
+                return [];
+            }
+
+            return User::whereIn('name', $machineNames)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return null;
     }
 
     private function buildMachineInsights(array $machineData): array
