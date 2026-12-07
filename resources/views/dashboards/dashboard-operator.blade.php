@@ -1963,6 +1963,11 @@
                                                 @if(!empty($remark->pic_3))
                                                     <span class="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">+ {{ $remark->pic_3 }}</span>
                                                 @endif
+                                                <button type="button"
+                                                        onclick="editRemark({{ $remark->id }}, @js($remark->remark), @js($remark->pic ?? ''), @js($remark->pic_2 ?? ''), @js($remark->pic_3 ?? ''))"
+                                                        class="mt-1 px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded text-[10px] font-semibold cursor-pointer">
+                                                    Edit PIC
+                                                </button>
                                             </div>
                                         </td>
                                         <td class="py-2 px-4 border">{{ $remark->remark ?? '-' }}</td>
