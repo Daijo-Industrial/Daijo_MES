@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomBarcodeLog;
 use App\Models\MasterListItem;
 use App\Models\SpkItemHistory;
+use App\Models\SpkMaster;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
@@ -156,9 +157,11 @@ class InitialBarcodeController extends Controller
     {
         $itemCode = $request->input('item_code');
 
-        $spks = SpkItemHistory::where('item_code', $itemCode)
+        $spks = SpkMaster::where('item_code', $itemCode)
+            ->where('production_status', 'R')
             ->whereNotNull('spk_number')
             ->distinct()
+            ->orderBy('spk_number', 'desc')
             ->pluck('spk_number')
             ->toArray();
 
