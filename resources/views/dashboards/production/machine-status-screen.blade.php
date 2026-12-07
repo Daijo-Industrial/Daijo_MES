@@ -31,12 +31,27 @@
                 <button type="button" @click="filter = 'running'"
                         :class="filter === 'running' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
                         class="px-3 py-1 text-xs font-semibold border rounded-md transition">
-                    Running (<span x-text="runningCount">{{ $machineStatuses->where('is_running', true)->count() }}</span>)
+                    Running (<span x-text="countByStatus('running')">{{ $machineStatuses->where('status', 'running')->count() }}</span>)
+                </button>
+                <button type="button" @click="filter = 'mould_change'"
+                        :class="filter === 'mould_change' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                        class="px-3 py-1 text-xs font-semibold border rounded-md transition">
+                    Mould Change (<span x-text="countByStatus('mould_change')">{{ $machineStatuses->where('status', 'mould_change')->count() }}</span>)
+                </button>
+                <button type="button" @click="filter = 'adjusting'"
+                        :class="filter === 'adjusting' ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                        class="px-3 py-1 text-xs font-semibold border rounded-md transition">
+                    Adjusting (<span x-text="countByStatus('adjusting')">{{ $machineStatuses->where('status', 'adjusting')->count() }}</span>)
+                </button>
+                <button type="button" @click="filter = 'repairing'"
+                        :class="filter === 'repairing' ? 'bg-rose-700 text-white border-rose-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                        class="px-3 py-1 text-xs font-semibold border rounded-md transition">
+                    Repairing (<span x-text="countByStatus('repairing')">{{ $machineStatuses->where('status', 'repairing')->count() }}</span>)
                 </button>
                 <button type="button" @click="filter = 'idle'"
                         :class="filter === 'idle' ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
                         class="px-3 py-1 text-xs font-semibold border rounded-md transition">
-                    Idle (<span x-text="idleCount">{{ $machineStatuses->where('is_running', false)->count() }}</span>)
+                    Idle (<span x-text="countByStatus('idle')">{{ $machineStatuses->where('status', 'idle')->count() }}</span>)
                 </button>
             </div>
 
@@ -63,20 +78,25 @@
                 <div class="h-full grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 auto-rows-fr gap-2.5">
                     <template x-for="m in filteredMachines" :key="m.machine_name">
                         <a :href="drilldownUrl(m.machine_name)"
-                           :class="m.is_running ? 'border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/70' : 'border-slate-200 bg-white hover:bg-slate-50'"
-                           class="border rounded-lg p-3 flex flex-col justify-between transition shadow-2xs min-h-0 overflow-hidden">
+                           :class="cardClass(m.status)"
+                           class="border rounded-lg p-3 flex flex-col justify-between transition shadow-sm min-h-0 overflow-hidden">
                             <div class="flex items-center justify-between gap-1.5">
                                 <span class="text-sm sm:text-base font-bold text-slate-900 truncate" x-text="m.machine_name"></span>
-                                <span :class="m.is_running ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-300'"
+                                <span :class="badgeClass(m.status)"
                                       class="px-2 py-0.5 text-[11px] font-semibold border rounded shrink-0"
-                                      x-text="m.is_running ? 'Running' : 'Idle'"></span>
+                                      x-text="m.status_label || (m.is_running ? 'Running' : 'Idle')"></span>
                             </div>
 
                             <div class="mt-2 pt-2 border-t border-slate-200/70">
-                                <template x-if="m.is_running">
-                                    <div class="font-mono text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="m.part_number"></div>
+                                <template x-if="m.status !== 'idle'">
+                                    <div>
+                                        <div class="font-mono text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="m.part_number"></div>
+                                        <template x-if="m.status !== 'running' && (m.pic || m.elapsed_minutes !== null)">
+                                            <div class="text-[11px] font-medium text-slate-600 truncate mt-0.5" x-text="formatMeta(m)"></div>
+                                        </template>
+                                    </div>
                                 </template>
-                                <template x-if="!m.is_running">
+                                <template x-if="m.status === 'idle'">
                                     <div class="text-xs font-medium text-slate-400">Idle</div>
                                 </template>
                             </div>
@@ -125,16 +145,48 @@
                         this.refresh(false);
                     }
                 },
-                get runningCount() {
-                    return this.machines.filter(m => m.is_running).length;
-                },
-                get idleCount() {
-                    return this.machines.filter(m => !m.is_running).length;
+                countByStatus(status) {
+                    return this.machines.filter(m => m.status === status).length;
                 },
                 get filteredMachines() {
-                    if (this.filter === 'running') return this.machines.filter(m => m.is_running);
-                    if (this.filter === 'idle') return this.machines.filter(m => !m.is_running);
-                    return this.machines;
+                    if (this.filter === 'all') return this.machines;
+                    return this.machines.filter(m => m.status === this.filter);
+                },
+                cardClass(status) {
+                    switch (status) {
+                        case 'repairing':
+                            return 'border-rose-300 bg-rose-50/80 hover:bg-rose-100/80';
+                        case 'mould_change':
+                            return 'border-amber-300 bg-amber-50/80 hover:bg-amber-100/80';
+                        case 'adjusting':
+                            return 'border-sky-300 bg-sky-50/80 hover:bg-sky-100/80';
+                        case 'running':
+                            return 'border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/70';
+                        default:
+                            return 'border-slate-200 bg-white hover:bg-slate-50';
+                    }
+                },
+                badgeClass(status) {
+                    switch (status) {
+                        case 'repairing':
+                            return 'bg-rose-100 text-rose-800 border-rose-300';
+                        case 'mould_change':
+                            return 'bg-amber-100 text-amber-800 border-amber-300';
+                        case 'adjusting':
+                            return 'bg-sky-100 text-sky-800 border-sky-300';
+                        case 'running':
+                            return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+                        default:
+                            return 'bg-slate-100 text-slate-600 border-slate-300';
+                    }
+                },
+                formatMeta(m) {
+                    const parts = [];
+                    if (m.pic) parts.push(m.pic);
+                    if (m.elapsed_minutes !== null && m.elapsed_minutes !== undefined) {
+                        parts.push(`${m.elapsed_minutes}m`);
+                    }
+                    return parts.join(' · ');
                 },
                 async refresh(isManual = false) {
                     if (this.inFlight) return;

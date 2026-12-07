@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdjustMachineLog;
 use App\Models\DailyItemCode;
 use App\Models\Delivery\sapInventoryFg;
 use App\Models\HourlyRemark;
@@ -12,6 +13,7 @@ use App\Models\MasterMachine;
 use App\Models\MasterZone;
 use App\Models\MouldChangeLog;
 use App\Models\OperatorUser;
+use App\Models\RepairMachineLog;
 use App\Models\User;
 use App\Models\WmsPalletFormDetail;
 use App\Models\ZoneLog;
@@ -482,10 +484,10 @@ class ProductionDashboardController extends Controller
                             $periods[] = [
                                 'period' => $detail->period,
                                 'start_time' => $detail->start_datetime
-                                    ? Carbon::parse($detail->start_datetime)->timezone('Asia/Jakarta')->format('H:i')
+                                    ? Carbon::parse($detail->start_datetime)->format('H:i')
                                     : '-',
                                 'end_time' => $detail->end_datetime
-                                    ? Carbon::parse($detail->end_datetime)->timezone('Asia/Jakarta')->format('H:i')
+                                    ? Carbon::parse($detail->end_datetime)->format('H:i')
                                     : '-',
                                 'pass_qty' => (int) $detail->judgementData->sum('pass_quantity'),
                                 'reject_qty' => (int) $detail->judgementData->sum('reject_quantity'),
@@ -639,22 +641,94 @@ class ProductionDashboardController extends Controller
     public function machineStatusScreen(Request $request)
     {
         $machines = $this->getActiveMachines();
-        $jobsByUserId = $machines->isNotEmpty()
+        $userIds = $machines->keys();
+
+        $jobsByUserId = $userIds->isNotEmpty()
             ? MachineJob::with('activeDailyItemCode')
-                ->whereIn('user_id', $machines->keys())
+                ->whereIn('user_id', $userIds)
                 ->get()
                 ->keyBy('user_id')
             : collect();
 
-        $machineStatuses = $machines->map(function ($name, $userId) use ($jobsByUserId) {
+        $activeRepairsByUserId = $userIds->isNotEmpty()
+            ? RepairMachineLog::whereIn('user_id', $userIds)
+                ->whereNull('finish_repair')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('user_id')
+                ->keyBy('user_id')
+            : collect();
+
+        $activeMouldChangesByUserId = $userIds->isNotEmpty()
+            ? MouldChangeLog::whereIn('user_id', $userIds)
+                ->whereNull('end_time')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('user_id')
+                ->keyBy('user_id')
+            : collect();
+
+        $activeAdjustsByUserId = $userIds->isNotEmpty()
+            ? AdjustMachineLog::whereIn('user_id', $userIds)
+                ->whereNull('end_time')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('user_id')
+                ->keyBy('user_id')
+            : collect();
+
+        $now = now();
+
+        $machineStatuses = $machines->map(function ($name, $userId) use (
+            $jobsByUserId,
+            $activeRepairsByUserId,
+            $activeMouldChangesByUserId,
+            $activeAdjustsByUserId,
+            $now
+        ) {
             $job = $jobsByUserId->get($userId);
-            $partNumber = $job?->item_code ?: $job?->activeDailyItemCode?->item_code;
+            $jobPartNumber = $job?->item_code ?: $job?->activeDailyItemCode?->item_code;
             $isRunning = $job && (! empty($job->item_code) || ! empty($job->dic_id));
+
+            $repair = $activeRepairsByUserId->get($userId);
+            $mould = $activeMouldChangesByUserId->get($userId);
+            $adjust = $activeAdjustsByUserId->get($userId);
+
+            $activeLog = null;
+            if ($repair) {
+                $status = 'repairing';
+                $statusLabel = 'Repairing';
+                $activeLog = $repair;
+            } elseif ($mould) {
+                $status = 'mould_change';
+                $statusLabel = 'Mould Change';
+                $activeLog = $mould;
+            } elseif ($adjust) {
+                $status = 'adjusting';
+                $statusLabel = 'Adjusting';
+                $activeLog = $adjust;
+            } elseif ($isRunning) {
+                $status = 'running';
+                $statusLabel = 'Running';
+            } else {
+                $status = 'idle';
+                $statusLabel = 'Idle';
+            }
+
+            $partNumber = $activeLog?->item_code ?: $jobPartNumber;
+            $elapsedMinutes = $activeLog?->created_at
+                ? (int) Carbon::parse($activeLog->created_at)->diffInMinutes($now)
+                : null;
 
             return [
                 'machine_name' => $name,
+                'status' => $status,
+                'status_label' => $statusLabel,
                 'is_running' => $isRunning,
-                'part_number' => $isRunning ? ($partNumber ?: 'Assigned') : null,
+                'part_number' => $status !== 'idle' ? ($partNumber ?: 'Assigned') : null,
+                'pic' => $activeLog?->pic ? trim((string) $activeLog->pic) : null,
+                'elapsed_minutes' => $elapsedMinutes,
+
             ];
         })->values();
 
@@ -668,6 +742,27 @@ class ProductionDashboardController extends Controller
         return view('dashboards.production.machine-status-screen', [
             'machineStatuses' => $machineStatuses,
             'todayDate' => now()->toDateString(),
+        ]);
+    }
+
+    public function showIpqcReport(InspectionReport $report)
+    {
+        $report->load([
+            'detailInspectionReports' => function ($q) {
+                $q->orderBy('period');
+            },
+            'detailInspectionReports.firstInspections',
+            'dimensionData',
+            'detailInspectionReports.secondInspections',
+            'detailInspectionReports.secondInspections.samplingData',
+            'detailInspectionReports.secondInspections.packagingData',
+            'detailInspectionReports.judgementData',
+            'quantityData',
+            'problemData',
+        ]);
+
+        return view('dashboards.production.ipqc-show', [
+            'report' => $report,
         ]);
     }
 
