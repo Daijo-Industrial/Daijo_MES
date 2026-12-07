@@ -35,25 +35,53 @@ use Milon\Barcode\DNS1D;
 
 class DashboardController extends Controller
 {
-    public function index()
+    protected function resolveTargetMachineUser(Request $request): User
     {
-        $user = auth()->user();
+        $loggedIn = auth()->user();
+        $targetId = $request->input('target_user_id') ?? $request->query('collab_machine_id');
+
+        if ($targetId && (int) $targetId !== (int) $loggedIn->id && $loggedIn->hasRole('OPERATOR')) {
+            $target = User::find((int) $targetId);
+            if ($target && $target->hasRole('OPERATOR')) {
+                return $target;
+            }
+        }
+
+        return $loggedIn;
+    }
+
+    public function index(Request $request)
+    {
+        $loggedInMachineUser = auth()->user();
 
         // ── Early returns untuk role non-OPERATOR ────────────────────────────
-        if ($user->hasRole('WORKSHOP')) {
-            return view('dashboards.dashboard-workshop', compact('user'));
+        if ($loggedInMachineUser->hasRole('WORKSHOP')) {
+            return view('dashboards.dashboard-workshop', ['user' => $loggedInMachineUser]);
         }
-        if (! $user->hasRole('OPERATOR')) {
-            $menuGroups = app(\App\Services\NavigationService::class)->getMenuGroups($user, true);
+        if (! $loggedInMachineUser->hasRole('OPERATOR')) {
+            $menuGroups = app(\App\Services\NavigationService::class)->getMenuGroups($loggedInMachineUser, true);
 
-            return view('dashboard', compact('user', 'menuGroups'));
+            return view('dashboard', ['user' => $loggedInMachineUser, 'menuGroups' => $menuGroups]);
         }
 
         // ════════════════════════════════════════════════════════════════════
         // OPERATOR
         // ════════════════════════════════════════════════════════════════════
 
+        $isCollabEmbed = $request->boolean('collab_embed');
+        $user = $this->resolveTargetMachineUser($request);
         $userId = $user->id;
+        $targetUserId = $userId;
+
+        $collabMachines = $isCollabEmbed
+            ? collect()
+            : User::whereHas('role', fn ($q) => $q->where('name', 'OPERATOR'))
+                ->where('id', '!=', $loggedInMachineUser->id)
+                ->with('jobs')
+                ->orderBy('name', 'asc')
+                ->get()
+                ->sortByDesc(fn ($m) => ! empty($m->jobs?->item_code))
+                ->values();
         $now = Carbon::now('Asia/Jakarta');
         $today = Carbon::today('Asia/Jakarta');
         $itemCode = $user->jobs->item_code ?? null;
@@ -487,7 +515,12 @@ class DashboardController extends Controller
             'adjusters',
             'maintenanceOperators',
             'allOperators',
-            'assignedOperators'
+            'assignedOperators',
+            'user',
+            'targetUserId',
+            'isCollabEmbed',
+            'collabMachines',
+            'loggedInMachineUser'
         ));
     }
 
@@ -691,7 +724,7 @@ class DashboardController extends Controller
     // function untuk update employee name di table machine job (operator)
     public function updateEmployeeName(Request $request)
     {
-        $machineJob = MachineJob::where('user_id', auth()->user()->id)->first();
+        $machineJob = MachineJob::where('user_id', $loggedInUserId)->first();
         if (! $machineJob) {
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['message' => 'Machine job not found'], 404);
@@ -994,7 +1027,8 @@ class DashboardController extends Controller
         $user = $request->input('nik') ?? session('verifiedNIK');
         $now = Carbon::now('Asia/Jakarta');
 
-        $loggedInUserId = auth()->user()->id;
+        $targetMachineUser = $this->resolveTargetMachineUser($request);
+        $loggedInUserId = $targetMachineUser->id;
 
         // Ambil MachineJob aktif milik user/mesin yang sedang login
         $machineJob = MachineJob::where('user_id', $loggedInUserId)->first();
@@ -1026,7 +1060,7 @@ class DashboardController extends Controller
         if ($resolvedDIC) {
             $activeDIC = $resolvedDIC;
         } else {
-            $errorMessage = 'Error: Tidak ada jadwal produksi (DailyItemCode) aktif yang ditugaskan ke mesin Anda (' . auth()->user()->name . '). Harap pilih Pekerjaan terlebih dahulu di Dashboard.';
+            $errorMessage = 'Error: Tidak ada jadwal produksi (DailyItemCode) aktif yang ditugaskan ke mesin Anda (' . $targetMachineUser->name . '). Harap pilih Pekerjaan terlebih dahulu di Dashboard.';
             if ($request->ajax()) {
                 return response()->json([
                     'success' => false,
@@ -1294,7 +1328,8 @@ class DashboardController extends Controller
         $datas = json_decode($request->input('datas'), true);
         $uniquedata = json_decode($request->input('uniqueData'));
         $dic = json_decode($request->input('activedic'));
-        $loggedInUserId = auth()->user()->id;
+        $targetMachineUser = $this->resolveTargetMachineUser($request);
+        $loggedInUserId = $targetMachineUser->id;
 
         // Validasi: pastikan DIC yang disubmit adalah milik mesin yang sedang login (auth()->user()) dan belum selesai (is_done is null)
         if (! $dic || $dic->user_id != $loggedInUserId || ! is_null($dic->is_done)) {
@@ -1332,7 +1367,7 @@ class DashboardController extends Controller
         // Update status DIC jadi done
         DailyItemCode::where('id', $dicId)->update(['is_done' => 1]);
 
-        $machineJob = MachineJob::where('user_id', auth()->user()->id)->first();
+        $machineJob = MachineJob::where('user_id', $loggedInUserId)->first();
         if ($machineJob) {
             $machineJob->update([
                 'item_code' => null,
@@ -1385,7 +1420,7 @@ class DashboardController extends Controller
         }
 
         // Reset the machine job
-        $machineJob = MachineJob::where('user_id', auth()->user()->id)->first();
+        $machineJob = MachineJob::where('user_id', $loggedInUserId)->first();
         if ($machineJob) {
             $machineJob->update([
                 'item_code' => null,
@@ -2334,13 +2369,13 @@ class DashboardController extends Controller
         }
 
         // Resolve PICs with fallback to MachineJob assigned operators
-        $machineJob = MachineJob::where('user_id', auth()->user()->id)->first();
+        $machineJob = MachineJob::where('user_id', $daily->user_id)->first();
         $assignedOps = [];
         if ($machineJob && ! empty($machineJob->employee_name)) {
             $assignedOps = array_values(array_filter(array_map('trim', explode(',', $machineJob->employee_name))));
         }
 
-        $pic1 = $request->input('pic') ?: $request->input('nik') ?: ($assignedOps[0] ?? null) ?: auth()->user()->name;
+        $pic1 = $request->input('pic') ?: $request->input('nik') ?: ($assignedOps[0] ?? null) ?: ($daily->user?->name ?? auth()->user()->name);
         $pic2 = $request->input('pic_2') ?: ($assignedOps[1] ?? null);
         $pic3 = $request->input('pic_3') ?: ($assignedOps[2] ?? null);
 
@@ -2898,7 +2933,7 @@ class DashboardController extends Controller
 
     public function storeOutputLog(Request $request)
     {
-        $user = auth()->user();
+        $user = $this->resolveTargetMachineUser($request);
 
         $itemCode = $user->jobs->item_code ?? null;
 

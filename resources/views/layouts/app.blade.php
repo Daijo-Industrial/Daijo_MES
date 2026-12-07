@@ -19,27 +19,33 @@
 <body class="font-sans antialiased" x-data="{ sidebarOpen: false }">
     <div class="min-h-screen bg-gray-100">
 
-        {{-- Overlay untuk mobile ketika sidebar terbuka --}}
-        <div x-show="sidebarOpen" x-transition.opacity class="fixed inset-0 bg-black/40 z-20 lg:hidden"
-            @click="sidebarOpen = false">
-        </div>
+        @php $isCollabEmbed = request()->boolean('collab_embed'); @endphp
 
-        {{-- Sidebar (fixed di kiri) --}}
-        <livewire:layout.sidebar />
+        @unless($isCollabEmbed)
+            {{-- Overlay untuk mobile ketika sidebar terbuka --}}
+            <div x-show="sidebarOpen" x-transition.opacity class="fixed inset-0 bg-black/40 z-20 lg:hidden"
+                @click="sidebarOpen = false">
+            </div>
+
+            {{-- Sidebar (fixed di kiri) --}}
+            <livewire:layout.sidebar />
+        @endunless
 
         {{-- Main content, DORONG ke kanan sebesar lebar sidebar saat lg+ --}}
-        <div class="flex-1 lg:pl-64 transition-all duration-300">
+        <div class="flex-1 {{ $isCollabEmbed ? '' : 'lg:pl-64' }} transition-all duration-300">
 
-            {{-- Tombol toggle sidebar di mobile --}}
-            <div class="lg:hidden flex items-center p-4">
-                <button @click="sidebarOpen = true" class="text-gray-700">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                        class="h-6 w-6">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
-            </div>
+            @unless($isCollabEmbed)
+                {{-- Tombol toggle sidebar di mobile --}}
+                <div class="lg:hidden flex items-center p-4">
+                    <button @click="sidebarOpen = true" class="text-gray-700">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                            class="h-6 w-6">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                </div>
+            @endunless
 
             <livewire:alert />
 
