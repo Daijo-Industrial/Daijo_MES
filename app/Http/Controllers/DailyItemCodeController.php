@@ -20,7 +20,7 @@ class DailyItemCodeController extends Controller
     {
         $users = User::all();
         $dailyItemCodes = DailyItemCode::all();
-        $itemCodes = sapInventoryFg::all()->pluck('item_code');
+        $itemCodes = MasterListItem::all()->pluck('item_code');
 
         return view('daily-item-codes.index', compact('dailyItemCodes', 'users', 'itemCodes'));
     }
