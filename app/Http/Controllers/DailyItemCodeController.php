@@ -16,13 +16,34 @@ use Illuminate\Http\Request;
 class DailyItemCodeController extends Controller
 {
     //view index untuk ppic assign item code ke mesin ( planning produksi harian)
-    public function index()
+    public function index(Request $request)
     {
-        $users = User::all();
-        $dailyItemCodes = DailyItemCode::all();
-        $itemCodes = sapInventoryFg::all()->pluck('item_code');
+        $monthParam = $request->query('month');
+        try {
+            $selectedMonthDate = $monthParam
+                ? Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth()
+                : now()->startOfMonth();
+        } catch (\Throwable $e) {
+            $selectedMonthDate = now()->startOfMonth();
+        }
 
-        return view('daily-item-codes.index', compact('dailyItemCodes', 'users', 'itemCodes'));
+        $startOfMonth = $selectedMonthDate->copy()->startOfMonth()->toDateString();
+        $endOfMonth = $selectedMonthDate->copy()->endOfMonth()->toDateString();
+
+        $dailyItemCodes = DailyItemCode::whereBetween('schedule_date', [$startOfMonth, $endOfMonth])->get();
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'month' => $selectedMonthDate->format('Y-m'),
+                'dailyItemCodes' => $dailyItemCodes,
+            ]);
+        }
+
+        $users = User::all();
+        $itemCodes = MasterListItem::all()->pluck('item_code');
+        $selectedMonth = $selectedMonthDate->format('Y-m');
+
+        return view('daily-item-codes.index', compact('dailyItemCodes', 'users', 'itemCodes', 'selectedMonth'));
     }
 
     // view untuk ppic pilih tiap mesin dan assign item code per shift ( planning produksi harian)
