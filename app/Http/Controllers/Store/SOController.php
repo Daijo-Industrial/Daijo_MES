@@ -502,13 +502,8 @@ class SOController extends Controller
         $excelFileName = 'sodata.csv';
         $excelFilePath = 'public/' . $excelFileName;
 
-        $import = new SoImport;
-
-        // Delete old data where is_finish and is_done are 0
-        $import->deleteOldData();
-
         Excel::store(new SoDataExport($data), 'public/' . $excelFileName);
-        // Import the processed file into the database
+        // Upsert the processed file into the database without deleting older untouched SOs
         Excel::import(new SoImport, storage_path('app/' . $excelFilePath));
 
         UpdateLog::updateOrCreate(
