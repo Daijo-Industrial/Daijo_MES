@@ -53,25 +53,25 @@ new #[Layout('layouts.guest')] class extends Component {
 }; ?>
 
 <div x-data="{ isOperator: false, selectedUserEmail: '', selectedUserPassword: '' }">
-    <h1 class="text-2xl font-bold text-center mb-6">Daijo MES</h1>
+    <h1 class="text-xl sm:text-2xl font-bold text-center mb-4 sm:mb-6">Daijo MES</h1>
 
-    <div class="flex justify-center mb-6" x-data="{ loginType: @entangle('loginType') }">
+    <div class="grid grid-cols-2 gap-2 sm:gap-3 mb-5 sm:mb-6" x-data="{ loginType: @entangle('loginType') }">
         <!-- Moulding Button -->
-        <button wire:click="setLoginType('moulding')"
-            class="px-6 py-2 mx-2 font-bold rounded-lg focus:outline-none transition-all"
+        <button type="button" wire:click="setLoginType('moulding')"
+            class="w-full px-3 py-2.5 sm:px-4 text-sm sm:text-base font-semibold rounded-lg focus:outline-none transition-all text-center"
             :class="{
-                'bg-blue-500 text-white': loginType === 'moulding',
-                'bg-gray-300 text-gray-700': loginType !== 'moulding'
+                'bg-blue-500 text-white shadow-sm': loginType === 'moulding',
+                'bg-gray-200 text-gray-700 hover:bg-gray-300': loginType !== 'moulding'
             }">
             Moulding Login
         </button>
 
         <!-- Production Button -->
-        <button wire:click="setLoginType('production')"
-            class="px-6 py-2 mx-2 font-bold rounded-lg focus:outline-none transition-all"
+        <button type="button" wire:click="setLoginType('production')"
+            class="w-full px-3 py-2.5 sm:px-4 text-sm sm:text-base font-semibold rounded-lg focus:outline-none transition-all text-center"
             :class="{
-                'bg-blue-500 text-white': loginType === 'production',
-                'bg-gray-300 text-gray-700': loginType !== 'production'
+                'bg-blue-500 text-white shadow-sm': loginType === 'production',
+                'bg-gray-200 text-gray-700 hover:bg-gray-300': loginType !== 'production'
             }">
             Production Login
         </button>
@@ -84,7 +84,7 @@ new #[Layout('layouts.guest')] class extends Component {
             <!-- Email Address -->
             <div>
                 <x-input-label for="email" :value="__('Email')" />
-                <x-text-input wire:model="form.email" id="email" class="block mt-1 w-full" type="email"
+                <x-text-input wire:model="form.email" id="email" class="block mt-1 w-full text-base sm:text-sm" type="email"
                     name="email" required autofocus autocomplete="username" />
                 <x-input-error :messages="$errors->get('form.email')" class="mt-2" />
             </div>
@@ -92,7 +92,7 @@ new #[Layout('layouts.guest')] class extends Component {
             <!-- Password -->
             <div class="mt-4">
                 <x-input-label for="password" :value="__('Password')" />
-                <x-text-input wire:model="form.password" id="password" class="block mt-1 w-full" type="password"
+                <x-text-input wire:model="form.password" id="password" class="block mt-1 w-full text-base sm:text-sm" type="password"
                     name="password" required autocomplete="current-password" />
                 <x-input-error :messages="$errors->get('form.password')" class="mt-2" />
             </div>
@@ -106,7 +106,7 @@ new #[Layout('layouts.guest')] class extends Component {
                 </label>
             </div>
 
-            <div class="flex items-center justify-end mt-4">
+            <div class="flex items-center justify-end mt-6">
                 {{-- @if (Route::has('password.request'))
                     <a class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
                         href="{{ route('password.request') }}" wire:navigate>
@@ -114,7 +114,7 @@ new #[Layout('layouts.guest')] class extends Component {
                     </a>
                 @endif --}}
 
-                <x-primary-button class="ms-3">
+                <x-primary-button class="w-full sm:w-auto justify-center py-2.5 sm:py-2">
                     {{ __('Log in') }}
                 </x-primary-button>
             </div>
@@ -145,7 +145,7 @@ new #[Layout('layouts.guest')] class extends Component {
                         selectedUserPassword = $event.target.options[$event.target.selectedIndex].dataset.name;
                         $wire.set('form.email', selectedUserEmail);
                         $wire.set('form.password', selectedUserPassword);"
-                    class="block mt-1 w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm"
+                    class="block mt-1 w-full text-base sm:text-sm border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm"
                     name="user">
                     <option value="">-- Select a machine --</option>
                     @foreach ($users as $user)
@@ -161,7 +161,7 @@ new #[Layout('layouts.guest')] class extends Component {
             <!-- Email Address (Hidden when operator mode is active) -->
             <div class="mt-4" x-show="!isOperator">
                 <x-input-label for="email" :value="__('Email')" />
-                <x-text-input wire:model.defer="form.email" id="email" class="block mt-1 w-full" type="email"
+                <x-text-input wire:model.defer="form.email" id="email" class="block mt-1 w-full text-base sm:text-sm" type="email"
                     name="email" x-bind:required="!isOperator" autofocus autocomplete="username" />
                 <x-input-error :messages="$errors->get('form.email')" class="mt-2" />
             </div>
@@ -169,7 +169,7 @@ new #[Layout('layouts.guest')] class extends Component {
             <!-- Password (Hidden when operator mode is active) -->
             <div class="mt-4" x-show="!isOperator">
                 <x-input-label for="password" :value="__('Password')" />
-                <x-text-input wire:model.defer="form.password" id="password" class="block mt-1 w-full" type="password"
+                <x-text-input wire:model.defer="form.password" id="password" class="block mt-1 w-full text-base sm:text-sm" type="password"
                     name="password" x-bind:required="!isOperator" autocomplete="current-password" />
                 <x-input-error :messages="$errors->get('form.password')" class="mt-2" />
             </div>
@@ -182,8 +182,8 @@ new #[Layout('layouts.guest')] class extends Component {
                 </div>
             </template>
 
-            <div class="flex items-center justify-end mt-4">
-                <x-primary-button class="ms-3">
+            <div class="flex items-center justify-end mt-6">
+                <x-primary-button class="w-full sm:w-auto justify-center py-2.5 sm:py-2">
                     {{ __('Log in') }}
                 </x-primary-button>
             </div>
