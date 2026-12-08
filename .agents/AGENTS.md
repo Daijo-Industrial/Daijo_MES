@@ -100,21 +100,21 @@ Setiap kali menjalankan pengujian dan mencapai status 100% checks pass:
 
 ### Domain Modules Reference
 Detailed architectural specifications, schemas, workflows, and business rules are maintained in dedicated module docs:
-- **Architecture Overview**: [overview.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/overview.md)
-- **Second Process**: [second-process.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/second-process.md) — 4-tab workflow, checker->leader->pqc->spv signatures, input/output reconciliation.
-- **Master List & Customers**: [master-list-customers.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/master-list-customers.md) — Customer resolution hierarchy, manager livewire view.
-- **Quality Inspections**: [quality-inspections.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/quality-inspections.md) — First Piece Inspection gate & IPQC sample logs.
-- **Work Orders & Assembly**: [work-orders-assembly.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/work-orders-assembly.md) — Dispatching, barcode box printing, packaging tracking.
-- **SAP ERP Gateway**: [sap-gateway.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/sap-gateway.md) — Atomic lock token cache, receipt pushes, spk:sync, receipt monitor.
-- **Production Dashboard**: [production-dashboard.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/production-dashboard.md) — Shift half-day toggles, Karawang vs KBN adjuster restrictions, NG breakdown.
-- **Store Out & Delivery**: [store-out-delivery.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/store-out-delivery.md) — Composite indexes, DO scan tracking, CSV export.
-- **WMS Pallet & Recap**: [wms-pallet-recap.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/wms-pallet-recap.md) — 07:30 cutoff, atomic pallet locks, daily delivery recap, putaway scan.
-- **WMS Multi-Warehouse Rack Mapping**: [wms-rack-mapping.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/wms-rack-mapping.md) — 2D factory layouts (GUB, GUA, J06), shortest path pick algorithm.
-- **Master BOM**: [master-bom.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/master-bom.md) — Staging vs production dual tables, dummy SAP headers, PE verification, material type overrides.
-- **PPIC Scheduling**: [ppic-schedule.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/ppic-schedule.md) — Single daily schedule, DIC generator, integer shift distribution, machine job sync.
-- **SPK BOM Changes**: [spk-bom-changes.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/spk-bom-changes.md) — Leaf material enforcement, staging draft batch updates to SAP.
-- **Access Management (RBAC)**: [access-management.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/access-management.md) — 4 pillars (Users, Roles, Permissions, Matrix), consolidated feature permissions, plant access middleware.
-- **Material Warehouse & FIFO**: [material-warehouse.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/material-warehouse.md) — Daily audit, temporary transit area, reconstructed historical FIFO forensic audit.
+- **Architecture Overview**: [overview.md](../docs/architecture/overview.md)
+- **Second Process**: [second-process.md](../docs/architecture/modules/second-process.md) — 4-tab workflow, checker->leader->pqc->spv signatures, input/output reconciliation.
+- **Master List & Customers**: [master-list-customers.md](../docs/architecture/modules/master-list-customers.md) — Customer resolution hierarchy, manager livewire view.
+- **Quality Inspections**: [quality-inspections.md](../docs/architecture/modules/quality-inspections.md) — First Piece Inspection gate & IPQC sample logs.
+- **Work Orders & Assembly**: [work-orders-assembly.md](../docs/architecture/modules/work-orders-assembly.md) — Dispatching, barcode box printing, packaging tracking.
+- **SAP ERP Gateway**: [sap-gateway.md](../docs/architecture/modules/sap-gateway.md) — Atomic lock token cache, receipt pushes, spk:sync, receipt monitor.
+- **Production Dashboard**: [production-dashboard.md](../docs/architecture/modules/production-dashboard.md) — Shift half-day toggles, Karawang vs KBN adjuster restrictions, NG breakdown.
+- **Store Out & Delivery**: [store-out-delivery.md](../docs/architecture/modules/store-out-delivery.md) — Composite indexes, DO scan tracking, CSV export.
+- **WMS Pallet & Recap**: [wms-pallet-recap.md](../docs/architecture/modules/wms-pallet-recap.md) — 07:30 cutoff, atomic pallet locks, daily delivery recap, putaway scan.
+- **WMS Multi-Warehouse Rack Mapping**: [wms-rack-mapping.md](../docs/architecture/modules/wms-rack-mapping.md) — 2D factory layouts (GUB, GUA, J06), shortest path pick algorithm.
+- **Master BOM**: [master-bom.md](../docs/architecture/modules/master-bom.md) — Staging vs production dual tables, dummy SAP headers, PE verification, material type overrides.
+- **PPIC Scheduling**: [ppic-schedule.md](../docs/architecture/modules/ppic-schedule.md) — Single daily schedule, DIC generator, integer shift distribution, machine job sync.
+- **SPK BOM Changes**: [spk-bom-changes.md](../docs/architecture/modules/spk-bom-changes.md) — Leaf material enforcement, staging draft batch updates to SAP.
+- **Access Management (RBAC)**: [access-management.md](../docs/architecture/modules/access-management.md) — 4 pillars (Users, Roles, Permissions, Matrix), consolidated feature permissions, plant access middleware.
+- **Material Warehouse & FIFO**: [material-warehouse.md](../docs/architecture/modules/material-warehouse.md) — Daily audit, temporary transit area, reconstructed historical FIFO forensic audit.
 
 ---
 
@@ -128,3 +128,4 @@ Detailed architectural specifications, schemas, workflows, and business rules ar
 ## Continuous Knowledge Maintenance
 - **Domain Updates**: When adding or updating domain features, schema changes, or business rules, update the corresponding document under `docs/architecture/modules/` rather than bloating this root rule file.
 - **Maintain High-Signal Rules**: Keep `.agents/AGENTS.md` strictly focused on cross-cutting invariants, decision ladders, and essential development guidelines to prevent prompt truncation and maintain 100% rule compliance.
+- **Portable Repo-Relative Links**: Never write machine-specific absolute paths (e.g., `file:///home/...`) into repository rules or documentation; always use repo-relative paths.
