@@ -242,7 +242,8 @@
                 });
             });
 
-            const dailyItemCodes = @json($dailyItemCodes);
+            let dailyItemCodes = @json($dailyItemCodes);
+            const initialMonth = @json($selectedMonth);
             const userList =
                 @json($users); // Assuming you have a list of users passed in from your Laravel controller
 
@@ -255,30 +256,73 @@
                 const eventList = document.getElementById("event-list");
                 const userSearchInput = document.getElementById("user-search");
 
-                let currentDate = new Date();
+                const [initYear, initMonth] = initialMonth.split('-').map(Number);
+                let currentDate = new Date(initYear, initMonth - 1, 1);
+                let loadedMonth = initialMonth;
                 let selectedDate = null;
                 let events = {};
                 let filteredEvents = {};
 
                 // Process events to group by user
-                dailyItemCodes.forEach(item => {
-                    const eventDate = item.schedule_date;
-                    if (!events[eventDate]) {
-                        events[eventDate] = {};
-                    }
-                    const matchedUser = item.user_id != null
-                        ? userList.find(user => Number(user.id) === Number(item.user_id))
-                        : undefined;
-                    const userName = matchedUser?.name ?? (item.user_id ? `Unknown Machine (#${item.user_id})` : 'Unassigned');
-                    if (!events[eventDate][userName]) {
-                        events[eventDate][userName] = [];
-                    }
-                    events[eventDate][userName].push({
-                        time: item.start_time + ' - ' + item.end_time,
-                        title: item.item_code + ' (Shift ' + item.shift + ')',
-                        id: item.id
+                function buildEvents(items) {
+                    events = {};
+                    items.forEach(item => {
+                        const eventDate = item.schedule_date;
+                        if (!events[eventDate]) {
+                            events[eventDate] = {};
+                        }
+                        const matchedUser = item.user_id != null
+                            ? userList.find(user => Number(user.id) === Number(item.user_id))
+                            : undefined;
+                        const userName = matchedUser?.name ?? (item.user_id ? `Unknown Machine (#${item.user_id})` : 'Unassigned');
+                        if (!events[eventDate][userName]) {
+                            events[eventDate][userName] = [];
+                        }
+                        events[eventDate][userName].push({
+                            time: item.start_time + ' - ' + item.end_time,
+                            title: item.item_code + ' (Shift ' + item.shift + ')',
+                            id: item.id
+                        });
                     });
-                });
+                }
+
+                function formatYearMonth(date) {
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    return `${year}-${month}`;
+                }
+
+                async function loadMonth(date) {
+                    const ym = formatYearMonth(date);
+                    currentDate = new Date(date.getFullYear(), date.getMonth(), 1);
+
+                    if (ym === loadedMonth) {
+                        populateCalendar(currentDate);
+                        return;
+                    }
+
+                    try {
+                        const response = await fetch(`{{ route('daily-item-code.index') }}?month=${encodeURIComponent(ym)}`, {
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
+                        if (!response.ok) {
+                            throw new Error(`Failed to fetch daily item codes for ${ym}`);
+                        }
+                        const data = await response.json();
+                        dailyItemCodes = data.dailyItemCodes || [];
+                        buildEvents(dailyItemCodes);
+                        loadedMonth = ym;
+                    } catch (error) {
+                        console.error('Error loading month:', error);
+                    }
+
+                    populateCalendar(currentDate);
+                }
+
+                buildEvents(dailyItemCodes);
 
                 // Populate the calendar and handle user interaction
                 function populateCalendar(date) {
@@ -385,8 +429,7 @@
 
                 // Re-populate the calendar and update button state when Today is clicked
                 document.getElementById("today-btn").addEventListener("click", function() {
-                    currentDate = new Date();
-                    populateCalendar(currentDate);
+                    loadMonth(new Date());
                 });
 
                 // Show events for the selected date and group by user
@@ -534,18 +577,11 @@
                 });
 
                 document.getElementById("prev-month-btn").addEventListener("click", function() {
-                    currentDate.setMonth(currentDate.getMonth() - 1);
-                    populateCalendar(currentDate);
+                    loadMonth(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
                 });
 
                 document.getElementById("next-month-btn").addEventListener("click", function() {
-                    currentDate.setMonth(currentDate.getMonth() + 1);
-                    populateCalendar(currentDate);
-                });
-
-                document.getElementById("today-btn").addEventListener("click", function() {
-                    currentDate = new Date();
-                    populateCalendar(currentDate);
+                    loadMonth(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
                 });
 
                 document.getElementById("close-edit-modal").addEventListener("click", function() {
@@ -601,9 +637,9 @@
                         onChange: function(selectedDates, dateStr) {
                             // Update the calendar based on the selected month and year
                             const [year, month] = dateStr.split("-");
-                            currentDate = new Date(year, month - 1, 1);
-                            populateCalendar(currentDate);
-                            updateSelectedMonthYear(currentDate);
+                            const targetDate = new Date(year, month - 1, 1);
+                            loadMonth(targetDate);
+                            updateSelectedMonthYear(targetDate);
                         }
                     }).open(); // Automatically open the picker when button is clicked
                 });
