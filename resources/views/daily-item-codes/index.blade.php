@@ -266,7 +266,10 @@
                     if (!events[eventDate]) {
                         events[eventDate] = {};
                     }
-                    const userName = userList.find(user => user.id === item.user_id).name;
+                    const matchedUser = item.user_id != null
+                        ? userList.find(user => Number(user.id) === Number(item.user_id))
+                        : undefined;
+                    const userName = matchedUser?.name ?? (item.user_id ? `Unknown Machine (#${item.user_id})` : 'Unassigned');
                     if (!events[eventDate][userName]) {
                         events[eventDate][userName] = [];
                     }
