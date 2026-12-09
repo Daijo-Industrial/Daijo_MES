@@ -1841,27 +1841,24 @@
                     </div>
                     <div id="ajaxAlert" class="hidden p-4 rounded-lg mb-4 text-sm font-medium border shadow-sm transition-all duration-300"></div>
                     <form id="scanForm" action="{{ route('process.productionbarcode') }}" method="POST"
-                        class="space-y-3" x-data="autoSubmitForm()" >
+                        class="space-y-3">
                         @csrf
                         <input type="hidden" id="uniqueData" name="uniqueData"
                             value="{{ json_encode($itemCollections) }}" />
                         <input type="hidden" id="datas" name="datas" value="{{ json_encode($datas) }}" />
                         <input type="hidden" id="activedic" name="activedic" value="{{ $activeDIC }}" />
                         <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}" />
-                        <input type="hidden" id="nik" name="nik" />
+                        <input type="hidden" name="nik" />
                         <input type="hidden" id="pic_2" name="pic_2" />
                         <input type="hidden" id="pic_3" name="pic_3" />
 
                         <div>
                             <label for="scan_barcode_input">Barcode</label>
-                            <input type="text" id="scan_barcode_input" x-ref="barcode"
+                            <input type="text" id="scan_barcode_input"
                                 autocomplete="off" autocapitalize="off" spellcheck="false"
                                 class="w-full rounded-md border border-gray-300 shadow-sm"
-                                placeholder="Scan barcode di sini"
-                                x-on:keydown="captureBarcode($event)"
-                                x-on:paste.prevent="submitBarcode($event.clipboardData.getData('text'))"
-                                x-on:blur="$el.value = ''" />
-                            <p x-show="scanError" x-text="scanError" class="mt-1 text-sm text-red-700" role="alert"></p>
+                                placeholder="Scan barcode di sini" />
+                            <p id="scan_barcode_error" hidden class="mt-1 text-sm text-red-700" role="alert"></p>
                         </div>
 
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -2566,19 +2563,79 @@
                 });
             });
 
-            // AJAX barcode scan handler
-            $('#scanForm').on('submit', function (e) {
+            const scanForm = document.getElementById('scanForm');
+            const barcodeInput = document.getElementById('scan_barcode_input');
+            const barcodeError = document.getElementById('scan_barcode_error');
+
+            let scanTimer;
+            let isSubmitting = false;
+
+            if (scanForm && barcodeInput && barcodeError) {
+                function submitBarcode(raw) {
+                    clearTimeout(scanTimer);
+                    if (isSubmitting || !raw.trim()) return;
+
+                    barcodeInput.value = '';
+                    const fields = parseOperatorBarcode(raw);
+                    if (!fields) {
+                        barcodeError.textContent = 'Barcode tidak lengkap atau formatnya salah. Scan ulang.';
+                        barcodeError.hidden = false;
+                        return;
+                    }
+
+                    for (const [name, value] of Object.entries(fields)) {
+                        scanForm.elements.namedItem(name).value = value;
+                    }
+
+                    // Use the same submit path as the operator's Scan button.
+                    scanForm.querySelector('button[type="submit"]').click();
+                }
+
+                function scheduleBarcodeSubmit() {
+                    clearTimeout(scanTimer);
+                    if (!isSubmitting && barcodeInput.value.trim()) {
+                        scanTimer = setTimeout(() => submitBarcode(barcodeInput.value), 400);
+                    }
+                }
+
+                barcodeInput.addEventListener('input', scheduleBarcodeSubmit);
+                barcodeInput.addEventListener('blur', () => {
+                    clearTimeout(scanTimer);
+                    barcodeInput.value = '';
+                });
+                barcodeInput.addEventListener('paste', event => {
+                    event.preventDefault();
+                    submitBarcode(event.clipboardData.getData('text'));
+                });
+                barcodeInput.addEventListener('keydown', event => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        submitBarcode(barcodeInput.value);
+                    } else if (event.key === 'Escape') {
+                        clearTimeout(scanTimer);
+                        barcodeInput.value = '';
+                        barcodeError.hidden = true;
+                    } else if (isSubmitting && event.key.length === 1) {
+                        event.preventDefault();
+                    } else if (event.key === 'Tab' && !event.shiftKey && barcodeInput.value !== '') {
+                        event.preventDefault();
+                        barcodeInput.value += '\t';
+                        scheduleBarcodeSubmit();
+                    }
+                });
+
+            }
+
+            $(scanForm).on('submit', function (e) {
                 e.preventDefault();
+                if (isSubmitting) return;
 
-                const scanState = Alpine.$data(this);
-                const barcodeInput = this.querySelector('#scan_barcode_input');
-                if (scanState.isSubmitting) return;
-
-                scanState.isSubmitting = true;
-                scanState.scanError = '';
-                this.elements.nik.value = localStorage.getItem('nik') || '';
-                this.elements.pic_2.value = localStorage.getItem('operator_name_2') || '';
-                this.elements.pic_3.value = localStorage.getItem('operator_name_3') || '';
+                clearTimeout(scanTimer);
+                barcodeError.hidden = true;
+                this.elements.namedItem('nik').value = localStorage.getItem('nik') || '';
+                this.elements.namedItem('pic_2').value = localStorage.getItem('operator_name_2') || '';
+                this.elements.namedItem('pic_3').value = localStorage.getItem('operator_name_3') || '';
+                isSubmitting = true;
 
                 // Capture input values before clearing
                 const inputSpk = $('#spk_code').val()?.trim() || '';
@@ -2607,7 +2664,7 @@
                         // Update badge label terakhir
                         $('#lastScannedLabelNumber').text('#' + labelNo);
                         $('#lastScannedSubMeta').text('(SPK: ' + spkNo + ' | ' + qtyNo + ' pcs)').removeClass('hidden');
-                        
+
                         // Efek highlight pada badge
                         const $badgeContainer = $('#lastScannedBadgeContainer');
                         $badgeContainer.addClass('ring-2 ring-green-400 bg-green-50');
@@ -2770,7 +2827,7 @@
                         }, 15000);
                     },
                     complete: function () {
-                        scanState.isSubmitting = false;
+                        isSubmitting = false;
                         barcodeInput.value = '';
                     }
                 });
@@ -3660,51 +3717,21 @@
                 };
             }
 
-            function autoSubmitForm() {
+            function parseOperatorBarcode(raw) {
+                const fields = raw.trim().split(/\s+/);
+                if (fields.length === 5 && fields[4] === 'TRIAL') fields.pop();
+
+                const [spk, quantity, warehouse, label] = fields;
+                if (fields.length !== 4 || !spk || !/^[1-9]\d*$/.test(quantity)
+                    || !warehouse || !/^[1-9]\d{0,5}$/.test(label) || /(\d)\1{4,}/.test(label)) {
+                    return null;
+                }
+
                 return {
-                    isSubmitting: false,
-                    scanError: '',
-
-                    captureBarcode(event) {
-                        const input = event.currentTarget;
-                        if (this.isSubmitting) {
-                            if (event.key !== 'Tab') event.preventDefault();
-                            return;
-                        }
-
-                        if (event.key === 'Escape') {
-                            input.value = '';
-                            this.scanError = '';
-                        } else if (event.key === 'Tab' && !event.shiftKey && input.value !== '') {
-                            event.preventDefault();
-                            input.value += '\t';
-                        } else if (event.key === 'Enter') {
-                            event.preventDefault();
-                            this.submitBarcode(input.value);
-                        }
-                    },
-
-                    submitBarcode(raw) {
-                        if (this.isSubmitting) return;
-
-                        this.$refs.barcode.value = '';
-                        const fields = raw.replace(/[\r\n]+$/, '').split('\t').map(value => value.trim());
-                        if (fields.length === 5 && fields[4] === 'TRIAL') fields.pop();
-
-                        const [spk, quantity, warehouse, label] = fields;
-                        if (fields.length !== 4 || !spk || !/^[1-9]\d*$/.test(quantity)
-                            || !warehouse || !/^[1-9]\d{0,5}$/.test(label) || /(\d)\1{4,}/.test(label)) {
-                            this.scanError = 'Barcode tidak lengkap atau formatnya salah. Scan ulang.';
-                            return;
-                        }
-
-                        const form = this.$refs.barcode.form;
-                        form.elements.spk_code_auto.value = spk;
-                        form.elements.quantity_auto.value = quantity;
-                        form.elements.warehouse_auto.value = warehouse;
-                        form.elements.label_auto.value = label;
-                        form.requestSubmit();
-                    },
+                    spk_code_auto: spk,
+                    quantity_auto: quantity,
+                    warehouse_auto: warehouse,
+                    label_auto: label,
                 };
             }
 
