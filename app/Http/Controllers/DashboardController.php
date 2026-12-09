@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AdjustMachineLog;
 use App\Models\AdjustMachineNgDetail;
 use App\Models\ApiLog;
+use App\Models\CustomBarcodeLog;
 use App\Models\DailyItemCode;
 use App\Models\Delivery\sapInventoryFg;
 use App\Models\DicAccessoryLot;
@@ -19,18 +20,22 @@ use App\Models\ProductionNgType;
 use App\Models\ProductionOutputLog;
 use App\Models\ProductionReport;
 use App\Models\ProductionScannedData;
+use App\Models\QcTransferLog;
 use App\Models\RepairMachineLog;
 use App\Models\SpkMaster;
 use App\Models\User;
+use App\Models\WmsPalletFormDetail;
 use Carbon\Carbon;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\Label\Label;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Milon\Barcode\DNS1D;
 
 class DashboardController extends Controller
@@ -1107,7 +1112,7 @@ class DashboardController extends Controller
         $request->validate([
             'spk_code_auto' => 'required|string',
             'warehouse_auto' => 'required|string',
-            'quantity_auto' => 'required|integer',
+            'quantity_auto' => 'required|integer|min:1',
             'label_auto' => 'required|string',
         ]);
 
@@ -1179,6 +1184,33 @@ class DashboardController extends Controller
             }
 
             return redirect()->back()->withErrors(['error' => $errMsg]);
+        }
+
+        $warehouse = strtoupper(trim($warehouse));
+
+        // Legacy labels may use defaults from the print forms. Custom warehouses
+        // are accepted when the SPK or the matching print range authorizes them.
+        $knownWarehouse = in_array($warehouse, ['FFI', 'KRFFI', 'WFI', 'FG', 'RM'], true)
+            || $warehouse === strtoupper(trim((string) $existingSpk->warehouse))
+            || CustomBarcodeLog::where('spk_number', $spk_code)
+                ->where('warehouse', $warehouse)
+                ->where('start_label', '<=', (int) $label)
+                ->where('end_label', '>=', (int) $label)
+                ->exists();
+
+        if (! $knownWarehouse) {
+            $message = "Warehouse '{$warehouse}' tidak valid untuk SPK ini. Harap scan ulang.";
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'status' => 'invalid_warehouse',
+                    'label' => $label,
+                    'spk_code' => $spk_code,
+                    'message' => $message,
+                ], 422);
+            }
+
+            return back()->withErrors(['error' => $message]);
         }
 
         try {
@@ -2104,6 +2136,113 @@ class DashboardController extends Controller
 
         // Redirect to dashboard
         return redirect()->route('dashboard');
+    }
+
+    public function updateScanData(Request $request, int $scan)
+    {
+        abort_unless($request->user()->hasRole('OPERATOR'), 403);
+        $machine = $this->resolveTargetMachineUser($request);
+        $data = $request->validateWithBag('scanEdit', [
+            'label' => ['required_without:quantity', 'regex:/^[1-9][0-9]{0,5}$/'],
+            'quantity' => ['required_without:label', 'integer', 'min:1', 'max:2147483647'],
+        ]);
+
+        try {
+            $changes = DB::transaction(function () use ($scan, $machine, $data) {
+                $record = ProductionScannedData::whereHas('dailyItemCode', fn ($query) => $query->where('user_id', $machine->id))
+                    ->lockForUpdate()
+                    ->findOrFail($scan);
+
+                $newQuantity = (int) ($data['quantity'] ?? $record->quantity);
+                $newLabel = (string) ($data['label'] ?? $record->label);
+                $quantityChanged = $newQuantity !== $record->quantity;
+                if (! $quantityChanged && $newLabel === (string) $record->label) {
+                    return [];
+                }
+
+                if ($quantityChanged && ($record->processed || $record->summary_id !== null)) {
+                    throw ValidationException::withMessages([
+                        'quantity' => 'Quantity sudah masuk ringkasan produksi. Koreksi quantity harus direkonsiliasi lewat alur SAP.',
+                    ]);
+                }
+
+                if (! $record->is_pending
+                    || QcTransferLog::where('scanned_data_id', $record->id)->exists()
+                    || WmsPalletFormDetail::where('spk_no', $record->spk_code)->where('label', $record->label)->exists()) {
+                    throw ValidationException::withMessages([
+                        'label' => 'Box sudah dipakai di proses QC, Store, atau pallet. Koreksi dari proses terkait.',
+                    ]);
+                }
+
+                if ($newLabel !== (string) $record->label
+                    && ProductionScannedData::where('spk_code', $record->spk_code)->where('label', $newLabel)->exists()) {
+                    throw ValidationException::withMessages(['label' => 'Label ini sudah dipakai pada SPK yang sama.']);
+                }
+
+                $before = $record->only(['label', 'quantity']);
+                $record->update(['label' => $newLabel, 'quantity' => $newQuantity]);
+
+                if ($quantityChanged) {
+                    $this->refreshCorrectedScanHourlyActual($record);
+                }
+
+                return ['before' => $before, 'after' => $record->only(['label', 'quantity'])];
+            }, 3);
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors(), 'scanEdit');
+        } catch (UniqueConstraintViolationException) {
+            return back()->withErrors(['label' => 'Label ini sudah dipakai pada SPK yang sama.'], 'scanEdit');
+        }
+
+        if ($changes !== []) {
+            logger()->info('Production scan corrected', [
+                'scan_id' => $scan,
+                'user_id' => $request->user()->id,
+                ...$changes,
+            ]);
+        }
+
+        return back()->with('scan_edit_success', $changes === [] ? 'Tidak ada perubahan.' : 'Data scan diperbarui.');
+    }
+
+    private function refreshCorrectedScanHourlyActual(ProductionScannedData $scan): void
+    {
+        $time = $scan->created_at->copy()->timezone('Asia/Jakarta');
+        $clock = $time->format('H:i:s');
+        $hourly = HourlyRemark::where('dic_id', $scan->dic_id)
+            ->where(function ($query) use ($clock) {
+                $query->where(fn ($slot) => $slot->whereColumn('end_time', '>', 'start_time')
+                    ->where('start_time', '<=', $clock)->where('end_time', '>', $clock))
+                    ->orWhere(fn ($slot) => $slot->whereColumn('end_time', '<', 'start_time')
+                        ->where(fn ($range) => $range->where('start_time', '<=', $clock)->orWhere('end_time', '>', $clock)));
+            })
+            ->lockForUpdate()
+            ->first();
+
+        if (! $hourly) {
+            return;
+        }
+
+        $start = $time->copy()->setTimeFromTimeString($hourly->start_time);
+        if ($start->gt($time)) {
+            $start->subDay();
+        }
+
+        $end = $start->copy()->setTimeFromTimeString($hourly->end_time);
+        if ($end->lte($start)) {
+            $end->addDay();
+        }
+
+        $localDateTime = $this->convertTzSql();
+        $actual = (int) ProductionScannedData::where('dic_id', $scan->dic_id)
+            ->whereRaw("{$localDateTime} >= ?", [$start->toDateTimeString()])
+            ->whereRaw("{$localDateTime} < ?", [$end->toDateTimeString()])
+            ->sum('quantity');
+
+        $hourly->update([
+            'actual' => $actual,
+            'is_achieve' => $hourly->target > 0 && ($hourly->actual_production ?? $actual) >= $hourly->target,
+        ]);
     }
 
     //route untuk delete scan data operator

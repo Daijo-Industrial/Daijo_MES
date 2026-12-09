@@ -149,6 +149,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/verify-nik-password', [DashboardController::class, 'verifyNIKPassword'])->name('verify.nik.password');
     Route::post('/verify-nik-mould-change', [DashboardController::class, 'verifyNik'])->name('verify.nik');
     Route::post('/hourly-remarks/{id}/update-remark', [DashboardController::class, 'updateRemark']);
+    Route::patch('/spk-scan/{scan}', [DashboardController::class, 'updateScanData'])->name('spk-scan.update');
     Route::delete('/spk-scan/{id}', [DashboardController::class, 'deleteScanData'])->name('spk-scan.destroy');
     Route::put('/daily-item-codes/{id}/temporal-cycle-time', [DashboardController::class, 'updateCycleTime'])->name('daily-item-codes.updateCycleTime');
     Route::put('/daily-item-codes/{id}/material-lot', [DashboardController::class, 'updateMaterialLot'])->name('daily-item-codes.updateMaterialLot');
