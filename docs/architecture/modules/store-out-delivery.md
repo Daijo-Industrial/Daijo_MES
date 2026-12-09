@@ -17,6 +17,19 @@ Sub-second scan processing via composite database indexes on:
 
 ---
 
+## SO Data Import
+
+The import accepts Excel workbooks and delimited files, including SAP exports
+with an `.xls` extension that contain UTF-16 tab-separated text. Duplicate
+document and item pairs in one upload have their delivery quantities summed.
+
+The import updates open SOs by `doc_num` and `item_code` because `so_datas`
+has no `id` column. It inserts new pairs, skips finished or done rows, and
+preserves SOs absent from the upload. The upload timestamp is committed
+together with the imported rows.
+
+---
+
 ## Scanning Mechanics & Tracking DO (`/so/tracking`)
 - Frontend scanning features immediate Enter key handling, composite tab-delimited QR barcode parsing (`part\tspk\tqty\tlabel`), and rapid debouncing (150ms).
 - **Tracking SPK & Label DO (`so.tracking`)**:

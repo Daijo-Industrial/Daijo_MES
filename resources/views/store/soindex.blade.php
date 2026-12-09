@@ -1,4 +1,9 @@
 <x-app-layout>
+    @error('import_file')
+        <div class="mb-4 rounded-lg bg-red-100 p-4 text-sm text-red-700" role="alert">
+            {{ $message }}
+        </div>
+    @enderror
     @if (session('success'))
         <div
             class="flex items-center p-4 mb-4 text-sm text-green-700 bg-green-100 rounded-lg"

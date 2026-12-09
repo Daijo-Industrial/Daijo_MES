@@ -32,9 +32,8 @@ class SoImport extends DefaultValueBinder implements ToModel, WithCustomValueBin
         $itemCode = isset($row[3]) ? trim((string) $row[3]) : '';
 
         // Check if a record with the same doc_num and item_code already exists
-        $existingRecord = SoData::where('doc_num', $docNum)
-            ->where('item_code', $itemCode)
-            ->first();
+        $matchingRows = SoData::where('doc_num', $docNum)->where('item_code', $itemCode);
+        $existingRecord = (clone $matchingRows)->lockForUpdate()->first();
 
         $attributes = [
             'customer' => (string) $row[1],
@@ -54,8 +53,11 @@ class SoImport extends DefaultValueBinder implements ToModel, WithCustomValueBin
                 return null; // Skip already finished/done records
             }
 
-            // Upsert untouched records in-place instead of wiping old SOs
-            $existingRecord->update($attributes);
+            // The SO table has no id column, so update by document and item.
+            $matchingRows
+                ->where(fn ($query) => $query->where('is_finish', 0)->orWhereNull('is_finish'))
+                ->where(fn ($query) => $query->where('is_done', 0)->orWhereNull('is_done'))
+                ->update($attributes);
 
             return null;
         }
