@@ -2568,11 +2568,13 @@
             const barcodeError = document.getElementById('scan_barcode_error');
 
             let scanTimer;
+            let manualScanTimer;
             let isSubmitting = false;
 
             if (scanForm && barcodeInput && barcodeError) {
                 function submitBarcode(raw) {
                     clearTimeout(scanTimer);
+                    clearTimeout(manualScanTimer);
                     if (isSubmitting || !raw.trim()) return;
 
                     barcodeInput.value = '';
@@ -2593,9 +2595,27 @@
 
                 function scheduleBarcodeSubmit() {
                     clearTimeout(scanTimer);
+                    clearTimeout(manualScanTimer);
                     if (!isSubmitting && barcodeInput.value.trim()) {
                         scanTimer = setTimeout(() => submitBarcode(barcodeInput.value), 400);
                     }
+                }
+
+                const manualFields = ['spk_code_auto', 'quantity_auto', 'warehouse_auto', 'label_auto']
+                    .map(name => scanForm.elements.namedItem(name));
+
+                for (const field of manualFields) {
+                    field.addEventListener('input', () => {
+                        clearTimeout(manualScanTimer);
+                        if (isSubmitting) return;
+
+                        manualScanTimer = setTimeout(() => {
+                            if (!isSubmitting && !barcodeInput.value.trim()
+                                && manualFields.every(input => input.value.trim() && input.validity.valid)) {
+                                scanForm.querySelector('button[type="submit"]').click();
+                            }
+                        }, 2500);
+                    });
                 }
 
                 barcodeInput.addEventListener('input', scheduleBarcodeSubmit);
@@ -2631,6 +2651,7 @@
                 if (isSubmitting) return;
 
                 clearTimeout(scanTimer);
+                clearTimeout(manualScanTimer);
                 barcodeError.hidden = true;
                 this.elements.namedItem('nik').value = localStorage.getItem('nik') || '';
                 this.elements.namedItem('pic_2').value = localStorage.getItem('operator_name_2') || '';
