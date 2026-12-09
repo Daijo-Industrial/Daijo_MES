@@ -1360,8 +1360,18 @@
                         </div>
 
 
-                            <dialog id="detailDataModal" class="p-6 rounded-lg w-11/12 max-w-4xl">
-                                <h3 class="text-xl font-semibold mb-4">Detail Data Scan SPK</h3>
+                            <dialog id="detailDataModal" class="p-6 rounded-lg w-11/12 max-w-4xl"
+                                @if (session('scan_edit_success') || $errors->getBag('scanEdit')->any())
+                                    x-data x-init="$nextTick(() => $el.showModal())"
+                                @endif>
+                                @if (session('scan_edit_success'))
+                                    <p class="mb-3 rounded bg-green-50 p-2 text-sm text-green-800" role="status">{{ session('scan_edit_success') }}</p>
+                                @endif
+                                @foreach ($errors->getBag('scanEdit')->all() as $message)
+                                    <p class="mb-3 rounded bg-red-50 p-2 text-sm text-red-800" role="alert">{{ $message }}</p>
+                                @endforeach
+                                <h3 class="text-xl font-semibold">Detail Data Scan SPK</h3>
+                                <p class="mb-4 text-sm text-slate-600">Double-click pada nilai bergaris bawah untuk edit. Enter untuk simpan, Esc untuk batal.</p>
                                 <table class="w-full border-collapse border border-gray-300 text-left text-sm">
                                     <thead>
                                         <tr class="bg-gray-100">
@@ -1380,14 +1390,50 @@
                                     </thead>
                                     <tbody id="detailDataModalTbody">
                                         @forelse ($spkData as $scan)
+                                            @php
+                                                $canEditQuantity = ! $scan->processed && $scan->summary_id === null;
+                                            @endphp
                                             <tr>
                                                 <td class="border border-gray-300 px-3 py-1">{{ $scan->id }}</td>
                                                 <td class="border border-gray-300 px-3 py-1">{{ $scan->spk_code }}</td>
                                                 <td class="border border-gray-300 px-3 py-1">{{ $scan->dic_id }}</td>
                                                 <td class="border border-gray-300 px-3 py-1">{{ $scan->item_code }}</td>
                                                 <td class="border border-gray-300 px-3 py-1">{{ $scan->warehouse }}</td>
-                                                <td class="border border-gray-300 px-3 py-1">{{ $scan->quantity }}</td>
-                                                <td class="border border-gray-300 px-3 py-1">{{ $scan->label }}</td>
+                                                @foreach (['quantity' => 'Quantity', 'label' => 'Label'] as $field => $caption)
+                                                    <td class="border border-gray-300 px-3 py-1">
+                                                        @if ($field === 'quantity' && ! $canEditQuantity)
+                                                            <span title="Quantity sudah masuk ringkasan produksi">{{ $scan->quantity }}</span>
+                                                        @else
+                                                            <div x-data="{ editing: false }">
+                                                                <button type="button" x-ref="value" x-show="!editing"
+                                                                    x-on:dblclick="editing = true; $nextTick(() => { $refs.editor.focus(); $refs.editor.select(); })"
+                                                                    x-on:keydown.enter.prevent="editing = true; $nextTick(() => { $refs.editor.focus(); $refs.editor.select(); })"
+                                                                    x-on:keydown.space.prevent="editing = true; $nextTick(() => { $refs.editor.focus(); $refs.editor.select(); })"
+                                                                    aria-label="Edit {{ $caption }} scan {{ $scan->id }}"
+                                                                    title="Double-click untuk edit"
+                                                                    class="cursor-text rounded px-1 text-left underline decoration-dotted underline-offset-4 hover:bg-slate-100">
+                                                                    {{ $scan->{$field} }}
+                                                                </button>
+                                                                <form x-cloak x-show="editing" method="POST"
+                                                                    action="{{ route('spk-scan.update', $scan->id) }}">
+                                                                    @csrf
+                                                                    @method('PATCH')
+                                                                    <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}">
+                                                                    <input x-ref="editor" name="{{ $field }}" value="{{ $scan->{$field} }}"
+                                                                        @if ($field === 'quantity')
+                                                                            type="number" min="1" max="2147483647"
+                                                                        @else
+                                                                            type="text" inputmode="numeric" pattern="[1-9][0-9]{0,5}" maxlength="6"
+                                                                        @endif
+                                                                        required aria-label="{{ $caption }} scan {{ $scan->id }}"
+                                                                        x-on:keydown.enter.prevent="$el.form.requestSubmit()"
+                                                                        x-on:keydown.escape.stop.prevent="$el.form.reset(); editing = false; $nextTick(() => $refs.value.focus())"
+                                                                        class="w-20 rounded border-gray-300 p-1 text-sm">
+                                                                </form>
+                                                            </div>
+                                                        @endif
+                                                    </td>
+                                                @endforeach
                                                 <td class="border border-gray-300 px-3 py-1">{{ $scan->user }}</td>
                                                 <td class="border border-gray-300 px-3 py-1">{{ $scan->created_at->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') }}</td>
                                                 <td class="border border-gray-300 px-3 py-1 text-center">
@@ -1409,8 +1455,8 @@
                                                         <span class="text-gray-400 text-xs">—</span>
                                                     @endif
                                                 </td>
-                                                <td>
-                                                <form method="POST" action="{{ route('spk-scan.destroy', $scan->id) }}">
+                                                <td class="border border-gray-300 px-2 py-1">
+                                                    <form method="POST" action="{{ route('spk-scan.destroy', $scan->id) }}">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" onclick="return confirm('Yakin ingin hapus scan ini?')" class="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded text-xs">
@@ -1420,7 +1466,7 @@
                                                 </td>
                                             </tr>
                                         @empty
-                                            <tr><td colspan="10" class="text-center py-4">Tidak ada data scan.</td></tr>
+                                            <tr><td colspan="11" class="text-center py-4">Tidak ada data scan.</td></tr>
                                         @endforelse
                                     </tbody>
                                 </table>
@@ -1802,60 +1848,42 @@
                         <input type="hidden" id="datas" name="datas" value="{{ json_encode($datas) }}" />
                         <input type="hidden" id="activedic" name="activedic" value="{{ $activeDIC }}" />
                         <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}" />
-                        <input type="hidden" id="nik" name="nik" x-model="nikInput" />
+                        <input type="hidden" id="nik" name="nik" />
                         <input type="hidden" id="pic_2" name="pic_2" />
                         <input type="hidden" id="pic_3" name="pic_3" />
 
-        
-                        <!-- Grid Layout for 2 Columns -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="scan_barcode_input">Barcode</label>
+                            <input type="text" id="scan_barcode_input" x-ref="barcode"
+                                autocomplete="off" autocapitalize="off" spellcheck="false"
+                                class="w-full rounded-md border border-gray-300 shadow-sm"
+                                placeholder="Scan barcode di sini"
+                                x-on:keydown="captureBarcode($event)"
+                                x-on:paste.prevent="submitBarcode($event.clipboardData.getData('text'))"
+                                x-on:blur="$el.value = ''" />
+                            <p x-show="scanError" x-text="scanError" class="mt-1 text-sm text-red-700" role="alert"></p>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
                                 <label for="spk_code">SPK Code</label>
                                 <input type="text" id="spk_code" name="spk_code_auto" required
-                                    class="border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 w-full"
-                                    placeholder="SPK Code" 
-                                    x-on:input="
-                                        if ($el.value.includes('\t')) {
-                                            let parts = $el.value.split('\t');
-                                            if (parts.length >= 4) {
-                                                $el.value = parts[0].trim();
-                                                let qEl = document.getElementById('quantity'); if (qEl) qEl.value = parts[1].trim();
-                                                let wEl = document.getElementById('warehouse'); if (wEl) wEl.value = parts[2].trim();
-                                                let lEl = document.getElementById('label'); if (lEl) lEl.value = parts[3].trim();
-                                                checkAndSubmitForm();
-                                                return;
-                                            }
-                                        }
-                                        debouncedSubmit();
-                                    " />
+                                    class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="SPK Code" />
                             </div>
                             <div>
                                 <label for="quantity">Quantity</label>
-                                <input type="number" id="quantity" name="quantity_auto" required
-                                    class="border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 w-full"
-                                    placeholder="Quantity" x-on:input="debouncedSubmit()" />
+                                <input type="number" id="quantity" name="quantity_auto" min="1" required
+                                    class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Quantity" />
                             </div>
                             <div>
                                 <label for="warehouse">Warehouse</label>
                                 <input type="text" id="warehouse" name="warehouse_auto" required
-                                    class="border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 w-full"
-                                    placeholder="Warehouse" x-on:input="debouncedSubmit()" />
+                                    class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Warehouse" />
                             </div>
                             <div>
                                 <label for="label">Label</label>
-                                <input type="number" id="label" name="label_auto" required min="1" max="999999"
-                                    class="border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 w-full"
-                                    placeholder="Label" 
-                                    x-on:input="
-                                        let spkVal = document.getElementById('spk_code')?.value.trim();
-                                        if (spkVal && $el.value.endsWith(spkVal) && $el.value.length > spkVal.length) {
-                                            $el.value = $el.value.slice(0, -spkVal.length);
-                                        }
-                                        if ($el.value.length > 6) {
-                                            $el.value = $el.value.slice(0, 6);
-                                        }
-                                        debouncedSubmit();
-                                    " />
+                                <input type="number" id="label" name="label_auto" min="1" max="999999" required
+                                    class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Label" />
                             </div>
                         </div>
 
@@ -2542,6 +2570,16 @@
             $('#scanForm').on('submit', function (e) {
                 e.preventDefault();
 
+                const scanState = Alpine.$data(this);
+                const barcodeInput = this.querySelector('#scan_barcode_input');
+                if (scanState.isSubmitting) return;
+
+                scanState.isSubmitting = true;
+                scanState.scanError = '';
+                this.elements.nik.value = localStorage.getItem('nik') || '';
+                this.elements.pic_2.value = localStorage.getItem('operator_name_2') || '';
+                this.elements.pic_3.value = localStorage.getItem('operator_name_3') || '';
+
                 // Capture input values before clearing
                 const inputSpk = $('#spk_code').val()?.trim() || '';
                 const inputQty = $('#quantity').val()?.trim() || '';
@@ -2561,12 +2599,6 @@
                     type: 'POST',
                     data: formData,
                     success: function (response) {
-                        // Reset submit flag di AlpineJS pada form scan
-                        const scanFormEl = document.getElementById('scanForm');
-                        if (scanFormEl && window.Alpine) {
-                            Alpine.$data(scanFormEl).isSubmitting = false;
-                        }
-
                         const labelNo = response.label || inputLabel;
                         const spkNo = response.spk_code || inputSpk;
                         const qtyNo = response.quantity || inputQty;
@@ -2641,7 +2673,7 @@
 
                         // Refocus SPK Code input field
                         setTimeout(function () {
-                            $('#spk_code').focus();
+                            $('#scan_barcode_input').focus();
                         }, 100);
 
                         // Clear alert after 7 seconds (if no new scan)
@@ -2651,20 +2683,17 @@
                         }, 7000);
                     },
                     error: function (xhr) {
-                        // Reset submit flag di AlpineJS pada form scan
-                        const scanFormEl = document.getElementById('scanForm');
-                        if (scanFormEl && window.Alpine) {
-                            Alpine.$data(scanFormEl).isSubmitting = false;
-                        }
-
-                        const badLabel = xhr.responseJSON?.label || inputLabel || '-';
-                        const badSpk = xhr.responseJSON?.spk_code || inputSpk || '-';
+                        const escapeText = value => $('<div>').text(String(value)).html();
+                        const badLabel = escapeText(xhr.responseJSON?.label || inputLabel || '-');
+                        const badSpk = escapeText(xhr.responseJSON?.spk_code || inputSpk || '-');
                         const status = xhr.responseJSON?.status || 'error';
                         let errMsg = xhr.responseJSON?.message || 'Terjadi kesalahan saat memproses scan barcode.';
 
                         if (!xhr.responseJSON?.message && xhr.responseJSON?.errors) {
                             errMsg = Object.values(xhr.responseJSON.errors).map(errArr => errArr.join(', ')).join('; ');
                         }
+
+                        errMsg = escapeText(errMsg);
 
                         // Efek highlight error pada badge
                         const $badgeContainer = $('#lastScannedBadgeContainer');
@@ -2731,7 +2760,7 @@
                         $('#label').val('');
 
                         setTimeout(function () {
-                            $('#spk_code').focus();
+                            $('#scan_barcode_input').focus();
                         }, 100);
 
                         // Keep error visible longer (15s) so operator has time to read
@@ -2741,11 +2770,8 @@
                         }, 15000);
                     },
                     complete: function () {
-                        // Pastikan isSubmitting selalu kembali false setelah request selesai
-                        const scanFormEl = document.getElementById('scanForm');
-                        if (scanFormEl && window.Alpine) {
-                            Alpine.$data(scanFormEl).isSubmitting = false;
-                        }
+                        scanState.isSubmitting = false;
+                        barcodeInput.value = '';
                     }
                 });
             });
@@ -3628,94 +3654,59 @@
 
                     focusOnSPKCode() {
                         setTimeout(() => {
-                            document.getElementById('spk_code').focus();
+                            document.getElementById('scan_barcode_input')?.focus();
                         }, 100);
                     }
                 };
             }
 
             function autoSubmitForm() {
-            return {
-                nikInput: localStorage.getItem('nik') || '',
-                _submitTimer: null,
-                isSubmitting: false,
+                return {
+                    isSubmitting: false,
+                    scanError: '',
 
-                debouncedSubmit() {
-                    // Cancel any pending submit timer
-                    if (this._submitTimer) {
-                        clearTimeout(this._submitTimer);
-                    }
-                    // Only submit after user stops typing for 400ms
-                    this._submitTimer = setTimeout(() => {
-                        this.checkAndSubmitForm();
-                    }, 400);
-                },
-
-                checkAndSubmitForm() {
-                    if (this.isSubmitting) return;
-
-                    if (!this.nikInput) {
-                        this.nikInput = localStorage.getItem('nik') || '';
-                    }
-
-                    // Auto-clean & validate label if appended with SPK or stutter
-                    const labelEl = document.getElementById('label');
-                    const spkEl = document.getElementById('spk_code');
-                    if (labelEl && spkEl) {
-                        let lVal = labelEl.value.trim();
-                        let sVal = spkEl.value.trim();
-                        // Auto-strip SPK jika tertempel di belakang nomor label (misal 30026026744)
-                        if (sVal && lVal.endsWith(sVal) && lVal.length > sVal.length) {
-                            lVal = lVal.slice(0, -sVal.length);
-                            labelEl.value = lVal;
-                        }
-                        // Cegah submit jika label terindikasi rusak (panjang > 6 digit atau ada 5 digit kembar berulang)
-                        if (lVal.length > 6 || /(\d)\1{4,}/.test(lVal)) {
-                            alert('Nomor label terindikasi salah scan atau scanner mengalami tombol macet (' + lVal + '). Harap scan ulang.');
-                            labelEl.value = '';
-                            setTimeout(() => spkEl.focus(), 50);
+                    captureBarcode(event) {
+                        const input = event.currentTarget;
+                        if (this.isSubmitting) {
+                            if (event.key !== 'Tab') event.preventDefault();
                             return;
                         }
-                    }
 
-                    // Securely set NIK, pic_2, pic_3 in scan form hidden input
-                    const form = document.getElementById('scanForm');
-                    if (form) {
-                        const nikHiddenInput = form.querySelector('input[name="nik"]');
-                        if (nikHiddenInput) {
-                            nikHiddenInput.value = this.nikInput;
+                        if (event.key === 'Escape') {
+                            input.value = '';
+                            this.scanError = '';
+                        } else if (event.key === 'Tab' && !event.shiftKey && input.value !== '') {
+                            event.preventDefault();
+                            input.value += '\t';
+                        } else if (event.key === 'Enter') {
+                            event.preventDefault();
+                            this.submitBarcode(input.value);
                         }
-                        const pic2HiddenInput = form.querySelector('input[name="pic_2"]');
-                        if (pic2HiddenInput) {
-                            pic2HiddenInput.value = localStorage.getItem('operator_name_2') || '';
-                        }
-                        const pic3HiddenInput = form.querySelector('input[name="pic_3"]');
-                        if (pic3HiddenInput) {
-                            pic3HiddenInput.value = localStorage.getItem('operator_name_3') || '';
-                        }
-                    }
+                    },
 
-                    const requiredFieldNames = ['spk_code_auto', 'quantity_auto', 'warehouse_auto', 'label_auto'];
-                    const allFilled = requiredFieldNames.every(name => {
-                        const input = document.querySelector(`[name="${name}"]`);
-                        return input && input.value.trim() !== '';
-                    });
+                    submitBarcode(raw) {
+                        if (this.isSubmitting) return;
 
-                    if (allFilled && this.nikInput) {
-                        console.log("✅ Form is valid. Submitting...");
-                        this.isSubmitting = true;
-                        // Auto-unlock safety timeout (2 detik) jika AJAX lambat / tidak ter-reset
-                        setTimeout(() => {
-                            this.isSubmitting = false;
-                        }, 2000);
-                        if (labelEl) labelEl.blur();
-                        $('#scanForm').submit();
-                    } else {
-                        console.warn("❌ Form not submitted. Missing required fields or NIK.");
-                    }
-                }
-            };
-        }
+                        this.$refs.barcode.value = '';
+                        const fields = raw.replace(/[\r\n]+$/, '').split('\t').map(value => value.trim());
+                        if (fields.length === 5 && fields[4] === 'TRIAL') fields.pop();
+
+                        const [spk, quantity, warehouse, label] = fields;
+                        if (fields.length !== 4 || !spk || !/^[1-9]\d*$/.test(quantity)
+                            || !warehouse || !/^[1-9]\d{0,5}$/.test(label) || /(\d)\1{4,}/.test(label)) {
+                            this.scanError = 'Barcode tidak lengkap atau formatnya salah. Scan ulang.';
+                            return;
+                        }
+
+                        const form = this.$refs.barcode.form;
+                        form.elements.spk_code_auto.value = spk;
+                        form.elements.quantity_auto.value = quantity;
+                        form.elements.warehouse_auto.value = warehouse;
+                        form.elements.label_auto.value = label;
+                        form.requestSubmit();
+                    },
+                };
+            }
 
             function updateWaktuIndonesia() {
                     const now = new Date();

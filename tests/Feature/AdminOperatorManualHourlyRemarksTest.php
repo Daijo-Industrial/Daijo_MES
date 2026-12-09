@@ -119,6 +119,7 @@ class AdminOperatorManualHourlyRemarksTest extends TestCase
             $table->string('department')->nullable();
             $table->string('position')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
 
         Schema::create('sap_inventory_fg', function ($table) {

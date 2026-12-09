@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\DailyItemCode;
 use App\Models\HourlyRemark;
 use App\Models\MachineJob;
+use App\Models\ProductionScannedData;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -95,7 +96,23 @@ class OperatorDashboardHourlyRemarkOperatorTest extends TestCase
             $table->integer('quantity')->default(0);
             $table->string('label')->nullable();
             $table->string('user')->nullable();
+            $table->boolean('processed')->default(false);
+            $table->unsignedBigInteger('summary_id')->nullable();
+            $table->string('store_check_status')->nullable();
+            $table->unique(['spk_code', 'label']);
             $table->timestamps();
+        });
+
+        Schema::create('qc_transfer_logs', function ($table) {
+            $table->id();
+            $table->unsignedBigInteger('scanned_data_id');
+        });
+
+        Schema::create('wms_pallet_form_details', function ($table) {
+            $table->id();
+            $table->string('spk_no');
+            $table->string('label');
+            $table->softDeletes();
         });
 
         Schema::create('master_list_items', function ($table) {
@@ -274,5 +291,53 @@ class OperatorDashboardHourlyRemarkOperatorTest extends TestCase
         $this->assertEquals('Fajar', $created->pic);
         $this->assertEquals('Gilang Ramadhan', $created->pic_2);
         $this->assertEquals('Hesti Purwanti', $created->pic_3);
+    }
+    public function test_operator_edits_scan_fields_individually_and_preserves_summarized_quantity(): void
+    {
+        $machine = User::create([
+            'name' => 'Scan Test Machine',
+            'email' => 'scan-test@example.test',
+            'password' => bcrypt('local-test'),
+            'role_id' => Role::create(['name' => 'OPERATOR'])->id,
+        ]);
+        $this->actingAs($machine);
+        $dic = DailyItemCode::create(['user_id' => $machine->id, 'item_code' => 'TEST-PART']);
+        $record = new ProductionScannedData([
+            'dic_id' => $dic->id,
+            'spk_code' => '26035038',
+            'label' => '78',
+            'quantity' => 10,
+        ]);
+        $record->created_at = Carbon::parse('2026-12-08 17:15:00', 'UTC');
+        $record->save();
+        $hourly = HourlyRemark::create([
+            'dic_id' => $dic->id,
+            'start_time' => '23:30:00',
+            'end_time' => '00:30:00',
+            'target' => 12,
+            'actual' => 10,
+        ]);
+
+        $url = route('spk-scan.update', $record);
+        $this->patch($url, ['quantity' => 14])->assertSessionHas('scan_edit_success');
+        $this->assertSame(14, $record->fresh()->quantity);
+        $this->assertSame('78', $record->fresh()->label);
+        $this->assertSame(14, (int) $hourly->fresh()->actual);
+        $this->assertSame(1, (int) $hourly->fresh()->is_achieve);
+
+        $record->update(['processed' => true, 'summary_id' => 123]);
+        $this->patch($url, ['label' => '87'])->assertSessionHas('scan_edit_success');
+        $this->patch($url, ['quantity' => 20])->assertSessionHasErrorsIn('scanEdit', ['quantity']);
+        $this->assertSame('87', $record->fresh()->label);
+        $this->assertSame(14, $record->fresh()->quantity);
+
+        ProductionScannedData::create([
+            'dic_id' => $dic->id,
+            'spk_code' => $record->spk_code,
+            'label' => '88',
+            'quantity' => 10,
+        ]);
+        $this->patch($url, ['label' => '88'])->assertSessionHasErrorsIn('scanEdit', ['label']);
+        $this->assertSame('87', $record->fresh()->label);
     }
 }
