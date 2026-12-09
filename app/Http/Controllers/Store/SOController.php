@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Store;
 
-use App\Exports\SoDataExport;
 use App\Http\Controllers\Controller;
 use App\Imports\SoImport;
 use App\Models\ApiLog;
@@ -18,7 +17,9 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Reader\Exception as SpreadsheetReaderException;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class SOController extends Controller
@@ -419,20 +420,30 @@ class SOController extends Controller
 
     public function import(Request $request)
     {
+        $request->validate([
+            'import_file' => 'required|file|extensions:xls,xlsx,csv',
+        ]);
+
         set_time_limit(3000);
-        // dd($request->file('import_file'));
 
-        // $file = $request->file('import_file')->store('temp'); // Store temporarily
+        $file = $request->file('import_file');
+        $reader = null;
+        if (strtolower($file->getClientOriginalExtension()) === 'xls'
+            && in_array(file_get_contents($file->getRealPath(), false, null, 0, 2), ["\xFF\xFE", "\xFE\xFF"], true)) {
+            // SAP can export a UTF-16 tab-separated file with the .xls extension.
+            $reader = ExcelFormat::CSV;
+        }
 
-        // $filePath = $uploadedFile->getRealPath();
+        $import = new SoImport;
+        try {
+            $data = Excel::toArray($import, $file, null, $reader)[0] ?? [];
+        } catch (SpreadsheetReaderException) {
+            return back()->withErrors(['import_file' => 'The file could not be read. Upload an SO export in XLS, XLSX, or CSV format.']);
+        }
 
-        // Store the uploaded file temporarily
-        $uploadedFile = $request->file('import_file')->store('temp');
-        $filePath = storage_path('app/' . $uploadedFile);
-
-        // Read the Excel file and process the data using SoImport's custom value binder
-        // to preserve strings with trailing dots (e.g. '31099125084.') without numeric coercion
-        $data = Excel::toArray(new SoImport, $filePath)[0];
+        if (count($data) < 2) {
+            return back()->withErrors(['import_file' => 'The file does not contain any SO data.']);
+        }
 
         // Remove the first row (header)
         array_shift($data);
@@ -440,17 +451,27 @@ class SOController extends Controller
         $uniqueRows = [];
 
         // Loop through the data to check for duplicates
-        foreach ($data as &$row) {
+        foreach ($data as $index => $row) {
             array_shift($row);
 
-            // Ensure item_code (index 3) is strictly treated as string (preserving trailing dot if present)
-            if (isset($row[3])) {
-                $row[3] = trim((string) $row[3]);
+            if (! array_filter($row, fn ($value) => $value !== null && trim((string) $value) !== '')) {
+                continue;
             }
 
-            // Format the date in column 3 (index 2) to yyyy-mm-dd
-            if (isset($row[2]) && ! empty($row[2])) {
-                $row[2] = \Carbon\Carbon::createFromFormat('d/m/Y', $row[2])->format('Y-m-d');
+            if (count($row) < 12 || trim((string) $row[0]) === '' || trim((string) $row[3]) === '') {
+                return back()->withErrors(['import_file' => 'Invalid SO data on row '.($index + 2).'.']);
+            }
+
+            $row[0] = trim((string) $row[0]);
+            $row[3] = trim((string) $row[3]);
+
+            foreach ([2, 9, 10] as $column) {
+                $date = trim((string) $row[$column]);
+                if (! Carbon::canBeCreatedFromFormat($date, 'd/m/Y')) {
+                    return back()->withErrors(['import_file' => 'Invalid SO date on row '.($index + 2).'.']);
+                }
+
+                $row[$column] = Carbon::createFromFormat('d/m/Y', $date)->format('Y-m-d');
             }
 
             // Convert the number in column 6 (index 5) to integer (without decimal places)
@@ -473,43 +494,29 @@ class SOController extends Controller
                 $row[7] = 0; // Set to a default value if it's not a number
             }
 
-            if (isset($row[9]) && ! empty($row[9])) {
-                $row[9] = \Carbon\Carbon::createFromFormat('d/m/Y', $row[9])->format('Y-m-d');
-            }
-
-            if (isset($row[10]) && ! empty($row[10])) {
-                $row[10] = \Carbon\Carbon::createFromFormat('d/m/Y', $row[10])->format('Y-m-d');
-            }
-
             // Create a unique key based on columns 1 and 4 (doc_num and item_code)
             $uniqueKey = $row[0] . '-' . $row[3];
 
-            // Check if this unique key already exists in the $uniqueRows array
             if (isset($uniqueRows[$uniqueKey])) {
-                // If a duplicate is found, sum columns 6 and 8
-                $uniqueRows[$uniqueKey][5] += $row[5]; // Sum the quantities
-                // $uniqueRows[$uniqueKey][8] += $row[8];  Sum the packaging quantities
+                $uniqueRows[$uniqueKey][5] += $row[5];
             } else {
-                // If not a duplicate, store the row in the $uniqueRows array
                 $uniqueRows[$uniqueKey] = $row;
             }
         }
 
-        // After processing, $uniqueRows will contain only unique rows with summed quantities and packaging quantities
-        $data = array_values($uniqueRows);
+        if ($uniqueRows === []) {
+            return back()->withErrors(['import_file' => 'The file does not contain any SO data.']);
+        }
 
-        // Store the processed file data into a CSV
-        $excelFileName = 'sodata.csv';
-        $excelFilePath = 'public/' . $excelFileName;
+        DB::transaction(function () use ($import, $uniqueRows) {
+            // Use the same key order across imports to reduce contention.
+            ksort($uniqueRows);
+            foreach ($uniqueRows as $row) {
+                $import->model($row)?->save();
+            }
 
-        Excel::store(new SoDataExport($data), 'public/' . $excelFileName);
-        // Upsert the processed file into the database without deleting older untouched SOs
-        Excel::import(new SoImport, storage_path('app/' . $excelFilePath));
-
-        UpdateLog::updateOrCreate(
-            [], // Empty array to match all records
-            ['last_upload_time' => now()] // Set the current time
-        );
+            UpdateLog::updateOrCreate([], ['last_upload_time' => now()]);
+        }, 3);
 
         // Flash a success message to the session
         session()->flash('success', 'Excel file processed and imported successfully.');

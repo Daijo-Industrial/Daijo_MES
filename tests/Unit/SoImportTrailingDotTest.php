@@ -39,7 +39,7 @@ class SoImportTrailingDotTest extends TestCase
         $this->assertSame('31099125084.', $cell->getValue());
     }
 
-    public function test_so_import_model_creates_so_data_with_exact_trailing_dot(): void
+    public function test_so_import_creates_and_updates_by_exact_item_code(): void
     {
         $import = new SoImport;
         $row = [
@@ -67,6 +67,22 @@ class SoImportTrailingDotTest extends TestCase
         $persisted = SoData::where('doc_num', 'DOC-DOT-001')->first();
         $this->assertNotNull($persisted);
         $this->assertSame('31099125084.', $persisted->item_code);
+
+        $otherRow = $row;
+        $otherRow[3] = '31099125084';
+        $import->model($otherRow)->save();
+
+        $row[5] = 250;
+        $this->assertNull($import->model($row));
+
+        $exactItem = SoData::where('doc_num', $row[0])->where('item_code', $row[3]);
+        $this->assertSame(250, (int) $exactItem->value('quantity'));
+        $this->assertSame(100, (int) SoData::where('doc_num', $row[0])->where('item_code', $otherRow[3])->value('quantity'));
+
+        $exactItem->update(['is_done' => 1]);
+        $row[5] = 300;
+        $this->assertNull($import->model($row));
+        $this->assertSame(250, (int) $exactItem->value('quantity'));
     }
 
     public function test_csv_round_trip_preserves_trailing_dot(): void
