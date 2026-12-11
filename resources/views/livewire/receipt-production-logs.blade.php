@@ -1,4 +1,5 @@
-<div style="font-family:'IBM Plex Sans',sans-serif; background:#F5F3EF; min-height:100vh; padding:24px;">
+<div style="font-family:'IBM Plex Sans',sans-serif; background:#F5F3EF; min-height:100vh; padding:24px;"
+    wire:poll.5s.visible="pollReceiptStatus('{{ hash('sha256', serialize($this->stats)) }}')">
     {{-- Header --}}
     <div style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
         <div>

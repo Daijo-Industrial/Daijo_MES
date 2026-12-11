@@ -940,47 +940,67 @@ class ReceiptProductionLogs extends Component
         ];
     }
 
-    public function getStatsProperty()
+    private function statsCacheKey(): string
     {
         $dateKey = $this->filterMode === 'monthly' ? $this->filterMonth : $this->filterDate;
-        $cacheKey = "receipt_stats_{$dateKey}_" . ($this->filterWarehouse ?: 'all');
 
-        return cache()->remember(
-            $cacheKey,
-            now()->addSeconds(30),
-            function () {
-                $base = DB::table('production_summary')
-                    ->whereIn('warehouse', ['FFI', 'KRFFI'])
-                    ->when(
-                        $this->filterWarehouse,
-                        fn ($q) => $q->where('warehouse', $this->filterWarehouse)
-                    )
-                    ->when(
-                        $this->filterDate || $this->filterMonth,
-                        fn ($q) => $this->applyDateFilter($q, 'created_date')
-                    );
+        return "receipt_stats_{$dateKey}_" . ($this->filterWarehouse ?: 'all');
+    }
 
-                $result = (clone $base)
-                    ->selectRaw('
-                        COUNT(*) as total,
-                        SUM(CASE WHEN sap_sent = 1  THEN 1 ELSE 0 END) as sent,
-                        SUM(CASE WHEN sap_sent IN (0, 2, 3) THEN 1 ELSE 0 END) as pending,
-                        SUM(CASE WHEN sap_sent = 99 THEN 1 ELSE 0 END) as ignored,
-                        SUM(CASE WHEN sap_sent = 2  THEN 1 ELSE 0 END) as processing,
-                        SUM(total_quantity) as total_qty
-                    ')
-                    ->first();
+    public function pollReceiptStatus(string $visibleFingerprint): void
+    {
+        $stats = $this->queryReceiptStats();
 
-                return [
-                    'total' => $result->total ?? 0,
-                    'sent' => $result->sent ?? 0,
-                    'pending' => $result->pending ?? 0,
-                    'ignored' => $result->ignored ?? 0,
-                    'processing' => $result->processing ?? 0,
-                    'total_qty' => $result->total_qty ?? 0,
-                ];
-            }
-        );
+        if (hash('sha256', serialize($stats)) === $visibleFingerprint) {
+            $this->skipRender();
+
+            return;
+        }
+
+        cache()->put($this->statsCacheKey(), $stats, now()->addSeconds(30));
+    }
+
+    public function getStatsProperty(): array
+    {
+        return cache()->remember($this->statsCacheKey(), now()->addSeconds(30), fn () => $this->queryReceiptStats());
+    }
+
+    private function queryReceiptStats(): array
+    {
+        $base = DB::table('production_summary')
+            ->whereIn('warehouse', ['FFI', 'KRFFI'])
+            ->when(
+                $this->filterWarehouse,
+                fn ($q) => $q->where('warehouse', $this->filterWarehouse)
+            )
+            ->when(
+                $this->filterDate || $this->filterMonth,
+                fn ($q) => $this->applyDateFilter($q, 'created_date')
+            );
+
+        $result = (clone $base)
+            ->selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN sap_sent = 1  THEN 1 ELSE 0 END) as sent,
+                SUM(CASE WHEN sap_sent IN (0, 2, 3) THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN sap_sent = 99 THEN 1 ELSE 0 END) as ignored,
+                SUM(CASE WHEN sap_sent = 2  THEN 1 ELSE 0 END) as processing,
+                SUM(CASE WHEN sap_sent = 3 THEN 1 ELSE 0 END) as failed,
+                MAX(updated_at) as last_change,
+                SUM(total_quantity) as total_qty
+            ')
+            ->first();
+
+        return [
+            'total' => $result->total ?? 0,
+            'sent' => $result->sent ?? 0,
+            'pending' => $result->pending ?? 0,
+            'ignored' => $result->ignored ?? 0,
+            'processing' => $result->processing ?? 0,
+            'total_qty' => $result->total_qty ?? 0,
+            'failed' => $result->failed ?? 0,
+            'last_change' => $result->last_change,
+        ];
     }
 
     public function toggleDetail(int $summaryId): void
