@@ -397,6 +397,7 @@ class SapSyncMonitor extends Component
             'success' => (clone $baseQuery)->where('sap_sync_status', 1)->count(),
             'failed' => (clone $baseQuery)->where('sap_sync_status', 2)->count(),
             'pending' => (clone $baseQuery)->where('sap_sync_status', 0)->count(),
+            'processing' => (clone $baseQuery)->where('sap_sync_status', 3)->count(),
         ];
 
         return view('livewire.wms.sap-sync-monitor', [

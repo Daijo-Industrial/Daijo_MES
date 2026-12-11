@@ -1,5 +1,14 @@
 <div style="font-family:'IBM Plex Sans',sans-serif; background:#F5F3EF; min-height:100vh; padding:24px;"
-     @if(DB::table('production_summary')->where('sap_sent', 2)->exists()) wire:poll.5s @endif>
+     @if(DB::table('production_summary')->where('sap_sent', 2)->exists()) wire:poll.5s @else wire:poll.15s @endif>
+    <div wire:loading.block wire:target="pushToSapManual, pushDetailToSap, pushPendingBatchToSap, pushSelectedToSap"
+        class="fixed inset-0 bg-slate-900/40" style="z-index: 10000;">
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="w-full max-w-sm rounded-lg bg-white p-5 shadow-lg" role="status">
+                <p class="mb-3 font-semibold text-slate-900">Menyiapkan atau mengirim receipt ke SAP…</p>
+                <progress class="h-2 w-full accent-blue-600" aria-label="Menunggu respons pengiriman SAP"></progress>
+            </div>
+        </div>
+    </div>
 
     {{-- Header --}}
     <div style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
@@ -19,6 +28,14 @@
             </a>
         </div>
     </div>
+
+        @if ($this->stats['total'] > 0)
+            <div class="mb-5 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">
+                <label for="sap-receipt-progress">{{ number_format($this->stats['sent']) }} / {{ number_format($this->stats['total']) }} receipt terkirim</label>
+                <progress id="sap-receipt-progress" class="mt-1 block h-2 w-full accent-blue-600"
+                    value="{{ $this->stats['sent'] }}" max="{{ $this->stats['total'] }}"></progress>
+            </div>
+        @endif
 
     {{-- Stats --}}
     <div style="display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin-bottom:20px;">

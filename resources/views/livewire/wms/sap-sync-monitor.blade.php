@@ -1,4 +1,13 @@
-<div class="p-6 bg-gray-50 min-h-screen" @if($stats['pending'] > 0) wire:poll.3s @endif>
+<div class="p-6 bg-gray-50 min-h-screen" @if(($stats['pending'] + $stats['processing']) > 0) wire:poll.3s @endif>
+    <div wire:loading.block wire:target="retrySync, retrySpk, retryAllFailed"
+        class="fixed inset-0 bg-slate-900/40" style="z-index: 10000;">
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="w-full max-w-sm rounded-lg bg-white p-5 shadow-lg" role="status">
+                <p class="mb-3 font-semibold text-slate-900">Menyiapkan atau mengirim ulang pallet ke SAP…</p>
+                <progress class="h-2 w-full accent-blue-600" aria-label="Menunggu respons pengiriman SAP"></progress>
+            </div>
+        </div>
+    </div>
     <div class="max-w-7xl mx-auto">
         {{-- Header Section --}}
         <div class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
@@ -45,12 +54,21 @@
             </div>
         @endif
 
+        @if ($stats['total'] > 0)
+            <div class="mb-5 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">
+                <label for="sap-pallet-progress">{{ number_format($stats['success']) }} / {{ number_format($stats['total']) }} pallet terkirim</label>
+                <progress id="sap-pallet-progress" class="mt-1 block h-2 w-full accent-blue-600"
+                    value="{{ $stats['success'] }}" max="{{ $stats['total'] }}"></progress>
+            </div>
+        @endif
+
         {{-- Stats Cards --}}
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-6 mb-8">
             @foreach([
                 ['label' => 'Total Pallets', 'value' => $stats['total'], 'color' => 'blue'],
                 ['label' => 'Synced', 'value' => $stats['success'], 'color' => 'green'],
                 ['label' => 'Failed', 'value' => $stats['failed'], 'color' => 'red'],
+                ['label' => 'Processing', 'value' => $stats['processing'], 'color' => 'blue'],
                 ['label' => 'Pending', 'value' => $stats['pending'], 'color' => 'orange'],
             ] as $stat)
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center text-center">
