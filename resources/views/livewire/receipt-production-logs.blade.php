@@ -153,6 +153,7 @@
                 <option value="">Semua</option>
                 <option value="sent">✓ Terkirim</option>
                 <option value="pending">✕ Belum</option>
+                <option value="processing">Processing</option>
                 <option value="ignored">⊘ Diabaikan</option>
             </select>
         </div>
@@ -211,7 +212,7 @@
                 <span wire:loading wire:target="failAllWaitingReceipts">Memperbarui status…</span>
             </button>
 
-            @if($this->stats['pending'] > 0)
+            @if($this->stats['pending'] > 0 && $filterStatus !== 'processing')
             <button wire:click="ignoreAllFiltered()"
                     wire:confirm="Yakin ingin mengabaikan semua SPK pending yang terfilter?"
                     style="background:#7C3AED; color:#fff; border:none; border-radius:2px; 

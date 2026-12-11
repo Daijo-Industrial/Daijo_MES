@@ -239,7 +239,7 @@ class ReceiptProductionLogs extends Component
 
     public function ignoreAllFiltered(): void
     {
-        if ($this->filterStatus === 'sent' || $this->filterStatus === 'ignored') {
+        if (in_array($this->filterStatus, ['sent', 'ignored', 'processing'], true)) {
             $this->dispatch('push-notification', ['status' => 'warning', 'message' => 'Tidak ada data pending terfilter untuk diabaikan']);
 
             return;
@@ -779,6 +779,7 @@ class ReceiptProductionLogs extends Component
                 // Pending = belum terkirim (0), stuck/processing (2), atau gagal/timeout (3)
                 $q->whereIn('production_summary.sap_sent', [0, 2, 3])
             )
+            ->when($this->filterStatus === 'processing', fn ($q) => $q->where('production_summary.sap_sent', 2))
             ->when(
                 $this->filterStatus === 'ignored',
                 fn ($q) => $q->where('production_summary.sap_sent', 99)
@@ -914,6 +915,7 @@ class ReceiptProductionLogs extends Component
             })
             ->when($this->filterStatus === 'sent', fn ($q) => $q->where('production_summary.sap_sent', 1))
             ->when($this->filterStatus === 'pending', fn ($q) => $q->whereIn('production_summary.sap_sent', [0, 2, 3]))
+            ->when($this->filterStatus === 'processing', fn ($q) => $q->where('production_summary.sap_sent', 2))
             ->when($this->filterStatus === 'ignored', fn ($q) => $q->where('production_summary.sap_sent', 99))
             ->sum('production_summary.total_quantity');
     }
