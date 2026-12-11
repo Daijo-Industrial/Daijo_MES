@@ -84,6 +84,30 @@ class ReceiptProductionLogsSelectionTotalTest extends TestCase
         ], DB::table('production_summary')->orderBy('id')->pluck('sap_sent', 'spk_code')->all());
     }
 
+    public function test_poll_refreshes_cached_processing_status_after_receipt_is_sent(): void
+    {
+        $today = now('Asia/Jakarta')->toDateString();
+        $id = DB::table('production_summary')->insertGetId([
+            'spk_code' => 'SPK-POLL',
+            'warehouse' => 'FFI',
+            'created_date' => $today,
+            'sap_sent' => 2,
+            'total_quantity' => 10,
+        ]);
+
+        $monitor = new ReceiptProductionLogs;
+        $monitor->mount();
+        $before = $monitor->getStatsProperty();
+        $this->assertSame(1, (int) $before['processing']);
+
+        DB::table('production_summary')->where('id', $id)->update(['sap_sent' => 1]);
+        $monitor->pollReceiptStatus(hash('sha256', serialize($before)));
+
+        $after = $monitor->getStatsProperty();
+        $this->assertSame(0, (int) $after['processing']);
+        $this->assertSame(1, (int) $after['sent']);
+    }
+
     public function test_selected_spk_calculates_total_quantity_in_real_time(): void
     {
         $today = now()->timezone('Asia/Jakarta')->format('Y-m-d');
