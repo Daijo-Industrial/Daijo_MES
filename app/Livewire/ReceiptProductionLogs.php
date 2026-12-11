@@ -56,6 +56,11 @@ class ReceiptProductionLogs extends Component
         $this->filterMonth = now()->timezone('Asia/Jakarta')->format('Y-m');
     }
 
+    public function refreshStatus(): void
+    {
+        $this->clearStatsCache();
+    }
+
     private function clearStatsCache(): void
     {
         $key = $this->filterMode === 'monthly' ? $this->filterMonth : $this->filterDate;
@@ -795,9 +800,9 @@ class ReceiptProductionLogs extends Component
                 ->toArray();
         }
 
-        // Lazy load error explanation dari api_logs untuk baris yang belum sukses (failed/pending)
+        // Ambil ringkasan error hanya untuk receipt yang berstatus gagal.
         $failedSpks = collect($paginatedLogs->items())
-            ->whereIn('sap_sent', [0, 2, 3])
+            ->where('sap_sent', 3)
             ->pluck('spk_code')
             ->filter()
             ->unique()
@@ -817,7 +822,7 @@ class ReceiptProductionLogs extends Component
                 })
                 ->orderBy('id', 'desc')
                 ->take(100)
-                ->get(['id', 'message', 'status_code', 'response_payload', 'created_at']);
+                ->get(['id', 'message', 'status_code', 'created_at']);
 
             foreach ($errorLogs as $el) {
                 foreach ($failedSpks as $spk) {
