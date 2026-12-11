@@ -607,14 +607,6 @@
                     class="border border-gray-300 rounded-md w-full p-2 mt-2 focus:ring-indigo-500 focus:border-indigo-500"
                     placeholder="Enter your password"/>
 
-                <label for="operator_department" class="block font-semibold mt-4">Department</label>
-                <select id="operator_department" x-model="departmentInput"
-                    class="border border-gray-300 rounded-md w-full p-2 mt-2">
-                    <option value="">Pilih jika nama sama</option>
-                    <option value="390">390</option>
-                    <option value="351">351</option>
-                </select>
-
                 <button x-on:click="verifyNIK()" 
                     class="mt-2 py-2 px-4 bg-green-600 text-white font-semibold rounded-md hover:bg-green-700 transition">
                     Verify NIK
@@ -3562,7 +3554,6 @@
                     isCollabEmbed: Boolean(isCollabEmbed),
                     nikInput: '',
                     passwordInput: '',
-                    departmentInput: '',
                     idleTimeout: null,
                     collabMachineId: '',
                     collabActive: false,
@@ -3666,8 +3657,7 @@
                                 headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
                                 data: {
                                     nik: this.nikInput,
-                                    password: this.passwordInput,
-                                    department: this.departmentInput
+                                    password: this.passwordInput
                                 },
                                 success: (response) => {
                                     if (response.success) {

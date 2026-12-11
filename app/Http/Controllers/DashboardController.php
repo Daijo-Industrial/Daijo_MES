@@ -1980,7 +1980,7 @@ class DashboardController extends Controller
 
         if ($matches->count() > 1) {
             $message = $department === null && $matches->pluck('department')->unique()->count() > 1
-                ? 'Pilih department untuk melanjutkan login.'
+                ? 'Ada beberapa akun dengan nama dan password yang sama di department berbeda. Hubungi admin.'
                 : 'Ada beberapa akun dengan nama, password, dan department yang sama. Hubungi admin.';
 
             return response()->json(['success' => false, 'message' => $message], 422);
