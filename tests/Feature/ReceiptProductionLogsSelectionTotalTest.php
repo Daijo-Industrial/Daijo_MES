@@ -54,6 +54,36 @@ class ReceiptProductionLogsSelectionTotalTest extends TestCase
         });
     }
 
+    public function test_failing_older_pending_receipts_leaves_today_and_active_transfers_untouched(): void
+    {
+        $today = now('Asia/Jakarta');
+        foreach ([
+            ['OLD-NEW', 'FFI', $today->copy()->subDay(), 0],
+            ['OLD-ACTIVE', 'FFI', $today->copy()->subDay(), 2],
+            ['OLD-SENT', 'FFI', $today->copy()->subDay(), 1],
+            ['TODAY-NEW', 'FFI', $today, 0],
+            ['OTHER-WAREHOUSE', 'FG', $today->copy()->subDay(), 0],
+        ] as [$spk, $warehouse, $date, $status]) {
+            DB::table('production_summary')->insert([
+                'spk_code' => $spk,
+                'warehouse' => $warehouse,
+                'created_date' => $date->toDateString(),
+                'sap_sent' => $status,
+                'total_quantity' => 1,
+            ]);
+        }
+
+        (new ReceiptProductionLogs)->failOlderPendingReceipts();
+
+        $this->assertSame([
+            'OLD-NEW' => 3,
+            'OLD-ACTIVE' => 2,
+            'OLD-SENT' => 1,
+            'TODAY-NEW' => 0,
+            'OTHER-WAREHOUSE' => 0,
+        ], DB::table('production_summary')->orderBy('id')->pluck('sap_sent', 'spk_code')->all());
+    }
+
     public function test_selected_spk_calculates_total_quantity_in_real_time(): void
     {
         $today = now()->timezone('Asia/Jakarta')->format('Y-m-d');
