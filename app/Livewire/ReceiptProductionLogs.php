@@ -210,6 +210,31 @@ class ReceiptProductionLogs extends Component
         $this->dispatch('push-notification', ['status' => 'success', 'message' => 'SPK berhasil ditandai sebagai sukses']);
     }
 
+    public function failOlderPendingReceipts(): void
+    {
+        $today = now('Asia/Jakarta')->toDateString();
+        $count = DB::table('production_summary')
+            ->whereIn('warehouse', ['FFI', 'KRFFI'])
+            ->where('created_date', '<', $today)
+            ->where('sap_sent', 0)
+            ->update(['sap_sent' => 3, 'updated_at' => now()]);
+
+        $this->clearStatsCache();
+
+        Log::info('Older pending SAP receipts marked failed for manual retry', [
+            'user_id' => auth()->id(),
+            'before_date' => $today,
+            'count' => $count,
+        ]);
+
+        $this->dispatch('push-notification', [
+            'status' => $count > 0 ? 'success' : 'warning',
+            'message' => $count > 0
+                ? "{$count} receipt lama dikeluarkan dari antrean otomatis. Receipt bisa dikirim ulang secara manual."
+                : 'Tidak ada receipt lama berstatus Menunggu.',
+        ]);
+    }
+
     public function ignoreAllFiltered(): void
     {
         if ($this->filterStatus === 'sent' || $this->filterStatus === 'ignored') {
