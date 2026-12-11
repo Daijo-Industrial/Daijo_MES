@@ -1,15 +1,4 @@
-<div style="font-family:'IBM Plex Sans',sans-serif; background:#F5F3EF; min-height:100vh; padding:24px;"
-     @if(DB::table('production_summary')->where('sap_sent', 2)->exists()) wire:poll.5s @else wire:poll.15s @endif>
-    <div wire:loading.block wire:target="pushToSapManual, pushDetailToSap, pushPendingBatchToSap, pushSelectedToSap"
-        class="fixed inset-0 bg-slate-900/40" style="z-index: 10000;">
-        <div class="flex min-h-full items-center justify-center p-4">
-            <div class="w-full max-w-sm rounded-lg bg-white p-5 shadow-lg" role="status">
-                <p class="mb-3 font-semibold text-slate-900">Menyiapkan atau mengirim receipt ke SAP…</p>
-                <progress class="h-2 w-full accent-blue-600" aria-label="Menunggu respons pengiriman SAP"></progress>
-            </div>
-        </div>
-    </div>
-
+<div style="font-family:'IBM Plex Sans',sans-serif; background:#F5F3EF; min-height:100vh; padding:24px;">
     {{-- Header --}}
     <div style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
         <div>
@@ -18,6 +7,10 @@
             <div style="font-size:22px; font-weight:800; color:#1A1816;">SAP Receipt Monitor</div>
         </div>
         <div>
+            <button type="button" wire:click="refreshStatus" wire:loading.attr="disabled" wire:target="refreshStatus"
+                class="mr-2 rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+                Refresh Status
+            </button>
             <a href="{{ route('receipt-production.daily-summary', ['date' => $filterDate ?: now()->format('Y-m-d')]) }}"
                wire:navigate
                style="display:inline-flex; align-items:center; gap:6px; background:#1E293B; color:#ffffff; font-size:12px; font-weight:700; padding:8px 14px; border-radius:6px; border:1px solid #334155; text-decoration:none; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.05); transition:background 0.15s ease;">
@@ -191,12 +184,14 @@
             </div>
 
             <button wire:click="pushSelectedToSap()"
+                    wire:loading.attr="disabled" wire:target="pushSelectedToSap"
                     wire:confirm="Yakin ingin mengirim {{ count($selectedLogs) }} SPK terpilih (Total: {{ number_format($this->selectedSummary['total_qty']) }} pcs) ke SAP?"
                     style="background:#D97706; color:#fff; border:none; border-radius:2px; 
                            padding:8px 14px; font-size:11px; font-weight:700; cursor:pointer; 
                            font-family:'IBM Plex Sans',sans-serif; text-transform:uppercase; 
                            letter-spacing:.08em; transition:all 0.2s; hover:background:#B45309;">
-                🚀 Kirim Terpilih ({{ number_format($this->selectedSummary['total_qty']) }} pcs)
+                <span wire:loading.remove wire:target="pushSelectedToSap">🚀 Kirim Terpilih ({{ number_format($this->selectedSummary['total_qty']) }} pcs)</span>
+                <span wire:loading wire:target="pushSelectedToSap">Menyiapkan antrean…</span>
             </button>
             <button wire:click="ignoreSelected()"
                     wire:confirm="Yakin ingin mengabaikan {{ count($selectedLogs) }} SPK terpilih (Total: {{ number_format($this->selectedSummary['total_qty']) }} pcs)?"
@@ -227,6 +222,7 @@
             </button>
 
             <button wire:click="pushPendingBatchToSap()"
+                    wire:loading.attr="disabled" wire:target="pushPendingBatchToSap"
                     @if(collect($pushingRows)->count() > 0) disabled @endif
                     wire:confirm="Yakin ingin mengirim semua {{ $this->stats['pending'] }} SPK pending ke SAP?"
                     style="background:#22C55E; color:#fff; border:none; border-radius:2px; 
@@ -234,7 +230,8 @@
                            font-family:'IBM Plex Sans',sans-serif; text-transform:uppercase; 
                            letter-spacing:.08em; transition:all 0.2s;
                            @if(collect($pushingRows)->count() > 0) opacity:0.5; cursor:not-allowed; @else hover:background:#16A34A; @endif">
-                🚀 Push Semua Pending ({{ $this->stats['pending'] }})
+                <span wire:loading.remove wire:target="pushPendingBatchToSap">🚀 Push Semua Pending ({{ $this->stats['pending'] }})</span>
+                <span wire:loading wire:target="pushPendingBatchToSap">Menyiapkan antrean…</span>
             </button>
             @endif
         </div>
@@ -274,7 +271,10 @@
             </thead>
 
             <tbody>
-                @forelse($this->logs as $i => $row)
+                @php
+                    $receiptRows = $this->logs;
+                @endphp
+                @forelse($receiptRows as $i => $row)
                 @php
                     $sent        = $row->sap_sent == 1;
                     $processing  = $row->sap_sent == 2;
@@ -465,12 +465,14 @@
                         <div style="display:flex; flex-direction:column; gap:4px;">
                             {{-- Detail Button --}}
                             <button wire:click="toggleDetail({{ $row->id }})"
+                                    wire:loading.attr="disabled" wire:target="toggleDetail({{ $row->id }})"
                                     style="background:#EFF6FF; border:1px solid #BFDBFE; color:#1D4ED8;
                                         padding:5px 10px; border-radius:2px; font-size:10px; font-weight:700;
                                         cursor:pointer; font-family:'IBM Plex Sans',sans-serif;
                                         white-space:nowrap; width:100%; transition:all 0.2s;
                                         hover:background:#DBEAFE;">
-                                {{ isset($expandedRows[$row->id]) ? '▲ Tutup' : '▼ Detail' }}
+                                <span wire:loading.remove wire:target="toggleDetail({{ $row->id }})">{{ isset($expandedRows[$row->id]) ? '▲ Tutup' : '▼ Detail' }}</span>
+                                <span wire:loading wire:target="toggleDetail({{ $row->id }})">Memuat detail…</span>
                             </button>
 
                             {{-- Push or Manage Buttons --}}
@@ -495,6 +497,8 @@
                                             hover:background:#FCD34D;">
                                     <span wire:loading.remove wire:target="pushToSapManual({{ $row->id }})">🚀 Kirim SAP</span>
                                     <span wire:loading wire:target="pushToSapManual({{ $row->id }})">⏳ Mengirim...</span>
+                                    <progress wire:loading.block wire:target="pushToSapManual({{ $row->id }})"
+                                        class="mt-1 h-1 w-full accent-amber-700" aria-label="Mengirim receipt ke SAP"></progress>
                                 </button>
                                 @endif
 
@@ -722,12 +726,14 @@
                                         <td style="padding:5px 10px; color:#5A554E;">{{ $detail['created_at'] }}</td>
                                         <td style="padding:5px 10px; text-align:center;">
                                             <button wire:click="pushDetailToSap({{ $detail['id'] }}, {{ $row->id }})"
+                                                    wire:loading.attr="disabled" wire:target="pushDetailToSap({{ $detail['id'] }}, {{ $row->id }})"
                                                     style="background:#DBEAFE; border:1px solid #93C5FD; color:#1D4ED8;
                                                         padding:3px 8px; border-radius:2px; font-size:9px; font-weight:700;
                                                         cursor:pointer; font-family:'IBM Plex Sans',sans-serif;
                                                         white-space:nowrap; transition:all 0.2s;
                                                         hover:background:#BFDBFE;">
-                                                → SAP
+                                                <span wire:loading.remove wire:target="pushDetailToSap({{ $detail['id'] }}, {{ $row->id }})">Kirim SAP</span>
+                                                <span wire:loading wire:target="pushDetailToSap({{ $detail['id'] }}, {{ $row->id }})">Mengirim…</span>
                                             </button>
                                         </td>
                                     </tr>
@@ -765,12 +771,12 @@
             </tbody>
 
             {{-- tfoot di LUAR tbody, di dalam table --}}
-            @if($this->logs->count() > 0)
+            @if($receiptRows->count() > 0)
             <tfoot>
                 <tr wire:key="tfoot-total" style="background:#1A1816;">
                     <td colspan="5" style="padding:12px 14px; font-size:10px; font-weight:700;
                                            color:#9A9590; letter-spacing:.08em; text-transform:uppercase;">
-                        {{ $this->logs->total() }} SPK ditemukan
+                        {{ $receiptRows->total() }} SPK ditemukan
                         @if(count($selectedLogs) > 0)
                             <span style="color:#FBBF24; margin-left:10px; font-weight:600;">
                                 • {{ count($selectedLogs) }} SPK terpilih (Total Qty: {{ number_format($this->selectedSummary['total_qty']) }} pcs)
@@ -795,7 +801,7 @@
 
         {{-- Pagination --}}
         <div style="padding:12px 16px; border-top:1px solid #E8E4DC;">
-            {{ $this->logs->links() }}
+            {{ $receiptRows->links() }}
         </div>
     </div>
 
@@ -823,6 +829,7 @@
 
         <div style="display:flex; align-items:center; gap:8px;">
             <button wire:click="pushSelectedToSap()"
+                    wire:loading.attr="disabled" wire:target="pushSelectedToSap"
                     wire:confirm="Yakin ingin mengirim {{ count($selectedLogs) }} SPK terpilih (Total: {{ number_format($this->selectedSummary['total_qty']) }} pcs) ke SAP?"
                     style="background:#22C55E; color:#fff; border:none; border-radius:3px; 
                            padding:7px 16px; font-size:12px; font-weight:700; cursor:pointer; 
@@ -988,6 +995,8 @@
                                 style="background:#2563EB; color:#fff; border:none; border-radius:4px; padding:7px 14px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.2s; hover:background:#1D4ED8;">
                             <span wire:loading.remove wire:target="pushToSapManual">🚀 Kirim Ulang Sekarang</span>
                             <span wire:loading wire:target="pushToSapManual">⏳ Mengirim...</span>
+                            <progress wire:loading.block wire:target="pushToSapManual"
+                                class="h-1 w-10 accent-blue-600" aria-label="Mengirim receipt ke SAP"></progress>
                         </button>
 
                         <button type="button"
