@@ -208,12 +208,12 @@
             </button>
             @endif
 
-            <button type="button" wire:click="failOlderPendingReceipts"
-                    wire:loading.attr="disabled" wire:target="failOlderPendingReceipts"
-                    wire:confirm="Tandai semua receipt FFI dan KRFFI sebelum hari ini yang masih Menunggu sebagai Failed? Berlaku untuk semua tanggal sebelumnya. Receipt bisa dikirim ulang secara manual."
+            <button type="button" wire:click="failAllWaitingReceipts"
+                    wire:loading.attr="disabled" wire:target="failAllWaitingReceipts"
+                    wire:confirm="Tandai semua receipt FFI dan KRFFI yang masih Menunggu sebagai Failed? Berlaku untuk semua tanggal, termasuk hari ini, dan di luar filter yang aktif. Receipt bisa dikirim ulang secara manual."
                     class="rounded bg-amber-700 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50">
-                <span wire:loading.remove wire:target="failOlderPendingReceipts">Tandai Receipt Lama Failed</span>
-                <span wire:loading wire:target="failOlderPendingReceipts">Memperbarui status…</span>
+                <span wire:loading.remove wire:target="failAllWaitingReceipts">Tandai Semua Menunggu Failed</span>
+                <span wire:loading wire:target="failAllWaitingReceipts">Memperbarui status…</span>
             </button>
 
             @if($this->stats['pending'] > 0)

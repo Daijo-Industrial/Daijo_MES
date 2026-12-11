@@ -54,7 +54,7 @@ class ReceiptProductionLogsSelectionTotalTest extends TestCase
         });
     }
 
-    public function test_failing_older_pending_receipts_leaves_today_and_active_transfers_untouched(): void
+    public function test_failing_waiting_receipts_includes_today_and_preserves_active_transfers(): void
     {
         $today = now('Asia/Jakarta');
         foreach ([
@@ -73,13 +73,13 @@ class ReceiptProductionLogsSelectionTotalTest extends TestCase
             ]);
         }
 
-        (new ReceiptProductionLogs)->failOlderPendingReceipts();
+        (new ReceiptProductionLogs)->failAllWaitingReceipts();
 
         $this->assertSame([
             'OLD-NEW' => 3,
             'OLD-ACTIVE' => 2,
             'OLD-SENT' => 1,
-            'TODAY-NEW' => 0,
+            'TODAY-NEW' => 3,
             'OTHER-WAREHOUSE' => 0,
         ], DB::table('production_summary')->orderBy('id')->pluck('sap_sent', 'spk_code')->all());
     }
