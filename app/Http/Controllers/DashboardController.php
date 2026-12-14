@@ -2970,16 +2970,6 @@ class DashboardController extends Controller
             return redirect()->back()->with('error', 'Akses ditolak: Anda hanya dapat mengubah jadwal mesin Anda sendiri.');
         }
 
-        $hasProcessed = $daily->scannedData()->where('processed', true)->exists();
-        if ($hasProcessed) {
-            $msg = 'Item Code tidak dapat diubah karena sudah ada data scan yang diproses ke Summary / SAP.';
-            if ($request->ajax()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
-
-            return redirect()->back()->with('error', $msg);
-        }
-
         $oldItemCode = $daily->item_code;
         $newItemCode = trim($validated['item_code']);
 
@@ -3011,15 +3001,16 @@ class DashboardController extends Controller
             }
         }
 
-        $daily->save();
+        DB::transaction(function () use ($daily, $newItemCode) {
+            $daily->save();
 
-        // Update unprocessed scanned data agar konsisten dengan item code baru
-        $daily->scannedData()->where('processed', false)->update([
-            'item_code' => $newItemCode,
-        ]);
+            $daily->scannedData()
+                ->where('processed', false)
+                ->whereNull('summary_id')
+                ->update(['item_code' => $newItemCode]);
 
-        // Recalculate target pada hourly remarks yang terkait
-        $this->recalculateRemarksTargetForDaily($daily);
+            $this->recalculateRemarksTargetForDaily($daily);
+        });
 
         $msg = "Item Code berhasil diubah dari {$oldItemCode} ke {$newItemCode}.";
 
