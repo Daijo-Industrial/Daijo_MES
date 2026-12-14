@@ -5,7 +5,7 @@ Work order dispatching, batch tracking, barcode generation, and packaging master
 
 **Models**:
 - `App\Models\SpWorkOrder`
-- `App\Models\AssemblyDailyProcess`
+- `App\Models\AssemblyDailyReport`
 
 ## Features
 - Work order issuance and routing for assembly and sub-assembly processes.

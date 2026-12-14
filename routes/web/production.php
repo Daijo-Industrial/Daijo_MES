@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AssemblyDailyController;
 use App\Http\Controllers\AssemblyDailyReportController;
 use App\Livewire\Assembly\DailyReportForm;
 use App\Livewire\Assembly\OperatorManager;
@@ -211,11 +210,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/assembly/daily-reports/{report}', DailyReportForm::class)->name('assembly.reports.edit');
     Route::get('/assembly/daily-reports/{report}/print', [AssemblyDailyReportController::class, 'print'])->name('assembly.reports.print');
     Route::get('/assembly/operators', OperatorManager::class)->name('assembly.operators.index');
-
-    // belum dipake sepertinya
-    Route::get('/assembly-daily-process', [AssemblyDailyController::class, 'index'])->name('assembly.daily.process.index');
-    Route::get('/assembly-daily-process/create', [AssemblyDailyController::class, 'create'])->name('assembly.daily.process.create');
-    Route::post('/assembly-daily-process/store', [AssemblyDailyController::class, 'store'])->name('assembly.daily.process.store');
 
     // Route untuk program Moulding Bill of Material
     Route::get('/production/bom/index', [BillOfMaterialController::class, 'index'])->name('production.bom.index');
