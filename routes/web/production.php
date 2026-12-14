@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\AssemblyDailyController;
+use App\Http\Controllers\AssemblyDailyReportController;
+use App\Livewire\Assembly\DailyReportForm;
+use App\Livewire\Assembly\OperatorManager;
 use App\Http\Controllers\CapacityByForecastController;
 use App\Http\Controllers\DaijoMesHomeController;
 use App\Http\Controllers\DailyItemCodeController;
@@ -198,6 +201,14 @@ Route::middleware('auth')->group(function () {
     Route::put('/daily-item-codes/{id}', [DailyItemCodeController::class, 'update'])->name('daily-item-code.update');
     Route::delete('/daily-item-codes/{id}', [DailyItemCodeController::class, 'destroy'])->name('daily-item-code.destroy');
     Route::get('/ppic/listup-machine', PpicListUpMachine::class)->name('ppic.listup.index');
+
+    // Assembly Daily Report (Mobile-First Digital Form)
+    Route::get('/assembly/daily-reports', [AssemblyDailyReportController::class, 'index'])->name('assembly.reports.index');
+    Route::get('/assembly/daily-reports/open', [AssemblyDailyReportController::class, 'launcher'])->name('assembly.reports.launcher');
+    Route::post('/assembly/daily-reports/open', [AssemblyDailyReportController::class, 'openOrCreate'])->name('assembly.reports.open');
+    Route::get('/assembly/daily-reports/{report}', DailyReportForm::class)->name('assembly.reports.edit');
+    Route::get('/assembly/daily-reports/{report}/print', [AssemblyDailyReportController::class, 'print'])->name('assembly.reports.print');
+    Route::get('/assembly/operators', OperatorManager::class)->name('assembly.operators.index');
 
     // belum dipake sepertinya
     Route::get('/assembly-daily-process', [AssemblyDailyController::class, 'index'])->name('assembly.daily.process.index');
