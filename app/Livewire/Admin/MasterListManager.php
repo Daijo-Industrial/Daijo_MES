@@ -132,8 +132,13 @@ class MasterListManager extends Component
     {
         $item = MasterListItem::findOrFail($this->editingItemId);
         $field = $this->editingField;
+        if ($field === 'item_name') {
+            $user = auth()->user();
+            abort_unless($user?->hasRole('ADMIN') || $user?->hasRole('SUPER-ADMIN'), 403);
+        }
 
         $rules = [
+            'item_name' => 'required|string|max:255',
             'tipe_mesin' => 'nullable|string',
             'standart_packaging_list' => 'nullable|integer|min:0',
             'setup_time_minute' => 'nullable|integer|min:0',

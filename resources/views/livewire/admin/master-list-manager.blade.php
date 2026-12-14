@@ -346,7 +346,26 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="px-4 py-3 font-semibold text-gray-600 select-all">{{ $item->item_name }}</td>
+                            <td class="px-4 py-3 font-semibold text-gray-600">
+                                @if ($editingItemId === $item->id && $editingField === 'item_name')
+                                    <form wire:submit="saveEdit" class="space-y-1">
+                                        <input type="text" aria-label="Nama item" wire:model.defer="editingValue"
+                                            wire:keydown.escape="cancelEdit" required maxlength="255"
+                                            class="w-full rounded border-gray-300 p-1 text-xs" autofocus>
+                                        @error('editingValue')
+                                            <p class="text-xs text-red-700">{{ $message }}</p>
+                                        @enderror
+                                        <button type="submit" class="text-xs text-blue-700">Simpan</button>
+                                        <button type="button" wire:click="cancelEdit" class="ml-2 text-xs">Batal</button>
+                                    </form>
+                                @elseif (auth()->user()?->hasRole('ADMIN') || auth()->user()?->hasRole('SUPER-ADMIN'))
+                                    <button type="button" wire:click="startEdit({{ $item->id }}, 'item_name')"
+                                        class="text-left underline decoration-dotted underline-offset-4 hover:text-blue-700"
+                                        title="Revisi nama item">{{ $item->item_name ?: 'Isi nama item' }}</button>
+                                @else
+                                    {{ $item->item_name }}
+                                @endif
+                            </td>
                             
                             <!-- Tipe Mesin -->
                             <td class="px-2 py-2 text-center" wire:dblclick="startEdit({{ $item->id }}, 'tipe_mesin')">
