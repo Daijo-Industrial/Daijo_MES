@@ -222,23 +222,24 @@ class ProductionDashboardIpqcAndMachineStatusTest extends TestCase
         MasterMachine::create(['name' => 'INJ-KW1', 'plant' => 'KARAWANG', 'is_active' => true]);
         MasterMachine::create(['name' => 'INJ-KBN1', 'plant' => 'KBN', 'is_active' => true]);
 
-        $today = now()->toDateString();
+        $today = '2026-12-14';
 
         // Mould Change > 20m on both machines
-        MouldChangeLog::create([
+        (new MouldChangeLog)->forceFill([
             'user_id' => $mKarawang->id,
             'item_code' => 'ITEM-KW',
             'pic' => 'Setter KW',
             'created_at' => $today . ' 08:00:00',
             'end_time' => $today . ' 08:30:00',
-        ]);
-        MouldChangeLog::create([
+        ])->save();
+        (new MouldChangeLog)->forceFill([
             'user_id' => $mKbn->id,
             'item_code' => 'ITEM-KBN',
             'pic' => 'Setter KBN',
-            'created_at' => $today . ' 09:00:00',
-            'end_time' => $today . ' 09:35:00',
-        ]);
+            // 07:00–07:35 WIB the next morning still starts on the selected production day.
+            'created_at' => '2026-12-15 00:00:00',
+            'end_time' => '2026-12-15 00:35:00',
+        ])->save();
 
         // Launcher defaults to ALL plants (2 long moulds)
         $launcherAll = $this->get(route('djoni.dashboard', ['date' => $today]));

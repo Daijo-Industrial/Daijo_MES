@@ -39,8 +39,7 @@ class ProductionDashboardController extends Controller
         $machineUserId = $machineId;
 
         // Lightweight alert counts for toolbar badges (full rows lazy-loaded only when clicked)
-        $longMouldLogs = MouldChangeLog::whereDate('created_at', $selectedDate)
-            ->whereNotNull('end_time')
+        $longMouldLogs = $this->completedMouldChangesForProductionDate($selectedDate)
             ->get(['user_id', 'created_at', 'end_time'])
             ->filter(fn ($mc) => Carbon::parse($mc->created_at)->diffInMinutes(Carbon::parse($mc->end_time)) > 20);
 
@@ -108,7 +107,7 @@ class ProductionDashboardController extends Controller
                     ]);
                 },
                 'mouldChangeLogs' => function ($query) use ($startDateStr, $endDateStr) {
-                    $query->whereBetween('created_at', [$startDateStr, $endDateStr]);
+                    $query->where('created_at', '>=', $startDateStr)->where('created_at', '<', $endDateStr);
                 },
                 'adjustMachineLogs' => function ($query) use ($startDateStr, $endDateStr) {
                     $query->with(['ngDetails.ngType', 'masterListItem'])
@@ -808,13 +807,22 @@ class ProductionDashboardController extends Controller
         ]);
     }
 
+    private function completedMouldChangesForProductionDate(string $date): \Illuminate\Database\Eloquent\Builder
+    {
+        $start = Carbon::parse($date, 'Asia/Jakarta')->setTime(7, 30);
+
+        return MouldChangeLog::query()
+            ->where('created_at', '>=', $start->copy()->utc())
+            ->where('created_at', '<', $start->copy()->addDay()->utc())
+            ->whereNotNull('end_time');
+    }
+
     public function longMouldAlerts(Request $request)
     {
         $selectedDate = $request->input('date', Carbon::now()->toDateString());
         $filterUserIds = $this->resolveAlertFilterUserIds($request);
 
-        $query = MouldChangeLog::whereDate('created_at', $selectedDate)
-            ->whereNotNull('end_time')
+        $query = $this->completedMouldChangesForProductionDate($selectedDate)
             ->with(['user']);
 
         if ($filterUserIds !== null) {

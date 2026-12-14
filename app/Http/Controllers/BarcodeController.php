@@ -24,15 +24,28 @@ class BarcodeController extends Controller
         return view('barcodeinandout.index');
     }
 
-    public function indexBarcode()
+    public function indexBarcode(Request $request)
     {
+        $filters = $request->validate([
+            'reprint_part_no' => ['nullable', 'required_with:reprint_label', 'string', 'max:255'],
+            'reprint_label' => ['nullable', 'required_with:reprint_part_no', 'integer', 'min:1', 'max:2147483647'],
+        ]);
+        $reprintPartNo = $filters['reprint_part_no'] ?? '';
+        $reprintLabel = $filters['reprint_label'] ?? '';
+        $isReprintSearch = $reprintPartNo !== '' && $reprintLabel !== '';
+
         $datas = StoreBoxData::orderBy('part_no')->get();
         $recentLabels = StoreBoxDetail::with('boxData')
-            ->orderBy('id', 'desc')
+            ->when($isReprintSearch, fn ($query) => $query
+                ->where('part_no', $reprintPartNo)
+                ->where('label', $reprintLabel))
+            ->orderByDesc('id')
             ->take(50)
             ->get();
 
-        return view('barcodeinandout.indexbarcode', compact('datas', 'recentLabels'));
+        return view('barcodeinandout.indexbarcode', compact(
+            'datas', 'recentLabels', 'reprintPartNo', 'reprintLabel', 'isReprintSearch'
+        ));
     }
 
     // unused | index untuk create barcode yang missing (notstable)
