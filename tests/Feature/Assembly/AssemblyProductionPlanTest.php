@@ -10,6 +10,7 @@ use App\Models\AssemblyProductionPlan;
 use App\Models\AssemblyProductionPlanItem;
 use App\Models\AssemblyReportJob;
 use App\Models\MasterListItem;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\AssemblyProductionPlanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,7 +26,8 @@ class AssemblyProductionPlanTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = User::factory()->create();
+        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
+        $this->user = User::factory()->create(['role_id' => $role->id]);
     }
 
     public function test_livewire_plan_manager_creates_clones_and_releases_to_lines(): void

@@ -16,6 +16,7 @@ use App\Models\SecondProcessDefectCatalog;
 use App\Services\AssemblyReportCalculator;
 use App\Services\AssemblyReportValidator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -924,6 +925,10 @@ class DailyReportForm extends Component
 
     public function submitReport(): void
     {
+        if (! Gate::allows('assembly.reports.submit') && ! Gate::allows('assembly.reports.create')) {
+            abort(403);
+        }
+
         if ($this->report->isLocked()) {
             $this->addError('report', 'Laporan sudah dikirim atau disetujui.');
 
@@ -953,6 +958,10 @@ class DailyReportForm extends Component
 
     public function approveReport(): void
     {
+        if (! Gate::allows('assembly.reports.approve')) {
+            abort(403);
+        }
+
         if ($this->report->status !== AssemblyDailyReport::STATUS_SUBMITTED) {
             $this->addError('report', 'Hanya laporan berstatus submitted yang dapat disetujui.');
 
@@ -971,6 +980,10 @@ class DailyReportForm extends Component
 
     public function reopenReport(): void
     {
+        if (! Gate::allows('assembly.reports.approve')) {
+            abort(403);
+        }
+
         if (! $this->report->isLocked()) {
             return;
         }

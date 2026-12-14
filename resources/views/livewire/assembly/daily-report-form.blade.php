@@ -97,20 +97,22 @@
                         Submit Laporan
                     </button>
                 @else
-                    @if ($report->status === 'submitted')
-                        <button type="button" wire:click="approveReport"
-                            class="rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800">
-                            Approve Laporan
-                        </button>
-                    @endif
-                    <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
-                        <input type="text" wire:model="reopenReason" placeholder="Alasan reopen..."
-                            class="flex-1 sm:flex-none min-w-0 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs" />
-                        <button type="button" wire:click="reopenReport"
-                            class="shrink-0 rounded-md border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100">
-                            Reopen
-                        </button>
-                    </div>
+                    @can('assembly.reports.approve')
+                        @if ($report->status === 'submitted')
+                            <button type="button" wire:click="approveReport"
+                                class="rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800">
+                                Approve Laporan
+                            </button>
+                        @endif
+                        <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+                            <input type="text" wire:model="reopenReason" placeholder="Alasan reopen..."
+                                class="flex-1 sm:flex-none min-w-0 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs" />
+                            <button type="button" wire:click="reopenReport"
+                                class="shrink-0 rounded-md border border-amber-400 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100">
+                                Reopen
+                            </button>
+                        </div>
+                    @endcan
                 @endif
             </div>
 

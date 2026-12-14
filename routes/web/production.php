@@ -203,13 +203,27 @@ Route::middleware('auth')->group(function () {
     Route::get('/ppic/listup-machine', PpicListUpMachine::class)->name('ppic.listup.index');
 
     // Assembly Daily Report (Mobile-First Digital Form)
-    Route::get('/assembly/production-plans', ProductionPlanManager::class)->name('assembly.plans.index');
-    Route::get('/assembly/daily-reports', [AssemblyDailyReportController::class, 'index'])->name('assembly.reports.index');
-    Route::get('/assembly/daily-reports/open', [AssemblyDailyReportController::class, 'launcher'])->name('assembly.reports.launcher');
-    Route::post('/assembly/daily-reports/open', [AssemblyDailyReportController::class, 'openOrCreate'])->name('assembly.reports.open');
-    Route::get('/assembly/daily-reports/{report}', DailyReportForm::class)->name('assembly.reports.edit');
-    Route::get('/assembly/daily-reports/{report}/print', [AssemblyDailyReportController::class, 'print'])->name('assembly.reports.print');
-    Route::get('/assembly/operators', OperatorManager::class)->name('assembly.operators.index');
+    Route::get('/assembly/production-plans', ProductionPlanManager::class)
+        ->middleware('can:assembly.plans.manage')
+        ->name('assembly.plans.index');
+    Route::get('/assembly/daily-reports', [AssemblyDailyReportController::class, 'index'])
+        ->middleware('can:assembly.reports.view')
+        ->name('assembly.reports.index');
+    Route::get('/assembly/daily-reports/open', [AssemblyDailyReportController::class, 'launcher'])
+        ->middleware('can:assembly.reports.create')
+        ->name('assembly.reports.launcher');
+    Route::post('/assembly/daily-reports/open', [AssemblyDailyReportController::class, 'openOrCreate'])
+        ->middleware('can:assembly.reports.create')
+        ->name('assembly.reports.open');
+    Route::get('/assembly/daily-reports/{report}', DailyReportForm::class)
+        ->middleware('can:assembly.reports.create')
+        ->name('assembly.reports.edit');
+    Route::get('/assembly/daily-reports/{report}/print', [AssemblyDailyReportController::class, 'print'])
+        ->middleware('can:assembly.reports.view')
+        ->name('assembly.reports.print');
+    Route::get('/assembly/operators', OperatorManager::class)
+        ->middleware('can:assembly.operators.manage')
+        ->name('assembly.operators.index');
 
     // Route untuk program Moulding Bill of Material
     Route::get('/production/bom/index', [BillOfMaterialController::class, 'index'])->name('production.bom.index');

@@ -9,6 +9,7 @@ use App\Models\AssemblyJobManpower;
 use App\Models\AssemblyJobSetupCheck;
 use App\Models\AssemblyLineOperator;
 use App\Models\AssemblyReportJob;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -23,7 +24,8 @@ class AssemblyLifecycleAndOperatorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = User::factory()->create();
+        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
+        $this->user = User::factory()->create(['role_id' => $role->id]);
     }
 
     public function test_operator_crud_and_soft_deactivation(): void

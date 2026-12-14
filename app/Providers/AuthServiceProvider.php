@@ -107,6 +107,13 @@ class AuthServiceProvider extends ServiceProvider
             return $user->hasPermission('view-assembly-process-links');
         });
 
+        Gate::define('assembly.plans.manage', fn ($user) => $user->hasPermission('assembly.plans.manage'));
+        Gate::define('assembly.reports.view', fn ($user) => $user->hasPermission('assembly.reports.view'));
+        Gate::define('assembly.reports.create', fn ($user) => $user->hasPermission('assembly.reports.create'));
+        Gate::define('assembly.reports.submit', fn ($user) => $user->hasPermission('assembly.reports.submit'));
+        Gate::define('assembly.reports.approve', fn ($user) => $user->hasPermission('assembly.reports.approve'));
+        Gate::define('assembly.operators.manage', fn ($user) => $user->hasPermission('assembly.operators.manage'));
+
         Gate::define('view-business-links', function ($user) {
             return $user->hasPermission('view-business-links');
         });

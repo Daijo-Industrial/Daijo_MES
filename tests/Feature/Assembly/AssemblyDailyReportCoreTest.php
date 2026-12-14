@@ -7,6 +7,7 @@ use App\Models\AssemblyDailyReport;
 use App\Models\AssemblyLineOperator;
 use App\Models\AssemblyReportJob;
 use App\Models\MasterListItem;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -21,7 +22,8 @@ class AssemblyDailyReportCoreTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = User::factory()->create();
+        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
+        $this->user = User::factory()->create(['role_id' => $role->id]);
     }
 
     public function test_launcher_and_open_or_create_is_idempotent(): void

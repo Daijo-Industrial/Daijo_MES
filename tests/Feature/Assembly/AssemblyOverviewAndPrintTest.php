@@ -7,6 +7,7 @@ use App\Models\AssemblyJobDowntime;
 use App\Models\AssemblyJobMaterial;
 use App\Models\AssemblyLineOperator;
 use App\Models\AssemblyReportJob;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,7 +18,8 @@ class AssemblyOverviewAndPrintTest extends TestCase
 
     public function test_overview_lists_all_14_lines_and_computes_kpis(): void
     {
-        $user = User::factory()->create();
+        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
+        $user = User::factory()->create(['role_id' => $role->id]);
         $editor = AssemblyLineOperator::create(['nickname' => 'IYAN', 'full_name' => 'SUPRIYANTO']);
         $qc = AssemblyLineOperator::create(['nickname' => 'EKA', 'full_name' => 'EKA']);
 
@@ -59,7 +61,8 @@ class AssemblyOverviewAndPrintTest extends TestCase
 
     public function test_iso_print_view_renders_headers_and_verbatim_lot_number(): void
     {
-        $user = User::factory()->create();
+        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
+        $user = User::factory()->create(['role_id' => $role->id]);
         $editor = AssemblyLineOperator::create(['nickname' => 'IYAN', 'full_name' => 'SUPRIYANTO']);
         $qc = AssemblyLineOperator::create(['nickname' => 'EKA', 'full_name' => 'EKA']);
 

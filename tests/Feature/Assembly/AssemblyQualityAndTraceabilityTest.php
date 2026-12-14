@@ -8,6 +8,7 @@ use App\Models\AssemblyJobMaterial;
 use App\Models\AssemblyJobSetupCheck;
 use App\Models\AssemblyReportJob;
 use App\Models\MasterBom;
+use App\Models\Role;
 use App\Models\SecondProcessDefectCatalog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,7 +24,8 @@ class AssemblyQualityAndTraceabilityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->user = User::factory()->create();
+        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
+        $this->user = User::factory()->create(['role_id' => $role->id]);
     }
 
     public function test_ng_logger_supports_sub_part_and_reconciles_totals(): void
