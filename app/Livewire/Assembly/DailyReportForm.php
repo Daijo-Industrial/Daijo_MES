@@ -289,6 +289,8 @@ class DailyReportForm extends Component
             'end_time' => null,
             'break_minutes' => 0,
             'is_parallel' => (bool) ($validated['newIsParallel'] ?? false),
+            'source' => AssemblyReportJob::SOURCE_FLOOR,
+            'is_unplanned' => true,
         ]);
 
         $this->reset([
@@ -351,6 +353,10 @@ class DailyReportForm extends Component
         $this->ngPartNo = $job->part_no;
         $this->loadMaterialEdits($job);
         $this->loadSetupInputs($job);
+
+        if ($job->source === AssemblyReportJob::SOURCE_PLAN && $this->activeTab === 'produksi') {
+            $this->activeTab = 'hourly';
+        }
     }
 
     public function saveActiveJob(): void
@@ -382,10 +388,7 @@ class DailyReportForm extends Component
             'oven_temp' => trim($this->ovenTemp),
         ], fn ($v) => $v !== '');
 
-        $job->update([
-            'spk_no' => trim($validated['jobSpkNo'] ?? '') ?: null,
-            'plan_qty' => $validated['jobPlanQty'],
-            'mp_plan' => $validated['jobMpPlan'],
+        $payload = [
             'mp_actual' => $validated['jobMpActual'],
             'start_time' => $validated['jobStartTime'] ?: null,
             'end_time' => $validated['jobEndTime'] ?: null,
@@ -393,7 +396,15 @@ class DailyReportForm extends Component
             'is_parallel' => (bool) $validated['jobIsParallel'],
             'remark' => trim($validated['jobRemark'] ?? '') ?: null,
             'paint_params_json' => ! empty($paintData) ? $paintData : null,
-        ]);
+        ];
+
+        if ($job->source !== AssemblyReportJob::SOURCE_PLAN) {
+            $payload['spk_no'] = trim($validated['jobSpkNo'] ?? '') ?: null;
+            $payload['plan_qty'] = $validated['jobPlanQty'];
+            $payload['mp_plan'] = $validated['jobMpPlan'];
+        }
+
+        $job->update($payload);
 
         $this->refreshReport();
         $this->saveStatus = 'Perubahan job tersimpan ' . now()->format('H:i');

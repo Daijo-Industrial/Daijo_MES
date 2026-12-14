@@ -11,16 +11,22 @@ class AssemblyReportJob extends Model
 {
     use HasFactory;
 
+    public const SOURCE_PLAN = 'plan';
+
+    public const SOURCE_FLOOR = 'floor';
+
     protected $table = 'assembly_report_jobs';
 
     protected $fillable = [
         'report_id',
+        'plan_item_id',
         'seq_no',
         'spk_no',
         'customer_name',
         'part_no',
         'part_name',
         'plan_qty',
+        'target_per_hour',
         'mp_plan',
         'mp_actual',
         'start_time',
@@ -30,6 +36,8 @@ class AssemblyReportJob extends Model
         'ok_qty',
         'ng_qty',
         'is_parallel',
+        'source',
+        'is_unplanned',
         'remark',
         'paint_params_json',
     ];
@@ -37,6 +45,7 @@ class AssemblyReportJob extends Model
     protected $casts = [
         'seq_no' => 'integer',
         'plan_qty' => 'integer',
+        'target_per_hour' => 'integer',
         'mp_plan' => 'integer',
         'mp_actual' => 'integer',
         'break_minutes' => 'integer',
@@ -44,12 +53,18 @@ class AssemblyReportJob extends Model
         'ok_qty' => 'integer',
         'ng_qty' => 'integer',
         'is_parallel' => 'boolean',
+        'is_unplanned' => 'boolean',
         'paint_params_json' => 'array',
     ];
 
     public function report(): BelongsTo
     {
         return $this->belongsTo(AssemblyDailyReport::class, 'report_id');
+    }
+
+    public function planItem(): BelongsTo
+    {
+        return $this->belongsTo(AssemblyProductionPlanItem::class, 'plan_item_id');
     }
 
     public function masterItem(): BelongsTo

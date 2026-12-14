@@ -138,7 +138,7 @@
                             <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
                                 <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
                             </svg>
-                            <span>Tambah Job</span>
+                            <span>{{ $report->jobs->where('source', 'plan')->isNotEmpty() ? 'Job Tambahan' : 'Tambah Job' }}</span>
                         </button>
                     @endunless
                 </div>
@@ -234,17 +234,28 @@
                             {{ $activeJobId === $job->id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50' }}">
                             <div class="flex items-center justify-between gap-2 min-w-0">
                                 <span class="text-xs font-bold truncate">#{{ $job->seq_no }} {{ $job->part_no }}</span>
-                                @if ($job->is_parallel)
-                                    <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase
-                                        {{ $activeJobId === $job->id ? 'border-amber-300 text-amber-200' : 'border-amber-300 bg-amber-50 text-amber-800' }}">
-                                        Parallel
-                                    </span>
-                                @endif
+                                <div class="flex items-center gap-1 shrink-0">
+                                    @if ($job->is_unplanned)
+                                        <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase
+                                            {{ $activeJobId === $job->id ? 'border-slate-500 text-slate-200' : 'border-slate-300 bg-slate-100 text-slate-700' }}">
+                                            Swap
+                                        </span>
+                                    @endif
+                                    @if ($job->is_parallel)
+                                        <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase
+                                            {{ $activeJobId === $job->id ? 'border-amber-300 text-amber-200' : 'border-amber-300 bg-amber-50 text-amber-800' }}">
+                                            Parallel
+                                        </span>
+                                    @endif
+                                </div>
                             </div>
                             <div class="mt-0.5 text-[11px] truncate {{ $activeJobId === $job->id ? 'text-slate-300' : 'text-slate-600' }}">
                                 {{ $job->part_name ?: '-' }}
                             </div>
-                            <div class="mt-2 flex items-center gap-3 text-[11px] font-semibold">
+                            <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-semibold">
+                                @if ($job->plan_qty !== null)
+                                    <span>Plan: {{ $job->plan_qty }}</span>
+                                @endif
                                 <span>Out: {{ $job->output_qty }}</span>
                                 <span>OK: {{ $job->ok_qty }}</span>
                                 <span>NG: {{ $job->ng_qty }}</span>
@@ -271,6 +282,28 @@
                             </div>
                             <h2 class="text-base sm:text-lg font-bold text-slate-900 truncate">{{ $activeJob->part_no }}</h2>
                             <p class="text-xs text-slate-600">{{ $activeJob->part_name ?: '-' }}</p>
+                            @if ($activeJob->source === 'plan')
+                                <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                                    <span class="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 font-semibold text-slate-800">
+                                        Plan: {{ $activeJob->plan_qty ?? '-' }} pcs
+                                    </span>
+                                    @if ($activeJob->target_per_hour)
+                                        <span class="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 font-semibold text-slate-800">
+                                            Target: {{ $activeJob->target_per_hour }}/jam
+                                        </span>
+                                    @endif
+                                    @if ($activeJob->mp_plan)
+                                        <span class="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 font-semibold text-slate-800">
+                                            MP Plan: {{ $activeJob->mp_plan }}
+                                        </span>
+                                    @endif
+                                    @if ($activeJob->spk_no)
+                                        <span class="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 font-semibold text-slate-800">
+                                            SPK: {{ $activeJob->spk_no }}
+                                        </span>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                         @unless ($report->isLocked())
                             <button type="button" wire:click="deleteJob({{ $activeJob->id }})"
@@ -327,40 +360,51 @@
                 <div class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                     @if ($activeTab === 'produksi')
                         <div class="space-y-4">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">SPK No</label>
-                                    <input type="text" wire:model="jobSpkNo" @disabled($report->isLocked())
-                                        class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Plan Qty</label>
-                                    <div class="flex rounded-md border border-slate-300 overflow-hidden">
-                                        <input type="number" inputmode="numeric" min="0" wire:model="jobPlanQty" @disabled($report->isLocked())
-                                            class="w-full border-0 px-3 py-2 text-sm focus:ring-0" />
-                                        <span class="bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600">pcs</span>
+                            @if ($activeJob->source !== 'plan')
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">SPK No</label>
+                                        <input type="text" wire:model="jobSpkNo" @disabled($report->isLocked())
+                                            class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">Plan Qty</label>
+                                        <div class="flex rounded-md border border-slate-300 overflow-hidden">
+                                            <input type="number" inputmode="numeric" min="0" wire:model="jobPlanQty" @disabled($report->isLocked())
+                                                class="w-full border-0 px-3 py-2 text-sm focus:ring-0" />
+                                            <span class="bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600">pcs</span>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div class="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1">MP Plan</label>
-                                    <div class="flex rounded-md border border-slate-300 overflow-hidden">
-                                        <input type="number" inputmode="numeric" min="0" wire:model="jobMpPlan" @disabled($report->isLocked())
-                                            class="w-full border-0 px-3 py-2 text-sm focus:ring-0" />
-                                        <span class="bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600">MP</span>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">MP Plan</label>
+                                        <div class="flex rounded-md border border-slate-300 overflow-hidden">
+                                            <input type="number" inputmode="numeric" min="0" wire:model="jobMpPlan" @disabled($report->isLocked())
+                                                class="w-full border-0 px-3 py-2 text-sm focus:ring-0" />
+                                            <span class="bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600">MP</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-700 mb-1">MP Actual</label>
+                                        <div class="flex rounded-md border border-slate-300 overflow-hidden">
+                                            <input type="number" inputmode="numeric" min="0" wire:model="jobMpActual" @disabled($report->isLocked())
+                                                class="w-full border-0 px-3 py-2 text-sm focus:ring-0" />
+                                            <span class="bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600">MP</span>
+                                        </div>
                                     </div>
                                 </div>
+                            @else
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1">MP Actual</label>
-                                    <div class="flex rounded-md border border-slate-300 overflow-hidden">
+                                    <div class="flex max-w-xs rounded-md border border-slate-300 overflow-hidden">
                                         <input type="number" inputmode="numeric" min="0" wire:model="jobMpActual" @disabled($report->isLocked())
                                             class="w-full border-0 px-3 py-2 text-sm focus:ring-0" />
                                         <span class="bg-slate-100 px-2.5 py-2 text-xs font-semibold text-slate-600">MP</span>
                                     </div>
                                 </div>
-                            </div>
+                            @endif
 
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
@@ -420,8 +464,13 @@
                         </div>
                     @elseif ($activeTab === 'hourly')
                         <div class="space-y-3">
-                            <div class="flex items-center justify-between">
-                                <p class="text-xs text-slate-600">Masukkan output per jam (angka bulat saja). Kolom Acc terhitung otomatis.</p>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-xs text-slate-600">
+                                    Masukkan output per jam (angka bulat saja).
+                                    @if ($activeJob->target_per_hour)
+                                        <span class="ml-1 font-semibold text-slate-800">Target: {{ $activeJob->target_per_hour }} pcs/jam.</span>
+                                    @endif
+                                </p>
                                 @unless ($report->isLocked())
                                     <button type="button" wire:click="saveHourlyOutputs"
                                         class="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">

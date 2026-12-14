@@ -14,7 +14,9 @@ Digital replacement for the 5-sheet Google Sheets / Excel Assembly Daily Product
 - **Operators**: Dedicated `assembly_line_operators` table (`App\Models\AssemblyLineOperator`) seeded cleanly from `AssemblyLineOperatorSeeder` (76 unique operators).
 
 ## Database Tables
-1. `assembly_line_operators` — Dedicated operator / editor / QC roster.
+1. `assembly_production_plans` — Daily production plan header (`DRAFT` / `RELEASED`), 1 per calendar date.
+2. `assembly_production_plan_items` — Line/shift planned items (`pic_operator_id`, `part_no`, `plan_qty`, `target_per_hour`, `mp_plan`).
+3. `assembly_line_operators` — Dedicated operator / editor / QC roster.
 2. `assembly_daily_reports` — Unique per `(report_date, line_code, shift)` with `draft` → `submitted` → `approved` lifecycle.
 3. `assembly_report_jobs` — Replaces `Laporan 1` rows and `Laporan 2` headers.
 4. `assembly_job_hourly_outputs` — Per-hour output (`hour_no` 1–14) with computed cumulative `acc_qty`.
@@ -25,6 +27,7 @@ Digital replacement for the 5-sheet Google Sheets / Excel Assembly Daily Product
 9. `assembly_job_setup_checks` — 23-item Job Setup checklist (`ok` / `ng` / `na`).
 
 ## Routes
+- `GET /assembly/production-plans` (`assembly.plans.index`) — Livewire 3 `ProductionPlanManager` (Floor 1 & Floor 2, non-destructive `Generate ke Line`).
 - `GET /assembly/daily-reports` (`assembly.reports.index`) — Daily 14-line overview & KPI strip.
 - `GET /assembly/daily-reports/open` (`assembly.reports.launcher`) — Mobile launcher (Date, Shift 1–3, Line).
 - `POST /assembly/daily-reports/open` (`assembly.reports.open`) — Idempotent `firstOrCreate` for Date+Line+Shift.
@@ -33,6 +36,7 @@ Digital replacement for the 5-sheet Google Sheets / Excel Assembly Daily Product
 - `GET /assembly/operators` (`assembly.operators.index`) — Livewire 3 `OperatorManager`.
 
 ## Permissions
+- `assembly.plans.manage`
 - `assembly.reports.view`
 - `assembly.reports.create`
 - `assembly.reports.submit`

@@ -4,6 +4,7 @@ use App\Http\Controllers\AssemblyDailyController;
 use App\Http\Controllers\AssemblyDailyReportController;
 use App\Livewire\Assembly\DailyReportForm;
 use App\Livewire\Assembly\OperatorManager;
+use App\Livewire\Assembly\ProductionPlanManager;
 use App\Http\Controllers\CapacityByForecastController;
 use App\Http\Controllers\DaijoMesHomeController;
 use App\Http\Controllers\DailyItemCodeController;
@@ -203,6 +204,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/ppic/listup-machine', PpicListUpMachine::class)->name('ppic.listup.index');
 
     // Assembly Daily Report (Mobile-First Digital Form)
+    Route::get('/assembly/production-plans', ProductionPlanManager::class)->name('assembly.plans.index');
     Route::get('/assembly/daily-reports', [AssemblyDailyReportController::class, 'index'])->name('assembly.reports.index');
     Route::get('/assembly/daily-reports/open', [AssemblyDailyReportController::class, 'launcher'])->name('assembly.reports.launcher');
     Route::post('/assembly/daily-reports/open', [AssemblyDailyReportController::class, 'openOrCreate'])->name('assembly.reports.open');

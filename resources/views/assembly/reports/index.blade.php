@@ -5,7 +5,11 @@
                 <h1 class="text-xl font-bold text-slate-900">Assembly Daily Reports Overview</h1>
                 <p class="text-sm text-slate-600">Pantau status pengisian seluruh line assembly per tanggal dan shift.</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('assembly.plans.index', ['date' => $date]) }}"
+                    class="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    Production Plan
+                </a>
                 <a href="{{ route('assembly.operators.index') }}"
                     class="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                     Kelola Operator
