@@ -187,6 +187,30 @@
 
                 {{-- TAB 2: REPRINT & RECENT HISTORY --}}
                 <div x-show="activeTab === 'reprint'" class="p-6 sm:p-8" style="display: none;">
+                    <form action="{{ route('barcodeindex') }}" method="GET"
+                        class="mb-6 flex flex-wrap items-end gap-3">
+                        <div>
+                            <label for="reprint_part_no" class="block text-xs font-semibold text-gray-700">Part No Box</label>
+                            <input id="reprint_part_no" name="reprint_part_no" value="{{ old('reprint_part_no', $reprintPartNo) }}"
+                                type="text" maxlength="255" required class="mt-1 w-56 rounded-lg border-gray-300 text-sm">
+                            @error('reprint_part_no')
+                                <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
+                            @enderror
+                        </div>
+                        <div>
+                            <label for="reprint_label" class="block text-xs font-semibold text-gray-700">No Label</label>
+                            <input id="reprint_label" name="reprint_label" value="{{ old('reprint_label', $reprintLabel) }}"
+                                type="number" min="1" max="2147483647" required class="mt-1 w-28 rounded-lg border-gray-300 text-sm">
+                            @error('reprint_label')
+                                <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
+                            @enderror
+                        </div>
+                        <button type="submit" class="rounded-lg bg-gray-800 px-3 py-2 text-xs font-semibold text-white hover:bg-gray-700">Cari Label</button>
+                        @if ($isReprintSearch)
+                            <a href="{{ route('barcodeindex', ['tab' => 'reprint']) }}" class="px-2 py-2 text-xs font-semibold text-blue-700">Lihat 50 Terakhir</a>
+                        @endif
+                    </form>
+
                     <form action="{{ route('barcode.reprint') }}" method="POST" target="_blank" x-data="{ selectedIds: [], format: 'zebra30x20' }">
                         @csrf
                         <input type="hidden" name="format" :value="format">
@@ -194,7 +218,7 @@
                         <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div>
                                 <h3 class="font-bold text-gray-900 text-sm">Cetak Ulang Label Terdaftar (Reprint)</h3>
-                                <p class="text-xs text-gray-500">Pilih label yang ingin di-print ulang dari riwayat 50 label terakhir.</p>
+                                <p class="text-xs text-gray-500">{{ $isReprintSearch ? 'Hasil pencarian label.' : 'Riwayat 50 label terakhir.' }}</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 <select x-model="format" class="text-xs border-gray-300 rounded-lg py-1.5 px-3">
@@ -247,7 +271,7 @@
                                     @empty
                                         <tr>
                                             <td colspan="7" class="px-4 py-8 text-center text-gray-400">
-                                                Belum ada label yang digenerate di sistem.
+                                                {{ $isReprintSearch ? 'Label untuk Part No Box dan No Label tersebut tidak ditemukan.' : 'Belum ada label yang digenerate di sistem.' }}
                                             </td>
                                         </tr>
                                     @endforelse
@@ -265,7 +289,7 @@
     <script>
         function barcodeGeneratorApp() {
             return {
-                activeTab: 'generate',
+                activeTab: @js($isReprintSearch || request('tab') === 'reprint' || $errors->hasAny(['reprint_part_no', 'reprint_label']) ? 'reprint' : 'generate'),
                 boxList: @json($datas),
                 partSearch: '',
                 selectedPartNo: '',
