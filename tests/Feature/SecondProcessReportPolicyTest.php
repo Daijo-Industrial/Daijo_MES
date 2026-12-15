@@ -31,7 +31,10 @@ class SecondProcessReportPolicyTest extends TestCase
         $leaderRole = Role::firstOrCreate(['name' => 'LEADER']);
         $checkerRole = Role::firstOrCreate(['name' => 'CHECKER']);
         $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
-        $operatorRole->givePermission('second-process-reports');
+        $operatorRole->givePermission('second-process-reports.view');
+        $operatorRole->givePermission('second-process-reports.create');
+        $operatorRole->givePermission('second-process-reports.update');
+        $operatorRole->givePermission('second-process-reports.sign');
 
         $this->adminUser = User::factory()->create(['role_id' => $adminRole->id, 'name' => 'Admin User']);
         $this->supervisorUser = User::factory()->create(['role_id' => $supervisorRole->id, 'name' => 'Supervisor Dave']);

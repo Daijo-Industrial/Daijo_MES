@@ -224,14 +224,14 @@ class NavigationService
                 'label' => 'Second Process',
                 'when' => fn () => $this->plantContext->supportsSecondProcess(),
                 'children' => [
-                    ['name' => 'sp-work-orders.index', 'label' => 'Work Orders', 'can' => ['second-process-work-orders', 'view-admin-links']],
-                    ['name' => 'first-piece-inspections.index', 'label' => 'First Piece Inspections', 'can' => ['second-process-first-piece', 'view-admin-links']],
-                    ['name' => 'ipqc-inspections.index', 'label' => 'IPQC Inspections', 'can' => ['second-process-ipqc', 'view-admin-links']],
+                    ['name' => 'sp-work-orders.index', 'label' => 'Work Orders', 'can' => ['second-process-work-orders.view', 'view-admin-links']],
+                    ['name' => 'first-piece-inspections.index', 'label' => 'First Piece Inspections', 'can' => ['second-process-first-piece.view', 'view-admin-links']],
+                    ['name' => 'ipqc-inspections.index', 'label' => 'IPQC Inspections', 'can' => ['second-process-ipqc.view', 'view-admin-links']],
                     ['name' => 'second-process.dashboard', 'label' => 'Floor Overview Dashboard', 'can' => ['second-process-dashboard', 'view-admin-links']],
                     ['name' => 'sp-approvals.index', 'label' => 'Production Approvals', 'can' => ['second-process-approvals', 'view-admin-links']],
                     ['name' => 'second-process.report-analytics', 'label' => 'Daily Report Analytics', 'can' => ['second-process-analytics', 'view-admin-links']],
                     ['name' => 'second-process.defect-manager', 'label' => 'Defect Catalog & Aliases', 'can' => ['second-process-defects']],
-                    ['name' => 'second-process-reports.index', 'label' => 'Second Process Daily Report', 'can' => ['second-process-reports', 'view-admin-links']],
+                    ['name' => 'second-process-reports.index', 'label' => 'Second Process Daily Report', 'can' => ['second-process-reports.view', 'view-admin-links']],
                 ],
             ],
 

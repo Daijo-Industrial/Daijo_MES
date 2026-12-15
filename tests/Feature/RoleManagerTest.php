@@ -253,7 +253,7 @@ class RoleManagerTest extends TestCase
 
         $customRole = Role::create(['name' => 'AUDIT-LEAD']);
         $qcPerm = \App\Models\Permission::where('name', 'execute-qc-inspections')->firstOrFail();
-        $spPerm = \App\Models\Permission::where('name', 'second-process-work-orders')->firstOrFail();
+        $spPerm = \App\Models\Permission::where('name', 'second-process-work-orders.view')->firstOrFail();
 
         $customRole->syncPermissions([$qcPerm->id, $spPerm->id]);
         $this->assertTrue($customRole->fresh()->hasPermission('execute-qc-inspections'));
@@ -276,7 +276,7 @@ class RoleManagerTest extends TestCase
 
         $customRole->refresh();
         $this->assertFalse($customRole->hasPermission('execute-qc-inspections'));
-        $this->assertTrue($customRole->hasPermission('second-process-work-orders'));
+        $this->assertTrue($customRole->hasPermission('second-process-work-orders.view'));
     }
 
     public function test_assigned_permission_grants_gate_access_and_unassigned_denies_gate_access(): void
@@ -340,8 +340,9 @@ class RoleManagerTest extends TestCase
     {
         $customRole = Role::create(['name' => 'SP-ANALYST']);
         $analyticsPerm = \App\Models\Permission::where('name', 'second-process-analytics')->firstOrFail();
-        $workOrdersPerm = \App\Models\Permission::where('name', 'second-process-work-orders')->firstOrFail();
-        $reportsPerm = \App\Models\Permission::where('name', 'second-process-reports')->firstOrFail();
+        $workOrdersViewPerm = \App\Models\Permission::where('name', 'second-process-work-orders.view')->firstOrFail();
+        $reportsViewPerm = \App\Models\Permission::where('name', 'second-process-reports.view')->firstOrFail();
+        $reportsCreatePerm = \App\Models\Permission::where('name', 'second-process-reports.create')->firstOrFail();
 
         $user = User::create([
             'name' => 'SP Analyst User',
@@ -357,28 +358,34 @@ class RoleManagerTest extends TestCase
         $refreshedUser = $user->fresh();
 
         $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-analytics'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders'));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
         $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-dashboard'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-first-piece'));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-first-piece.view'));
 
-        // Assign ONLY reports: unlocks both navigation gate and feature access
-        $customRole->syncPermissions([$reportsPerm->id]);
+        // Assign ONLY reports.view: unlocks view gate, denies create/update/delete
+        $customRole->syncPermissions([$reportsViewPerm->id]);
         $refreshedUser = $user->fresh();
 
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports'));
+        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
         $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('view-second-process-reports'));
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('manage-second-process-reports'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders'));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.create'));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.update'));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
 
-        // Switch to ONLY work orders
-        $customRole->syncPermissions([$workOrdersPerm->id]);
+        // Assign reports.view + reports.create
+        $customRole->syncPermissions([$reportsViewPerm->id, $reportsCreatePerm->id]);
+        $refreshedUser = $user->fresh();
+        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.create'));
+
+        // Switch to ONLY work orders view
+        $customRole->syncPermissions([$workOrdersViewPerm->id]);
         $refreshedUser = $user->fresh();
 
         $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-analytics'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports'));
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders'));
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('manage-sp-work-orders'));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
+        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders.create'));
     }
 
     private function ensurePermissionsSeeded(): void
@@ -388,12 +395,14 @@ class RoleManagerTest extends TestCase
             ['name' => 'view-store-links', 'label' => 'View Store Links', 'group' => 'Warehouse & Inventory'],
             ['name' => 'view-operator-links', 'label' => 'View Operator Links', 'group' => 'Production & Operations'],
             ['name' => 'execute-qc-inspections', 'label' => 'Execute QC Inspections', 'group' => 'Engineering & Quality'],
-            ['name' => 'second-process-work-orders', 'label' => 'Second Process Work Orders', 'group' => 'Second Process'],
-            ['name' => 'second-process-reports', 'label' => 'Second Process Reports', 'group' => 'Second Process'],
+            ['name' => 'second-process-work-orders.view', 'label' => 'SP Work Orders: View', 'group' => 'Second Process'],
+            ['name' => 'second-process-work-orders.create', 'label' => 'SP Work Orders: Create', 'group' => 'Second Process'],
+            ['name' => 'second-process-reports.view', 'label' => 'SP Daily Reports: View', 'group' => 'Second Process'],
+            ['name' => 'second-process-reports.create', 'label' => 'SP Daily Reports: Create', 'group' => 'Second Process'],
             ['name' => 'second-process-approvals', 'label' => 'Second Process Approvals', 'group' => 'Second Process'],
             ['name' => 'second-process-dashboard', 'label' => 'Second Process Dashboard', 'group' => 'Second Process'],
-            ['name' => 'second-process-first-piece', 'label' => 'Second Process First Piece', 'group' => 'Second Process'],
-            ['name' => 'second-process-ipqc', 'label' => 'Second Process IPQC', 'group' => 'Second Process'],
+            ['name' => 'second-process-first-piece.view', 'label' => 'SP First Piece: View', 'group' => 'Second Process'],
+            ['name' => 'second-process-ipqc.view', 'label' => 'SP IPQC: View', 'group' => 'Second Process'],
             ['name' => 'second-process-sessions', 'label' => 'Second Process Sessions', 'group' => 'Second Process'],
             ['name' => 'second-process-analytics', 'label' => 'Second Process Analytics', 'group' => 'Second Process'],
         ];

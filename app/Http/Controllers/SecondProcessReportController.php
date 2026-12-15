@@ -891,9 +891,25 @@ class SecondProcessReportController extends Controller
             ->with('success', 'Report deleted successfully.');
     }
 
+    private function authorizeCatalogSearch(): void
+    {
+        $user = auth()->user();
+        if (! $user || ! (
+            $user->can('second-process-reports.view')
+            || $user->can('second-process-reports.create')
+            || $user->can('second-process-reports.update')
+            || $user->can('second-process-work-orders.create')
+            || $user->can('second-process-work-orders.update')
+            || $user->can('second-process-first-piece.create')
+            || $user->can('second-process-first-piece.update')
+        )) {
+            abort(403, 'Unauthorized Action.');
+        }
+    }
+
     public function searchItems(Request $request)
     {
-        $this->authorize('viewAny', SecondProcessReport::class);
+        $this->authorizeCatalogSearch();
 
         $query = trim((string) ($request->get('query') ?: $request->get('q')));
         if ($query === '') {
@@ -945,7 +961,7 @@ class SecondProcessReportController extends Controller
 
     public function searchCustomers(Request $request)
     {
-        $this->authorize('viewAny', SecondProcessReport::class);
+        $this->authorizeCatalogSearch();
 
         $query = trim((string) $request->get('query', ''));
         if ($query === '') {

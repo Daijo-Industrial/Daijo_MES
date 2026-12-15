@@ -47,13 +47,15 @@
                             <span>Defect Catalog</span>
                         </a>
                     @endcan
-                    <a href="{{ route('second-process-reports.create') }}"
-                       class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-2xs transition">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-                        </svg>
-                        <span>New Report</span>
-                    </a>
+                    @can('create', App\Models\SecondProcessReport::class)
+                        <a href="{{ route('second-process-reports.create') }}"
+                           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-2xs transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            <span>New Report</span>
+                        </a>
+                    @endcan
                 </div>
             </div>
 

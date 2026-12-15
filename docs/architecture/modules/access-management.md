@@ -33,15 +33,17 @@ Enterprise role-based access control (RBAC), permission matrix, and plant access
 
 ---
 
-## Consolidated 1-Permission per Feature (Second Process Pilot)
-- Consolidates view and manage into 1 permission per menu/feature:
-  - `second-process-work-orders`: Work Orders (view, create, edit, release, revert).
-  - `second-process-reports`: Daily Production Reports (view, create, edit, delete, reconcile).
+## Second Process Permissions (Per-Ability Policy Gating)
+- Policy-backed Second Process modules use per-ability permissions matching their Policy methods:
+  - `second-process-work-orders.*`: `.view`, `.create`, `.update`, `.release`, `.revert`, `.delete`
+  - `second-process-reports.*`: `.view`, `.create`, `.update`, `.delete`, `.sign`, `.reject`
+  - `second-process-first-piece.*`: `.view`, `.create`, `.update`, `.delete`, `.sign`
+  - `second-process-ipqc.*`: `.view`, `.create`, `.update`, `.delete`
+- Single-purpose Second Process modules:
   - `second-process-dashboard`: Floor Overview Dashboard & Live Machine Monitor.
   - `second-process-sessions`: Production Sessions / Line Gateway execution.
   - `second-process-approvals`: Production Approvals authorization.
   - `second-process-analytics`: Daily Report Analytics dashboard.
-  - `second-process-first-piece`: First Piece Inspection quality gates.
-  - `second-process-ipqc`: In-Process Quality Control inspection records.
+  - `second-process-defects`: Defect Catalog & Aliases management.
 - **Plant Access Middleware (`EnsureSecondProcessPlantAccess`)**: Unauthorized web requests redirect back to the previous page with error flash message, API requests return 403 JSON.
 

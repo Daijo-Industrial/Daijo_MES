@@ -23,13 +23,35 @@ class SpWorkOrderPermissionTest extends TestCase
     {
         parent::setUp();
 
-        $perm = Permission::firstOrCreate(
-            ['name' => 'second-process-work-orders'],
-            ['label' => 'Second Process Work Orders', 'group' => 'Second Process']
-        );
+        $perms = [
+            Permission::firstOrCreate(
+                ['name' => 'second-process-work-orders.view'],
+                ['label' => 'SP Work Orders: View', 'group' => 'Second Process']
+            )->id,
+            Permission::firstOrCreate(
+                ['name' => 'second-process-work-orders.create'],
+                ['label' => 'SP Work Orders: Create', 'group' => 'Second Process']
+            )->id,
+            Permission::firstOrCreate(
+                ['name' => 'second-process-work-orders.update'],
+                ['label' => 'SP Work Orders: Edit', 'group' => 'Second Process']
+            )->id,
+            Permission::firstOrCreate(
+                ['name' => 'second-process-work-orders.release'],
+                ['label' => 'SP Work Orders: Release', 'group' => 'Second Process']
+            )->id,
+            Permission::firstOrCreate(
+                ['name' => 'second-process-work-orders.revert'],
+                ['label' => 'SP Work Orders: Revert to Draft', 'group' => 'Second Process']
+            )->id,
+            Permission::firstOrCreate(
+                ['name' => 'second-process-work-orders.delete'],
+                ['label' => 'SP Work Orders: Delete', 'group' => 'Second Process']
+            )->id,
+        ];
 
         $authRole = Role::firstOrCreate(['name' => 'LEADER']);
-        $authRole->permissions()->syncWithoutDetaching([$perm->id]);
+        $authRole->permissions()->syncWithoutDetaching($perms);
         $this->authorizedUser = User::factory()->create([
             'role_id' => $authRole->id,
             'branch_id' => null,
@@ -53,10 +75,19 @@ class SpWorkOrderPermissionTest extends TestCase
         $this->actingAs($this->unauthorizedUser);
 
         $response = $this->get(route('sp-work-orders.index'));
-        $response->assertStatus(403);
+        $response->assertRedirect();
+        $response->assertSessionHas('error');
 
-        $createResponse = $this->get(route('sp-work-orders.create'));
-        $createResponse->assertStatus(403);
+        $viewOnlyRole = Role::firstOrCreate(['name' => 'VIEWER']);
+        $viewOnlyRole->givePermission('second-process-work-orders.view');
+        $viewOnlyUser = User::factory()->create([
+            'role_id' => $viewOnlyRole->id,
+            'branch_id' => null,
+        ]);
+
+        $this->actingAs($viewOnlyUser);
+        $this->get(route('sp-work-orders.index'))->assertOk();
+        $this->get(route('sp-work-orders.create'))->assertStatus(403);
     }
 
     public function test_authorized_user_can_access_index_and_sees_create_button()

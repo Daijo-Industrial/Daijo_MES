@@ -741,7 +741,8 @@ class SecondProcessReportTest extends TestCase
         $maintenanceRole = Role::firstOrCreate(['name' => 'MAINTENANCE']);
 
         foreach ([$checkerRole, $leaderRole, $qualityRole, $supervisorRole, $maintenanceRole] as $r) {
-            $r->givePermission('second-process-reports');
+            $r->givePermission('second-process-reports.view');
+            $r->givePermission('second-process-reports.sign');
         }
 
         $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'name' => 'Checker Bob']);
@@ -828,7 +829,8 @@ class SecondProcessReportTest extends TestCase
     public function test_configurable_sign_mapping_can_be_customized_via_config(): void
     {
         $customRole = Role::firstOrCreate(['name' => 'SPECIAL_AUDITOR']);
-        $customRole->givePermission('second-process-reports');
+        $customRole->givePermission('second-process-reports.view');
+        $customRole->givePermission('second-process-reports.sign');
         $customUser = User::factory()->create(['role_id' => $customRole->id, 'name' => 'Auditor Eve']);
 
         $report = SecondProcessReport::create([
@@ -2069,8 +2071,9 @@ class SecondProcessReportTest extends TestCase
         $checkerRole = Role::firstOrCreate(['name' => 'CHECKER']);
         $supervisorRole = Role::firstOrCreate(['name' => 'SUPERVISOR']);
 
-        $checkerRole->givePermission('second-process-reports');
-        $supervisorRole->givePermission('second-process-reports');
+        $checkerRole->givePermission('second-process-reports.view');
+        $supervisorRole->givePermission('second-process-reports.view');
+        $supervisorRole->givePermission('second-process-reports.delete');
 
         $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'name' => 'Checker Bob']);
         $supervisorUser = User::factory()->create(['role_id' => $supervisorRole->id, 'name' => 'Supervisor Dave']);
@@ -2106,8 +2109,9 @@ class SecondProcessReportTest extends TestCase
         $checkerRole = Role::firstOrCreate(['name' => 'CHECKER']);
         $leaderRole = Role::firstOrCreate(['name' => 'LEADER']);
 
-        $checkerRole->givePermission('second-process-reports');
-        $leaderRole->givePermission('second-process-reports');
+        $checkerRole->givePermission('second-process-reports.view');
+        $leaderRole->givePermission('second-process-reports.view');
+        $leaderRole->givePermission('second-process-reports.reject');
 
         $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'name' => 'Checker Bob']);
         $leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'name' => 'Leader Alice']);
@@ -2149,7 +2153,8 @@ class SecondProcessReportTest extends TestCase
     public function test_edit_and_update_are_restricted_to_authorized_users_or_creator(): void
     {
         $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
-        $operatorRole->givePermission('second-process-reports');
+        $operatorRole->givePermission('second-process-reports.view');
+        $operatorRole->givePermission('second-process-reports.update');
 
         $creatorUser = User::factory()->create(['role_id' => $operatorRole->id, 'name' => 'Operator John']);
         $otherUser = User::factory()->create(['role_id' => $operatorRole->id, 'name' => 'Operator Mike']);
@@ -2486,10 +2491,12 @@ class SecondProcessReportTest extends TestCase
     public function test_leader_can_edit_and_update_submitted_report_via_edit_form(): void
     {
         $leaderRole = Role::firstOrCreate(['name' => 'LEADER']);
-        $leaderRole->givePermission('second-process-reports');
+        $leaderRole->givePermission('second-process-reports.view');
+        $leaderRole->givePermission('second-process-reports.update');
 
         $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
-        $operatorRole->givePermission('second-process-reports');
+        $operatorRole->givePermission('second-process-reports.view');
+        $operatorRole->givePermission('second-process-reports.update');
 
         $leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'name' => 'Leader Budi']);
         $operatorUser = User::factory()->create(['role_id' => $operatorRole->id, 'name' => 'Operator Joko']);

@@ -13,7 +13,7 @@ class IpqcInspectionPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('second-process-ipqc');
+        return $user->can('second-process-ipqc.view');
     }
 
     /**
@@ -21,7 +21,7 @@ class IpqcInspectionPolicy
      */
     public function view(User $user, IpqcInspection $inspection): bool
     {
-        return $user->can('second-process-ipqc');
+        return $user->can('second-process-ipqc.view');
     }
 
     /**
@@ -29,7 +29,7 @@ class IpqcInspectionPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('second-process-ipqc');
+        return $user->can('second-process-ipqc.create');
     }
 
     /**
@@ -37,7 +37,7 @@ class IpqcInspectionPolicy
      */
     public function update(User $user, IpqcInspection $inspection): Response
     {
-        if (! $user->can('second-process-ipqc')) {
+        if (! $user->can('second-process-ipqc.update')) {
             return Response::deny('You do not have permission to edit IPQC Inspections.');
         }
 
@@ -53,7 +53,7 @@ class IpqcInspectionPolicy
      */
     public function delete(User $user, IpqcInspection $inspection): Response
     {
-        if (! $user->can('second-process-ipqc')) {
+        if (! $user->can('second-process-ipqc.delete')) {
             return Response::deny('You do not have permission to delete IPQC Inspections.');
         }
 

@@ -25,6 +25,8 @@ class SecondProcessAuthorizationPolicyTest extends TestCase
 
         $role = new Role;
         $role->name = $roleName;
+        $role->permissions_configured = true;
+        $role->setRelation('permissions', collect());
         $user->setRelation('role', $role);
 
         // Bind mock permissions to Gate for test isolation
@@ -46,7 +48,15 @@ class SecondProcessAuthorizationPolicyTest extends TestCase
     {
         $policy = new SpWorkOrderPolicy;
 
-        $authorizedUser = $this->createMockUser('LEADER', ['second-process-work-orders']);
+        $authorizedUser = $this->createMockUser('LEADER', [
+            'second-process-work-orders.view',
+            'second-process-work-orders.create',
+            'second-process-work-orders.update',
+            'second-process-work-orders.release',
+            'second-process-work-orders.revert',
+            'second-process-work-orders.delete',
+        ]);
+        $viewOnlyUser = $this->createMockUser('PE', ['second-process-work-orders.view']);
         $unauthorizedUser = $this->createMockUser('OPERATOR', []);
 
         $draftWo = new SpWorkOrder(['status' => 'draft']);
@@ -57,8 +67,10 @@ class SecondProcessAuthorizationPolicyTest extends TestCase
 
         // viewAny & create
         $this->assertTrue($policy->viewAny($authorizedUser));
+        $this->assertTrue($policy->viewAny($viewOnlyUser));
         $this->assertFalse($policy->viewAny($unauthorizedUser));
         $this->assertTrue($policy->create($authorizedUser));
+        $this->assertFalse($policy->create($viewOnlyUser));
         $this->assertFalse($policy->create($unauthorizedUser));
 
         // update: draft allowed, planned denied
@@ -92,8 +104,14 @@ class SecondProcessAuthorizationPolicyTest extends TestCase
     {
         $policy = new FirstPieceInspectionPolicy;
 
-        $qcUser = $this->createMockUser('QUALITY', ['second-process-first-piece']);
-        $operatorUser = $this->createMockUser('OPERATOR', ['second-process-first-piece']);
+        $qcUser = $this->createMockUser('QUALITY', [
+            'second-process-first-piece.view',
+            'second-process-first-piece.sign',
+        ]);
+        $operatorUser = $this->createMockUser('OPERATOR', [
+            'second-process-first-piece.view',
+            'second-process-first-piece.sign',
+        ]);
         $unauthorizedUser = $this->createMockUser('STORE', []);
 
         $inspection = new FirstPieceInspection(['checked_at' => null]);
@@ -118,7 +136,10 @@ class SecondProcessAuthorizationPolicyTest extends TestCase
     {
         $policy = new IpqcInspectionPolicy;
 
-        $qcUser = $this->createMockUser('QUALITY', ['second-process-ipqc']);
+        $qcUser = $this->createMockUser('QUALITY', [
+            'second-process-ipqc.view',
+            'second-process-ipqc.update',
+        ]);
         $unauthorizedUser = $this->createMockUser('OPERATOR', []);
 
         $ongoing = new IpqcInspection(['status' => 'ongoing']);
@@ -135,7 +156,11 @@ class SecondProcessAuthorizationPolicyTest extends TestCase
     {
         $policy = new SecondProcessReportPolicy;
 
-        $reportUser = $this->createMockUser('LEADER', ['second-process-reports']);
+        $reportUser = $this->createMockUser('LEADER', [
+            'second-process-reports.view',
+            'second-process-reports.create',
+            'second-process-reports.update',
+        ]);
         $unauthorizedUser = $this->createMockUser('OPERATOR', []);
 
         $draftReport = new SecondProcessReport(['status' => 'draft']);

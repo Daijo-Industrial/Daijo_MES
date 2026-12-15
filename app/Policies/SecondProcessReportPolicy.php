@@ -14,7 +14,7 @@ class SecondProcessReportPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('second-process-reports');
+        return $user->can('second-process-reports.view');
     }
 
     /**
@@ -22,7 +22,7 @@ class SecondProcessReportPolicy
      */
     public function view(User $user, SecondProcessReport $report): bool
     {
-        return $user->can('second-process-reports');
+        return $user->can('second-process-reports.view');
     }
 
     /**
@@ -30,7 +30,7 @@ class SecondProcessReportPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('second-process-reports');
+        return $user->can('second-process-reports.create');
     }
 
     /**
@@ -42,7 +42,7 @@ class SecondProcessReportPolicy
      */
     public function update(User $user, SecondProcessReport $report): Response
     {
-        if (! $user->can('second-process-reports')) {
+        if (! $user->can('second-process-reports.update')) {
             return Response::deny('You do not have permission to edit Second Process daily reports.');
         }
 
@@ -84,7 +84,7 @@ class SecondProcessReportPolicy
      */
     public function delete(User $user, SecondProcessReport $report): Response
     {
-        if (! $user->can('second-process-reports')) {
+        if (! $user->can('second-process-reports.delete')) {
             return Response::deny('You do not have permission to delete Second Process daily reports.');
         }
 
@@ -101,6 +101,10 @@ class SecondProcessReportPolicy
      */
     public function sign(User $user, SecondProcessReport $report, string $slot): Response
     {
+        if (! $user->can('second-process-reports.sign')) {
+            return Response::deny('You do not have permission to sign Second Process daily reports.');
+        }
+
         $isAdmin = $user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN');
 
         if (! $isAdmin && ! $user->canSign('second_process', $slot)) {
@@ -157,6 +161,10 @@ class SecondProcessReportPolicy
      */
     public function reject(User $user, SecondProcessReport $report): Response
     {
+        if (! $user->can('second-process-reports.reject')) {
+            return Response::deny('You do not have permission to reject Second Process daily reports.');
+        }
+
         if (! in_array($report->status, ['submitted', 'leader_approved', 'pqc_approved'])) {
             return Response::deny('Only submitted or in-review reports can be rejected.');
         }
