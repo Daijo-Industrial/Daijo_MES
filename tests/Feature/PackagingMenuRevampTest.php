@@ -100,6 +100,27 @@ class PackagingMenuRevampTest extends TestCase
         $response->assertViewHasAll(['datas', 'recentLabels']);
     }
 
+    public function test_reprint_search_finds_older_label_by_part_and_label_number(): void
+    {
+        $target = StoreBoxDetail::create(['part_no' => 'BOX-OLD', 'label' => 7, 'status' => 'active']);
+        StoreBoxDetail::create(['part_no' => 'BOX-OTHER', 'label' => 7, 'status' => 'active']);
+        foreach (range(1, 51) as $label) {
+            StoreBoxDetail::create(['part_no' => 'BOX-NEW', 'label' => $label, 'status' => 'active']);
+        }
+
+        $this->actingAs($this->user)->get(route('barcodeindex'))
+            ->assertViewHas('recentLabels', fn ($labels) => $labels->count() === 50 && ! $labels->contains($target));
+
+        $this->get(route('barcodeindex', ['reprint_part_no' => 'BOX-OLD', 'reprint_label' => 7]))
+            ->assertOk()
+            ->assertViewHas('recentLabels', fn ($labels) => $labels->modelKeys() === [$target->id]);
+
+        $this->post(route('barcode.reprint'), ['ids' => [$target->id], 'format' => 'zebra30x20'])
+            ->assertOk()
+            ->assertViewHas('barcodes', fn ($barcodes) => count($barcodes) === 1
+                && $barcodes[0]['qrData'] === "BOX-OLD\t7\tTRIAL");
+    }
+
     public function test_generate_barcode_creates_base64_data_uri_without_disk_error(): void
     {
         $response = $this->actingAs($this->user)->post(route('generatepackagingbarcode'), [

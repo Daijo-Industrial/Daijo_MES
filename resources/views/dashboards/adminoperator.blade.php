@@ -755,8 +755,12 @@
                                                         onclick="openEditItemCodeModal({{ $item->id }}, '{{ addslashes($item->item_code) }}', {{ $item->shift }}, '{{ $item->temporal_cycle_time ?? '' }}', '{{ $item->temporal_cavity ?? ($item->masterItem?->cavity ?? 1) }}')"
                                                         class="text-blue-600 hover:text-blue-800 text-xs font-semibold bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition cursor-pointer"
                                                         title="Edit Item Code">
-                                                        Edit
+                                                        Edit Kode
                                                     </button>
+                                                    @if ($item->masterItem && (auth()->user()->hasRole('ADMIN') || auth()->user()->hasRole('SUPER-ADMIN')))
+                                                        <a href="{{ route('admin.master-list-manager', ['search' => $item->item_code]) }}"
+                                                            class="text-xs font-semibold text-blue-700 hover:underline">Revisi Nama</a>
+                                                    @endif
                                                 </div>
                                                 @if ($item->masterItem?->item_name)
                                                     <div class="text-[11px] text-gray-500 truncate max-w-xs" title="{{ $item->masterItem->item_name }}">

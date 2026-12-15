@@ -109,6 +109,7 @@ class AdminOperatorManualHourlyRemarksTest extends TestCase
             $table->string('user')->nullable();
             $table->boolean('processed')->default(false);
             $table->timestamps();
+            $table->unsignedBigInteger('summary_id')->nullable();
         });
 
         Schema::create('operator_user', function ($table) {
@@ -827,7 +828,7 @@ class AdminOperatorManualHourlyRemarksTest extends TestCase
         $this->assertEquals(180, $remark->target);
     }
 
-    public function test_update_item_code_is_blocked_when_scans_already_processed_to_sap(): void
+    public function test_update_item_code_preserves_processed_and_summarized_scans(): void
     {
         $opRole = Role::firstOrCreate(['name' => 'OPERATOR']);
         $operator = User::create([
@@ -852,16 +853,35 @@ class AdminOperatorManualHourlyRemarksTest extends TestCase
             'processed' => true,
         ]);
 
+        \App\Models\ProductionScannedData::create([
+            'dic_id' => $daily->id,
+            'item_code' => 'ITEM-PROCESSED-01',
+            'spk_code' => 'SPK-LINKED-1',
+            'quantity' => 5,
+            'processed' => false,
+            'summary_id' => 123,
+        ]);
+
         $this->actingAs($operator);
 
         $response = $this->put(route('adminoperator.dailyitemcodes.update-item-code', $daily->id), [
-            'item_code' => 'ITEM-NEW-BLOCKED',
+            'item_code' => 'ITEM-REVISED',
         ]);
 
-        $response->assertSessionHas('error');
+        $response->assertSessionHas('message');
 
         $daily->refresh();
-        $this->assertEquals('ITEM-PROCESSED-01', $daily->item_code);
+        $this->assertEquals('ITEM-REVISED', $daily->item_code);
+        $this->assertDatabaseHas('production_scanned_data', [
+            'spk_code' => 'SPK-PROCESSED-1',
+            'item_code' => 'ITEM-PROCESSED-01',
+            'processed' => true,
+        ]);
+        $this->assertDatabaseHas('production_scanned_data', [
+            'spk_code' => 'SPK-LINKED-1',
+            'item_code' => 'ITEM-PROCESSED-01',
+            'summary_id' => 123,
+        ]);
     }
 
     public function test_operator_cannot_update_item_code_of_another_machine(): void

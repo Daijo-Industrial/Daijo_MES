@@ -3693,7 +3693,7 @@
                                     }
                                 },
                                 error: function(xhr) {
-                                    alert("An error occurred while verifying your NIK.");
+                                    alert(xhr.responseJSON?.message || "Gagal memverifikasi akun operator.");
                                 }
                             });
                         } else {

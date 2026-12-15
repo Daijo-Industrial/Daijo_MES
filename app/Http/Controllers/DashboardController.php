@@ -1967,19 +1967,26 @@ class DashboardController extends Controller
     //verify untuk login operator
     public function verifyNIKPassword(Request $request)
     {
-        $nik = $request->input('nik');
-        $password = $request->input('password');
-
-        // Validate the incoming data
-        $validated = $request->validate([
+        $credentials = $request->validate([
             'nik' => 'required|string',
             'password' => 'required|string',
+            'department' => 'nullable|in:390,351',
         ]);
+        $department = $credentials['department'] ?? null;
+        $matches = OperatorUser::where('name', $credentials['nik'])
+            ->when($department, fn ($query) => $query->where('department', $department))
+            ->get()
+            ->filter(fn (OperatorUser $account) => $account->password === $credentials['password']);
 
-        // Attempt to find the operator user by NIK
-        $operatorUser = OperatorUser::where('name', $nik)->first();
+        if ($matches->count() > 1) {
+            $message = $department === null && $matches->pluck('department')->unique()->count() > 1
+                ? 'Ada beberapa akun dengan nama dan password yang sama di department berbeda. Hubungi admin.'
+                : 'Ada beberapa akun dengan nama, password, dan department yang sama. Hubungi admin.';
 
-        if ($operatorUser && $password === $operatorUser->password) {
+            return response()->json(['success' => false, 'message' => $message], 422);
+        }
+
+        if ($operatorUser = $matches->first()) {
             $profilePicture = $operatorUser->profile_picture ? asset('storage/' . $operatorUser->profile_picture) : asset('default-avatar.png');
 
             // If user exists and password matches, return success
@@ -2963,16 +2970,6 @@ class DashboardController extends Controller
             return redirect()->back()->with('error', 'Akses ditolak: Anda hanya dapat mengubah jadwal mesin Anda sendiri.');
         }
 
-        $hasProcessed = $daily->scannedData()->where('processed', true)->exists();
-        if ($hasProcessed) {
-            $msg = 'Item Code tidak dapat diubah karena sudah ada data scan yang diproses ke Summary / SAP.';
-            if ($request->ajax()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
-
-            return redirect()->back()->with('error', $msg);
-        }
-
         $oldItemCode = $daily->item_code;
         $newItemCode = trim($validated['item_code']);
 
@@ -3004,15 +3001,16 @@ class DashboardController extends Controller
             }
         }
 
-        $daily->save();
+        DB::transaction(function () use ($daily, $newItemCode) {
+            $daily->save();
 
-        // Update unprocessed scanned data agar konsisten dengan item code baru
-        $daily->scannedData()->where('processed', false)->update([
-            'item_code' => $newItemCode,
-        ]);
+            $daily->scannedData()
+                ->where('processed', false)
+                ->whereNull('summary_id')
+                ->update(['item_code' => $newItemCode]);
 
-        // Recalculate target pada hourly remarks yang terkait
-        $this->recalculateRemarksTargetForDaily($daily);
+            $this->recalculateRemarksTargetForDaily($daily);
+        });
 
         $msg = "Item Code berhasil diubah dari {$oldItemCode} ke {$newItemCode}.";
 
