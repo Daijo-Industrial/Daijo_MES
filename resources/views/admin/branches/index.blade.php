@@ -12,7 +12,7 @@
                     </span>
                 </div>
 
-                <livewire:admin.branch-department-manager />
+                <livewire:admin.branch-manager />
             </div>
         </div>
     </div>

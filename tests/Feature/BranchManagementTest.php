@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Admin\BranchDepartmentManager;
+use App\Livewire\Admin\BranchManager;
 use App\Livewire\Admin\UserRoleManager;
 use App\Models\Branch;
 use App\Models\DailyItemCode;
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-class BranchDepartmentManagementTest extends TestCase
+class BranchManagementTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -193,12 +193,12 @@ class BranchDepartmentManagementTest extends TestCase
         $this->assertEquals($this->jktBranch->id, $created->branch_id);
     }
 
-    public function test_branch_department_manager_crud(): void
+    public function test_branch_manager_crud(): void
     {
         $this->actingAs($this->superAdmin);
 
         // Test creating branch
-        Livewire::test(BranchDepartmentManager::class)
+        Livewire::test(BranchManager::class)
             ->call('openBranchModal')
             ->set('branchCode', 'SBY')
             ->set('branchName', 'Surabaya Plant')
@@ -218,10 +218,10 @@ class BranchDepartmentManagementTest extends TestCase
 
         $this->get(route('admin.user-role-manager'))->assertOk();
         $this->get(route('admin.user-role-manager', ['tab' => 'roles']))->assertOk();
-        $this->get(route('admin.branches-departments'))
+        $this->get(route('admin.branches'))
             ->assertOk()
-            ->assertViewIs('admin.branches_departments.index')
-            ->assertSeeLivewire('admin.branch-department-manager');
+            ->assertViewIs('admin.branches.index')
+            ->assertSeeLivewire('admin.branch-manager');
 
         // 2. Standard User is denied access
         $this->actingAs($this->standardUser);
@@ -230,6 +230,6 @@ class BranchDepartmentManagementTest extends TestCase
 
         $this->get(route('admin.user-role-manager'))->assertForbidden();
         $this->get(route('admin.user-role-manager', ['tab' => 'roles']))->assertForbidden();
-        $this->get(route('admin.branches-departments'))->assertForbidden();
+        $this->get(route('admin.branches'))->assertForbidden();
     }
 }

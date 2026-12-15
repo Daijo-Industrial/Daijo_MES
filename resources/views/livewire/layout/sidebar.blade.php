@@ -100,8 +100,8 @@ new class extends Component {
             @endif
 
             @if (auth()->user()?->can('manage-branches-departments'))
-                <livewire:sidebar-link href="{{ route('admin.branches-departments') }}" label="Branches"
-                    :active="request()->routeIs('admin.branches-departments')" wire:navigate />
+                <livewire:sidebar-link href="{{ route('admin.branches') }}" label="Branches"
+                    :active="request()->routeIs('admin.branches')" wire:navigate />
             @endif
 
             <!-- Grouped Dropdown Navigation (Domain-driven & single source of truth) -->

@@ -6,7 +6,7 @@ use App\Models\Branch;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
-class BranchDepartmentManager extends Component
+class BranchManager extends Component
 {
     // Branch Form properties
     public $branchId = null;
@@ -109,6 +109,6 @@ class BranchDepartmentManager extends Component
             ->orderBy('name')
             ->get();
 
-        return view('livewire.admin.branch-department-manager', compact('branches'));
+        return view('livewire.admin.branch-manager', compact('branches'));
     }
 }
