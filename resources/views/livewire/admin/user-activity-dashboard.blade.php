@@ -303,13 +303,6 @@
                                 <option value="{{ $b->id }}">{{ $b->name }}</option>
                             @endforeach
                         </select>
-
-                        <select wire:model.live="inactiveDepartmentFilter" class="py-1.5 pl-3 pr-7 text-xs rounded-xl border-slate-200 bg-white font-medium text-slate-700 shadow-2xs">
-                            <option value="">Dept: All</option>
-                            @foreach ($departments as $d)
-                                <option value="{{ $d->id }}">{{ $d->name }}</option>
-                            @endforeach
-                        </select>
                     </div>
 
                     <!-- Bulk Action CTA -->
@@ -326,7 +319,7 @@
                                 Deactivate Selected
                             </button>
                         </div>
-                    @elseif ($inactiveSearch || $inactiveRoleFilter || $inactiveBranchFilter || $inactiveDepartmentFilter)
+                    @elseif ($inactiveSearch || $inactiveRoleFilter || $inactiveBranchFilter)
                         <button wire:click="clearInactiveFilters" class="text-xs font-semibold text-slate-500 hover:text-slate-900 transition flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-200/50">
                             Clear
                         </button>
@@ -368,7 +361,7 @@
                                     </td>
                                     <td class="py-3 px-4 whitespace-nowrap">
                                         <div class="font-semibold text-slate-800">{{ $user->role?->name ?: 'No Role' }}</div>
-                                        <div class="text-[10px] text-slate-400">{{ $user->branch?->name ?: 'All Plants' }} &bull; {{ $user->department?->name ?: 'No Dept' }}</div>
+                                        <div class="text-[10px] text-slate-400">{{ $user->branch?->name ?: 'All Plants' }}</div>
                                     </td>
                                     <td class="py-3 px-4 whitespace-nowrap">
                                         @if ($user->last_activity_at)

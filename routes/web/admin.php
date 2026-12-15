@@ -87,21 +87,13 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/admin/activity-logs', UserActivityDashboard::class)->name('admin.activity-logs');
 
-    Route::get('/admin/branches-departments', function () {
+    Route::get('/admin/branches', function () {
         if (Gate::denies('manage-branches-departments')) {
             abort(403);
         }
 
-        return view('admin.branches_departments.index');
-    })->name('admin.branches-departments');
-
-    Route::get('/admin/plant-departments', function () {
-        if (Gate::denies('manage-branches-departments')) {
-            abort(403);
-        }
-
-        return view('admin.branches_departments.index', ['initialTab' => 'plant-departments']);
-    })->name('admin.plant-departments');
+        return view('admin.branches.index');
+    })->name('admin.branches');
 
     // File handling
     Route::post('file/upload', [FileController::class, 'upload'])->name('file.upload');

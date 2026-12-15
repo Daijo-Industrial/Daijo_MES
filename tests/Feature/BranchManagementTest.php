@@ -2,11 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Admin\BranchDepartmentManager;
+use App\Livewire\Admin\BranchManager;
 use App\Livewire\Admin\UserRoleManager;
 use App\Models\Branch;
 use App\Models\DailyItemCode;
-use App\Models\Department;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\PlantContextService;
@@ -16,7 +15,7 @@ use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-class BranchDepartmentManagementTest extends TestCase
+class BranchManagementTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -31,10 +30,6 @@ class BranchDepartmentManagementTest extends TestCase
     protected Branch $jktBranch;
 
     protected Branch $krwBranch;
-
-    protected Department $prodDept;
-
-    protected Department $qcDept;
 
     protected function setUp(): void
     {
@@ -57,18 +52,6 @@ class BranchDepartmentManagementTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->prodDept = Department::create([
-            'code' => 'PROD',
-            'name' => 'Production',
-            'is_active' => true,
-        ]);
-
-        $this->qcDept = Department::create([
-            'code' => 'QC',
-            'name' => 'Quality Control',
-            'is_active' => true,
-        ]);
-
         $this->superAdmin = User::create([
             'name' => 'Super Administrator',
             'email' => 'superadmin@example.com',
@@ -76,7 +59,6 @@ class BranchDepartmentManagementTest extends TestCase
             'password' => Hash::make('secret123'),
             'role_id' => $this->superAdminRole->id,
             'branch_id' => $this->jktBranch->id,
-            'department_id' => $this->prodDept->id,
             'is_active' => true,
         ]);
 
@@ -87,18 +69,15 @@ class BranchDepartmentManagementTest extends TestCase
             'password' => Hash::make('secret123'),
             'role_id' => $this->operatorRole->id,
             'branch_id' => $this->krwBranch->id,
-            'department_id' => $this->qcDept->id,
             'is_active' => true,
         ]);
     }
 
-    public function test_branch_and_department_relationships_on_user(): void
+    public function test_branch_relationship_on_user(): void
     {
         $this->assertEquals('Jakarta Plant', $this->superAdmin->branch->name);
-        $this->assertEquals('Production', $this->superAdmin->department->name);
 
         $this->assertEquals('Karawang Plant', $this->standardUser->branch->name);
-        $this->assertEquals('Quality Control', $this->standardUser->department->name);
     }
 
     public function test_plant_context_service_switching_rules(): void
@@ -189,7 +168,7 @@ class BranchDepartmentManagementTest extends TestCase
         $this->assertContains('JKT-PART-01', $allResults);
     }
 
-    public function test_user_role_manager_can_create_and_reassign_branch_and_department(): void
+    public function test_user_role_manager_can_create_and_reassign_branch(): void
     {
         $this->actingAs($this->superAdmin);
 
@@ -200,30 +179,26 @@ class BranchDepartmentManagementTest extends TestCase
             ->set('password', 'secret1234')
             ->set('role_id', $this->operatorRole->id)
             ->set('branch_id', $this->krwBranch->id)
-            ->set('department_id', $this->prodDept->id)
             ->call('createUser');
 
         $created = User::where('email', 'newstaff@test.com')->first();
         $this->assertNotNull($created);
         $this->assertEquals($this->krwBranch->id, $created->branch_id);
-        $this->assertEquals($this->prodDept->id, $created->department_id);
 
-        // Now test inline changeBranch and changeDepartment
+        // Now test inline changeBranch
         Livewire::test(UserRoleManager::class)
-            ->call('changeBranch', $created->id, $this->jktBranch->id)
-            ->call('changeDepartment', $created->id, $this->qcDept->id);
+            ->call('changeBranch', $created->id, $this->jktBranch->id);
 
         $created->refresh();
         $this->assertEquals($this->jktBranch->id, $created->branch_id);
-        $this->assertEquals($this->qcDept->id, $created->department_id);
     }
 
-    public function test_branch_department_manager_crud(): void
+    public function test_branch_manager_crud(): void
     {
         $this->actingAs($this->superAdmin);
 
         // Test creating branch
-        Livewire::test(BranchDepartmentManager::class)
+        Livewire::test(BranchManager::class)
             ->call('openBranchModal')
             ->set('branchCode', 'SBY')
             ->set('branchName', 'Surabaya Plant')
@@ -232,17 +207,6 @@ class BranchDepartmentManagementTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('branches', ['code' => 'SBY', 'name' => 'Surabaya Plant']);
-
-        // Test creating department
-        Livewire::test(BranchDepartmentManager::class)
-            ->call('openDepartmentModal')
-            ->set('departmentCode', 'ENG')
-            ->set('departmentName', 'Engineering')
-            ->set('departmentDescription', 'Product Engineering and Design')
-            ->call('saveDepartment')
-            ->assertHasNoErrors();
-
-        $this->assertDatabaseHas('departments', ['code' => 'ENG', 'name' => 'Engineering']);
     }
 
     public function test_split_gates_authorization_and_access_control(): void
@@ -254,10 +218,10 @@ class BranchDepartmentManagementTest extends TestCase
 
         $this->get(route('admin.user-role-manager'))->assertOk();
         $this->get(route('admin.user-role-manager', ['tab' => 'roles']))->assertOk();
-        $this->get(route('admin.branches-departments'))
+        $this->get(route('admin.branches'))
             ->assertOk()
-            ->assertViewIs('admin.branches_departments.index')
-            ->assertSeeLivewire('admin.branch-department-manager');
+            ->assertViewIs('admin.branches.index')
+            ->assertSeeLivewire('admin.branch-manager');
 
         // 2. Standard User is denied access
         $this->actingAs($this->standardUser);
@@ -266,6 +230,6 @@ class BranchDepartmentManagementTest extends TestCase
 
         $this->get(route('admin.user-role-manager'))->assertForbidden();
         $this->get(route('admin.user-role-manager', ['tab' => 'roles']))->assertForbidden();
-        $this->get(route('admin.branches-departments'))->assertForbidden();
+        $this->get(route('admin.branches'))->assertForbidden();
     }
 }

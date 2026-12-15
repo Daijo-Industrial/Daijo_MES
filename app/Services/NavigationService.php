@@ -137,8 +137,8 @@ class NavigationService
                         'can' => ['manage-users-roles'],
                     ],
                     [
-                        'name' => 'admin.branches-departments',
-                        'label' => 'Branches & Departments',
+                        'name' => 'admin.branches',
+                        'label' => 'Branches',
                         'can' => ['manage-branches-departments'],
                     ],
                 ],

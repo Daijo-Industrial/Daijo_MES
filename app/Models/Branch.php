@@ -27,11 +27,6 @@ class Branch extends Model
         return $this->hasMany(User::class);
     }
 
-    public function departments()
-    {
-        return $this->belongsToMany(Department::class, 'branch_department')->withTimestamps();
-    }
-
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
