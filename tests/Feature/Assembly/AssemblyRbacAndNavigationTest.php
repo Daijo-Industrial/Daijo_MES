@@ -82,4 +82,29 @@ class AssemblyRbacAndNavigationTest extends TestCase
             ->assertSee('data-active="true"', false)
             ->assertSee('centerActiveLink()', false);
     }
+
+    public function test_seeded_assembly_roles_have_expected_permissions_and_isolation(): void
+    {
+        $plannerRole = Role::where('name', 'ASSEMBLY-PLANNER')->firstOrFail();
+        $leaderRole = Role::where('name', 'ASSEMBLY-LEADER')->firstOrFail();
+        $supervisorRole = Role::where('name', 'ASSEMBLY-SUPERVISOR')->firstOrFail();
+        $lineRole = Role::where('name', 'ASSEMBLYPROCESS')->firstOrFail();
+
+        $planner = User::factory()->create(['role_id' => $plannerRole->id]);
+        $leader = User::factory()->create(['role_id' => $leaderRole->id]);
+        $supervisor = User::factory()->create(['role_id' => $supervisorRole->id]);
+        $line = User::factory()->create(['role_id' => $lineRole->id]);
+
+        $this->assertTrue($planner->hasPermission('assembly.plans.manage'));
+        $this->assertFalse($planner->hasPermission('assembly.reports.approve'));
+
+        $this->assertTrue($leader->hasPermission('assembly.reports.approve'));
+        $this->assertFalse($leader->hasPermission('assembly.plans.manage'));
+
+        $this->assertTrue($supervisor->hasPermission('assembly.plans.manage'));
+        $this->assertTrue($supervisor->hasPermission('assembly.reports.approve'));
+
+        $this->assertTrue($line->hasPermission('assembly.reports.create'));
+        $this->assertFalse($line->hasPermission('assembly.reports.approve'));
+    }
 }
