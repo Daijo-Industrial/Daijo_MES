@@ -88,7 +88,7 @@ class AssemblyRbacAndNavigationTest extends TestCase
         $plannerRole = Role::where('name', 'ASSEMBLY-PLANNER')->firstOrFail();
         $leaderRole = Role::where('name', 'ASSEMBLY-LEADER')->firstOrFail();
         $supervisorRole = Role::where('name', 'ASSEMBLY-SUPERVISOR')->firstOrFail();
-        $lineRole = Role::where('name', 'ASSEMBLYPROCESS')->firstOrFail();
+        $lineRole = Role::where('name', 'ASSEMBLY-PROCESS')->firstOrFail();
 
         $planner = User::factory()->create(['role_id' => $plannerRole->id]);
         $leader = User::factory()->create(['role_id' => $leaderRole->id]);

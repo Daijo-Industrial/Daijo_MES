@@ -158,7 +158,7 @@ class Role extends Model
                 'second-process-analytics',
             ],
             'MAINTENANCE' => ['view-maintenance-links'],
-            'ASSEMBLYPROCESS' => ['view-assembly-process-links'],
+            'ASSEMBLY-PROCESS' => ['view-assembly-process-links'],
             'BUSINESS' => ['view-business-links'],
             'PRODUCTION' => [
                 'view-production-links',
