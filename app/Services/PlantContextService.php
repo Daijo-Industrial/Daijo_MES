@@ -164,36 +164,10 @@ class PlantContextService
 
     /**
      * Check if the active plant context supports Second Process operations.
-     * Evaluates dynamically against branch_department mapping (SP department).
+     * Evaluates against the branch's main-plant flag.
      */
     public function supportsSecondProcess(?User $user = null): bool
     {
-        $user = $user ?? Auth::user();
-
-        if (! $user) {
-            return false;
-        }
-
-        if ($this->isAllPlants($user)) {
-            return true;
-        }
-
-        $branch = $this->getEffectiveBranch($user);
-
-        if ($branch) {
-            // If branch_department mapping exists, check if 'SP' department is mapped and active
-            if ($branch->departments()->exists()) {
-                return $branch->departments()
-                    ->where('code', 'SP')
-                    ->where('departments.is_active', true)
-                    ->exists();
-            }
-
-            // Fallback for unconfigured branch: check is_main
-            return (bool) $branch->is_main;
-        }
-
-        // Legacy unassigned users default to true (Jakarta)
-        return true;
+        return $this->isMainPlant($user);
     }
 }

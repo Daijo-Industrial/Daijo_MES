@@ -144,7 +144,6 @@ class RoleManagerMatrixTest extends TestCase
             'password' => '',
             'role_id' => '',
             'branch_id' => null,
-            'department_id' => null,
             'zone_id' => null,
             'selectedUserId' => null,
             'selectedUserName' => 'TEST USER',
@@ -152,7 +151,6 @@ class RoleManagerMatrixTest extends TestCase
             'users' => $users,
             'roles' => collect(),
             'branches' => collect(),
-            'departments' => collect(),
             'zones' => collect(),
         ];
 

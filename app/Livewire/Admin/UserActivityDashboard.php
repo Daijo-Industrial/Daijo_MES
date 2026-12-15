@@ -3,7 +3,6 @@
 namespace App\Livewire\Admin;
 
 use App\Models\Branch;
-use App\Models\Department;
 use App\Models\Role;
 use App\Models\User;
 use Carbon\Carbon;
@@ -38,8 +37,6 @@ class UserActivityDashboard extends Component
     public string $inactiveRoleFilter = '';
 
     public string $inactiveBranchFilter = '';
-
-    public string $inactiveDepartmentFilter = '';
 
     public array $selectedUsers = [];
 
@@ -162,7 +159,7 @@ class UserActivityDashboard extends Component
 
     public function clearInactiveFilters(): void
     {
-        $this->reset(['inactiveSearch', 'inactiveRoleFilter', 'inactiveBranchFilter', 'inactiveDepartmentFilter', 'selectedUsers', 'selectAll']);
+        $this->reset(['inactiveSearch', 'inactiveRoleFilter', 'inactiveBranchFilter', 'selectedUsers', 'selectAll']);
         $this->resetPage();
     }
 
@@ -329,10 +326,6 @@ class UserActivityDashboard extends Component
             $query->where('branch_id', $this->inactiveBranchFilter);
         }
 
-        if (! empty($this->inactiveDepartmentFilter)) {
-            $query->where('department_id', $this->inactiveDepartmentFilter);
-        }
-
         return $query;
     }
 
@@ -406,7 +399,7 @@ class UserActivityDashboard extends Component
             $activities = $query->paginate(20, ['*'], 'activityPage');
         } elseif ($this->activeTab === 'inactive') {
             $inactiveUsers = $this->getInactiveUsersQuery()
-                ->with(['role', 'branch', 'department'])
+                ->with(['role', 'branch'])
                 ->orderByRaw('last_activity_at IS NULL DESC, last_activity_at ASC')
                 ->paginate(15, ['*'], 'inactivePage');
         } elseif ($this->activeTab === 'auth') {
@@ -463,7 +456,6 @@ class UserActivityDashboard extends Component
 
         $roles = Role::orderBy('name')->get();
         $branches = Branch::active()->orderBy('name')->get();
-        $departments = Department::active()->orderBy('name')->get();
         $usersList = User::select('id', 'name', 'username')->orderBy('name')->get();
 
         $logChannels = Activity::select('log_name')
@@ -478,7 +470,6 @@ class UserActivityDashboard extends Component
             'apiLogs' => $apiLogs,
             'roles' => $roles,
             'branches' => $branches,
-            'departments' => $departments,
             'usersList' => $usersList,
             'logChannels' => $logChannels,
             'inactiveTotalCount' => $inactiveTotalCount,

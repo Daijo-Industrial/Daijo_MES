@@ -67,7 +67,6 @@
                         <th class="px-5 py-3.5">User</th>
                         <th class="px-5 py-3.5">Role</th>
                         <th class="px-5 py-3.5">Branch</th>
-                        <th class="px-5 py-3.5">Department</th>
                         <th class="px-5 py-3.5 text-center">Status</th>
                         <th class="px-5 py-3.5 text-right">Actions</th>
                     </tr>
@@ -136,20 +135,6 @@
                                     </select>
                                 </div>
                             </td>
-                            <td class="px-5 py-3.5 align-middle">
-                                <div class="relative inline-block w-full max-w-[150px]">
-                                    <select wire:change="changeDepartment({{ $user->id }}, $event.target.value)"
-                                        class="w-full text-xs font-semibold text-zinc-800 bg-white border border-zinc-300 rounded-md pl-2.5 pr-7 py-1.5 appearance-none focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 shadow-2xs cursor-pointer transition">
-                                        <option value="">-- No Department --</option>
-                                        @foreach ($departments as $dept)
-                                            <option value="{{ $dept->id }}"
-                                                {{ $user->department_id === $dept->id ? 'selected' : '' }}>
-                                                {{ $dept->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </td>
                             <td class="px-5 py-3.5 text-center align-middle">
                                 @if ($user->id === auth()->id())
                                     <span class="inline-block text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
@@ -202,7 +187,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-12 text-center">
+                            <td colspan="5" class="px-5 py-12 text-center">
                                 <div class="flex flex-col items-center justify-center text-zinc-400 text-xs">
                                     <svg class="w-8 h-8 mb-2 text-zinc-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -223,7 +208,7 @@
     </div>
 
     <!-- Create User Modal -->
-    <x-modal name="create-user-modal" :show="$errors->hasAny(['username', 'name', 'email', 'password', 'role_id', 'branch_id', 'department_id', 'zone_id'])" focusable>
+    <x-modal name="create-user-modal" :show="$errors->hasAny(['username', 'name', 'email', 'password', 'role_id', 'branch_id', 'zone_id'])" focusable>
         <div class="p-6">
             <div class="flex justify-between items-center mb-5 pb-3 border-b border-zinc-200">
                 <div>
@@ -295,48 +280,25 @@
                     @enderror
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-zinc-700 mb-1.5">Branch <span class="text-zinc-400 font-normal text-xs">(Optional)</span></label>
-                        <div class="relative">
-                            <select wire:model="branch_id"
-                                class="w-full border border-zinc-300 rounded-md pl-3 pr-10 py-2 text-xs font-semibold text-zinc-800 appearance-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 outline-none transition shadow-2xs cursor-pointer">
-                                <option value="">Select Branch</option>
-                                @foreach ($branches as $branch)
-                                    <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                                @endforeach
-                            </select>
-                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-zinc-500">
-                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </div>
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-700 mb-1.5">Branch <span class="text-zinc-400 font-normal text-xs">(Optional)</span></label>
+                    <div class="relative">
+                        <select wire:model="branch_id"
+                            class="w-full border border-zinc-300 rounded-md pl-3 pr-10 py-2 text-xs font-semibold text-zinc-800 appearance-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 outline-none transition shadow-2xs cursor-pointer">
+                            <option value="">Select Branch</option>
+                            @foreach ($branches as $branch)
+                                <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                            @endforeach
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-zinc-500">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                            </svg>
                         </div>
-                        @error('branch_id')
-                            <span class="text-xs text-rose-600 mt-1.5 block font-medium">{{ $message }}</span>
-                        @enderror
                     </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-zinc-700 mb-1.5">Department <span class="text-zinc-400 font-normal text-xs">(Optional)</span></label>
-                        <div class="relative">
-                            <select wire:model="department_id"
-                                class="w-full border border-zinc-300 rounded-md pl-3 pr-10 py-2 text-xs font-semibold text-zinc-800 appearance-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 outline-none transition shadow-2xs cursor-pointer">
-                                <option value="">Select Department</option>
-                                @foreach ($departments as $dept)
-                                    <option value="{{ $dept->id }}">{{ $dept->name }}</option>
-                                @endforeach
-                            </select>
-                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-zinc-500">
-                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </div>
-                        </div>
-                        @error('department_id')
-                            <span class="text-xs text-rose-600 mt-1.5 block font-medium">{{ $message }}</span>
-                        @enderror
-                    </div>
+                    @error('branch_id')
+                        <span class="text-xs text-rose-600 mt-1.5 block font-medium">{{ $message }}</span>
+                    @enderror
                 </div>
 
                 <div>

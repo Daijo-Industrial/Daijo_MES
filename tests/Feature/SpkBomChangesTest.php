@@ -52,13 +52,6 @@ class SpkBomChangesTest extends TestCase
             $table->timestamps();
         });
 
-        Schema::create('departments', function ($table) {
-            $table->id();
-            $table->string('name')->nullable();
-            $table->string('code')->nullable();
-            $table->timestamps();
-        });
-
         Schema::create('users', function ($table) {
             $table->id();
             $table->string('name');

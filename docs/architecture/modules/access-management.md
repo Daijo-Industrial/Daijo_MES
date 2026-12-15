@@ -11,7 +11,7 @@ Enterprise role-based access control (RBAC), permission matrix, and plant access
 ---
 
 ## Four-Pillar Architecture
-1. **Users (`tab=users`, `UserRoleManager`)**: User account credentials, plant/branch and department scope assignment, password reset, active/deleted status.
+1. **Users (`tab=users`, `UserRoleManager`)**: User account credentials, plant/branch scope assignment, password reset, active/deleted status.
 2. **Roles (`tab=roles`, `RoleManager`)**: System and custom roles directory, user associations, and role permission configuration via dedicated modals.
 3. **Permissions (`tab=permissions`, `PermissionManager`)**:
    - **Immutable Identifier (`name`)**: `permissions.name` (e.g. `second-process-reports`) is strictly read-only (application gates depend on it).

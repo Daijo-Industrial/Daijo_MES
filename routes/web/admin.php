@@ -95,14 +95,6 @@ Route::middleware('auth')->group(function () {
         return view('admin.branches_departments.index');
     })->name('admin.branches-departments');
 
-    Route::get('/admin/plant-departments', function () {
-        if (Gate::denies('manage-branches-departments')) {
-            abort(403);
-        }
-
-        return view('admin.branches_departments.index', ['initialTab' => 'plant-departments']);
-    })->name('admin.plant-departments');
-
     // File handling
     Route::post('file/upload', [FileController::class, 'upload'])->name('file.upload');
     Route::delete('/file/{id}', [FileController::class, 'destroy'])->name('file.delete');

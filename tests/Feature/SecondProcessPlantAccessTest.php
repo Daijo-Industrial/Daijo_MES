@@ -2,13 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Admin\BranchDepartmentManager;
 use App\Models\Branch;
-use App\Models\Department;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class SecondProcessPlantAccessTest extends TestCase
@@ -28,12 +25,6 @@ class SecondProcessPlantAccessTest extends TestCase
     protected Branch $jakartaBranch;
 
     protected Branch $karawangBranch;
-
-    protected Department $spDept;
-
-    protected Department $ppicDept;
-
-    protected Department $prodDept;
 
     protected function setUp(): void
     {
@@ -64,36 +55,6 @@ class SecondProcessPlantAccessTest extends TestCase
                 'is_active' => true,
             ]
         );
-
-        $this->spDept = Department::firstOrCreate(
-            ['code' => 'SP'],
-            [
-                'name' => 'Second Process',
-                'is_active' => true,
-            ]
-        );
-
-        $this->ppicDept = Department::firstOrCreate(
-            ['code' => 'PPIC'],
-            [
-                'name' => 'PPIC',
-                'is_active' => true,
-            ]
-        );
-
-        $this->prodDept = Department::firstOrCreate(
-            ['code' => 'PROD'],
-            [
-                'name' => 'Production',
-                'is_active' => true,
-            ]
-        );
-
-        // Jakarta has SP, PPIC, PROD
-        $this->jakartaBranch->departments()->syncWithoutDetaching([$this->spDept->id, $this->ppicDept->id, $this->prodDept->id]);
-
-        // Karawang has PPIC, PROD (NO SP)
-        $this->karawangBranch->departments()->syncWithoutDetaching([$this->ppicDept->id, $this->prodDept->id]);
     }
 
     /**
@@ -121,7 +82,6 @@ class SecondProcessPlantAccessTest extends TestCase
         $spUser = User::factory()->create([
             'role_id' => $this->leaderRole->id,
             'branch_id' => $this->jakartaBranch->id,
-            'department_id' => $this->spDept->id,
         ]);
 
         $response = $this->actingAs($spUser)->get(route('sp-work-orders.index'));
@@ -139,7 +99,6 @@ class SecondProcessPlantAccessTest extends TestCase
         $ppicUser = User::factory()->create([
             'role_id' => $this->ppicRole->id,
             'branch_id' => $this->jakartaBranch->id,
-            'department_id' => $this->ppicDept->id,
         ]);
 
         // Access to reports is allowed for PPIC
@@ -159,7 +118,6 @@ class SecondProcessPlantAccessTest extends TestCase
         $ppicUser = User::factory()->create([
             'role_id' => $this->ppicRole->id,
             'branch_id' => $this->jakartaBranch->id,
-            'department_id' => $this->ppicDept->id,
         ]);
 
         $response = $this->actingAs($ppicUser)->get(route('sp-work-orders.index'));
@@ -175,7 +133,6 @@ class SecondProcessPlantAccessTest extends TestCase
         $krwUser = User::factory()->create([
             'role_id' => $this->leaderRole->id, // Even with standardized SP role (LEADER)
             'branch_id' => $this->karawangBranch->id,
-            'department_id' => $this->spDept->id,
         ]);
 
         $response = $this->actingAs($krwUser)->get(route('sp-work-orders.index'));
@@ -188,14 +145,13 @@ class SecondProcessPlantAccessTest extends TestCase
     }
 
     /**
-     * Legacy user with null department and Admin role retains access (zero regression).
+     * Legacy user with null branch and Admin role retains access (zero regression).
      */
-    public function test_legacy_user_with_null_department_and_admin_role_retains_access(): void
+    public function test_legacy_user_with_null_branch_and_admin_role_retains_access(): void
     {
         $legacyAdmin = User::factory()->create([
             'role_id' => $this->adminRole->id,
             'branch_id' => null,
-            'department_id' => null,
         ]);
 
         $response = $this->actingAs($legacyAdmin)->get(route('second-process-reports.index'));
@@ -213,7 +169,6 @@ class SecondProcessPlantAccessTest extends TestCase
         $krwUser = User::factory()->create([
             'role_id' => $this->prodRole->id,
             'branch_id' => $this->karawangBranch->id,
-            'department_id' => $this->prodDept->id,
         ]);
 
         $response = $this->actingAs($krwUser)
@@ -221,31 +176,5 @@ class SecondProcessPlantAccessTest extends TestCase
 
         $response->assertStatus(403);
         $response->assertJsonStructure(['message']);
-    }
-
-    /**
-     * SUPER-ADMIN can toggle department mapping for a branch via Livewire.
-     */
-    public function test_super_admin_can_toggle_department_for_branch_via_livewire(): void
-    {
-        $superAdmin = User::factory()->create([
-            'role_id' => $this->superAdminRole->id,
-        ]);
-
-        $this->assertTrue($this->jakartaBranch->departments()->where('departments.id', $this->spDept->id)->exists());
-
-        // Toggle SP off for Jakarta
-        Livewire::actingAs($superAdmin)
-            ->test(BranchDepartmentManager::class)
-            ->call('toggleDepartmentForBranch', $this->jakartaBranch->id, $this->spDept->id);
-
-        $this->assertFalse($this->jakartaBranch->fresh()->departments()->where('departments.id', $this->spDept->id)->exists());
-
-        // Toggle SP on for Karawang
-        Livewire::actingAs($superAdmin)
-            ->test(BranchDepartmentManager::class)
-            ->call('toggleDepartmentForBranch', $this->karawangBranch->id, $this->spDept->id);
-
-        $this->assertTrue($this->karawangBranch->fresh()->departments()->where('departments.id', $this->spDept->id)->exists());
     }
 }

@@ -27,7 +27,6 @@ class User extends Authenticatable
         'password',
         'zone_id',
         'branch_id',
-        'department_id',
         'api_token',
         'role_id',
         'is_active',
@@ -58,7 +57,7 @@ class User extends Authenticatable
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['username', 'name', 'email', 'role_id', 'branch_id', 'department_id', 'zone_id', 'is_active'])
+            ->logOnly(['username', 'name', 'email', 'role_id', 'branch_id', 'zone_id', 'is_active'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('user');
@@ -72,11 +71,6 @@ class User extends Authenticatable
     public function branch()
     {
         return $this->belongsTo(Branch::class);
-    }
-
-    public function department()
-    {
-        return $this->belongsTo(Department::class);
     }
 
     public function dailyItemCode()

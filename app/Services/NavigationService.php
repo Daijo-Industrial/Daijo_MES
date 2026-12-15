@@ -138,7 +138,7 @@ class NavigationService
                     ],
                     [
                         'name' => 'admin.branches-departments',
-                        'label' => 'Branches & Departments',
+                        'label' => 'Branches',
                         'can' => ['manage-branches-departments'],
                     ],
                 ],

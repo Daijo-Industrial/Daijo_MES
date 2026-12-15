@@ -3,18 +3,11 @@
 namespace App\Livewire\Admin;
 
 use App\Models\Branch;
-use App\Models\Department;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 class BranchDepartmentManager extends Component
 {
-    public $activeSubTab = 'branches'; // 'branches', 'departments', or 'plant-departments'
-
-    protected $queryString = [
-        'activeSubTab' => ['except' => 'branches'],
-    ];
-
     // Branch Form properties
     public $branchId = null;
 
@@ -30,32 +23,16 @@ class BranchDepartmentManager extends Component
 
     public $isEditingBranch = false;
 
-    // Department Form properties
-    public $departmentId = null;
-
-    public $departmentCode = '';
-
-    public $departmentName = '';
-
-    public $departmentDescription = '';
-
-    public $departmentIsActive = true;
-
-    public $isEditingDepartment = false;
-
     private function authorizeAccess(): void
     {
-        if (Gate::denies('manage-branches-departments') && Gate::denies('manage-branches-departments') && Gate::denies('manage-users-roles')) {
+        if (Gate::denies('manage-branches-departments') && Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
     }
 
-    public function mount($initialTab = null)
+    public function mount()
     {
         $this->authorizeAccess();
-        if ($initialTab && in_array($initialTab, ['branches', 'departments', 'plant-departments'])) {
-            $this->activeSubTab = $initialTab;
-        }
     }
 
     public function openBranchModal($branchId = null)
@@ -124,85 +101,14 @@ class BranchDepartmentManager extends Component
         session()->flash('message', "Branch {$branch->name} status updated.");
     }
 
-    public function openDepartmentModal($departmentId = null)
-    {
-        $this->resetErrorBag();
-        if ($departmentId) {
-            $dept = Department::findOrFail($departmentId);
-            $this->departmentId = $dept->id;
-            $this->departmentCode = $dept->code;
-            $this->departmentName = $dept->name;
-            $this->departmentDescription = $dept->description;
-            $this->departmentIsActive = (bool) $dept->is_active;
-            $this->isEditingDepartment = true;
-        } else {
-            $this->reset(['departmentId', 'departmentCode', 'departmentName', 'departmentDescription']);
-            $this->departmentIsActive = true;
-            $this->isEditingDepartment = false;
-        }
-
-        $this->dispatch('open-modal', 'department-modal');
-    }
-
-    public function saveDepartment()
-    {
-        $this->authorizeAccess();
-
-        $rules = [
-            'departmentCode' => 'required|string|max:50|unique:departments,code,' . ($this->departmentId ?: 'NULL') . ',id',
-            'departmentName' => 'required|string|max:255',
-            'departmentDescription' => 'nullable|string|max:500',
-            'departmentIsActive' => 'boolean',
-        ];
-
-        $this->validate($rules);
-
-        Department::updateOrCreate(
-            ['id' => $this->departmentId],
-            [
-                'code' => strtoupper(trim($this->departmentCode)),
-                'name' => trim($this->departmentName),
-                'description' => trim($this->departmentDescription) ?: null,
-                'is_active' => $this->departmentIsActive,
-            ]
-        );
-
-        session()->flash('message', 'Department saved successfully.');
-        $this->dispatch('close-modal', 'department-modal');
-    }
-
-    public function toggleDepartmentActive($departmentId)
-    {
-        $this->authorizeAccess();
-
-        $dept = Department::findOrFail($departmentId);
-        $dept->is_active = ! $dept->is_active;
-        $dept->save();
-
-        session()->flash('message', "Department {$dept->name} status updated.");
-    }
-
-    public function toggleDepartmentForBranch($branchId, $departmentId): void
-    {
-        $this->authorizeAccess();
-
-        $branch = Branch::findOrFail($branchId);
-        $branch->departments()->toggle($departmentId);
-
-        $dept = Department::find($departmentId);
-        $deptName = $dept ? $dept->name : "Department #{$departmentId}";
-        session()->flash('message', "Mapping departemen '{$deptName}' untuk {$branch->name} berhasil diperbarui.");
-    }
-
     public function render()
     {
-        $branches = Branch::with(['departments', 'users'])
+        $branches = Branch::with(['users'])
             ->withCount('users')
             ->orderBy('is_main', 'desc')
             ->orderBy('name')
             ->get();
-        $departments = Department::withCount('users')->orderBy('name')->get();
 
-        return view('livewire.admin.branch-department-manager', compact('branches', 'departments'));
+        return view('livewire.admin.branch-department-manager', compact('branches'));
     }
 }

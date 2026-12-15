@@ -48,12 +48,6 @@
                         <span class="text-slate-400 uppercase text-[10px] font-bold block">Active Plant</span>
                         <span class="font-semibold text-slate-800">{{ $activePlantLabel }}</span>
                     </div>
-                    @if ($user->department)
-                        <div class="px-3 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700 font-medium">
-                            <span class="text-slate-400 uppercase text-[10px] font-bold block">Department</span>
-                            <span class="font-semibold text-slate-800">{{ $user->department->name }}</span>
-                        </div>
-                    @endif
                     <div class="px-3 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700 font-medium">
                         <span class="text-slate-400 uppercase text-[10px] font-bold block">Access Scope</span>
                         <span class="font-semibold text-slate-800">{{ $totalModules }} {{ Str::plural('Module', $totalModules) }}</span>
