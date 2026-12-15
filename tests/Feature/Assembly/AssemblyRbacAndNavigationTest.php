@@ -70,4 +70,16 @@ class AssemblyRbacAndNavigationTest extends TestCase
             ->call('approveReport')
             ->assertForbidden();
     }
+
+    public function test_active_sidebar_link_marks_data_active_and_centers_on_load(): void
+    {
+        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
+        $user = User::factory()->create(['role_id' => $role->id]);
+
+        $this->actingAs($user)
+            ->get(route('assembly.reports.launcher'))
+            ->assertOk()
+            ->assertSee('data-active="true"', false)
+            ->assertSee('centerActiveLink()', false);
+    }
 }
