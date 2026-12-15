@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     private array $roleMap = [
-        'ASSEMBLYPROCESS' => [
+        'ASSEMBLY-PROCESS' => [
             'assembly.reports.create',
             'assembly.reports.submit',
         ],
@@ -46,6 +46,12 @@ return new class extends Migration
             'assembly.reports.approve',
             'assembly.operators.manage',
         ])->pluck('id', 'name');
+
+        // Rename legacy ASSEMBLYPROCESS role to ASSEMBLY-PROCESS if present
+        $legacyRole = Role::where('name', 'ASSEMBLYPROCESS')->first();
+        if ($legacyRole && ! Role::where('name', 'ASSEMBLY-PROCESS')->exists()) {
+            $legacyRole->update(['name' => 'ASSEMBLY-PROCESS']);
+        }
 
         foreach ($this->roleMap as $roleName => $permNames) {
             $role = Role::firstOrCreate(
@@ -90,7 +96,7 @@ return new class extends Migration
                 ->whereIn('permission_id', $permIds)
                 ->delete();
 
-            if ($roleName !== 'ASSEMBLYPROCESS') {
+            if ($roleName !== 'ASSEMBLY-PROCESS') {
                 $role->delete();
             }
         }

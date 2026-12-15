@@ -32,7 +32,7 @@ class RolesTableSeeder extends Seeder
         Role::create(['name' => 'MOULD-MAINTENANCE-LEADER']);
         Role::create(['name' => 'PRODUCTION']);
         Role::create(['name' => 'BUSINESS']);
-        Role::create(['name' => 'ASSEMBLYPROCESS']);
+        Role::create(['name' => 'ASSEMBLY-PROCESS']);
 
     }
 }
