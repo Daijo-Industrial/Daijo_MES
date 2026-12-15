@@ -39,7 +39,21 @@ new class extends Component {
            lg:translate-x-0"
     :class="{ '-translate-x-full': !sidebarOpen, 'translate-x-0': sidebarOpen }" x-cloak>
     {{-- TOP --}}
-    <div class="px-6 py-4 flex-grow overflow-y-auto border-scrollbar">
+    <div class="px-6 py-4 flex-grow overflow-y-auto border-scrollbar"
+        x-data="{
+            centerActiveLink() {
+                this.$nextTick(() => {
+                    requestAnimationFrame(() => {
+                        const active = this.$el.querySelector('[data-active=\'true\']');
+                        if (active) {
+                            active.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                        }
+                    });
+                });
+            }
+        }"
+        x-init="centerActiveLink()"
+        x-on:livewire:navigated.window="centerActiveLink()">
         <div class="flex items-center justify-between">
             <a href="{{ route('dashboard') }}" wire:navigate>
                 <x-application-logo class="block fill-current text-gray-800 w-16 h-16" />

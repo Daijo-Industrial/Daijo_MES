@@ -17,7 +17,7 @@ The application domain logic is partitioned into dedicated modular specification
 | **Second Process** | `SecondProcessReport`, `SecondProcessReportController` | [second-process.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/second-process.md) |
 | **Master Items & Customers** | `MasterListItem`, `MasterCustomerDelivery`, `MasterBusinessPartner` | [master-list-customers.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/master-list-customers.md) |
 | **Quality Inspections** | `FirstPieceInspection`, `IpqcInspection` | [quality-inspections.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/quality-inspections.md) |
-| **Work Orders & Assembly** | `SpWorkOrder`, `AssemblyDailyProcess` | [work-orders-assembly.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/work-orders-assembly.md) |
+| **Work Orders & Assembly** | `SpWorkOrder`, `AssemblyDailyReport` | [work-orders-assembly.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/work-orders-assembly.md) |
 | **SAP Gateway & Monitor** | `BaseSapService`, `SpkMasterService`, `ReceiptProductionLogs` | [sap-gateway.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/sap-gateway.md) |
 | **Production Dashboard** | `ProductionDashboardService`, `DashboardController` | [production-dashboard.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/production-dashboard.md) |
 | **Store Out & Delivery** | `SOController`, `SoTracking` | [store-out-delivery.md](file:///home/monlay/projects/Daijo_MES/docs/architecture/modules/store-out-delivery.md) |

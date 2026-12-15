@@ -235,6 +235,19 @@ class NavigationService
                 ],
             ],
 
+            // 5.5 Assembly
+            [
+                'label' => 'Assembly',
+                'can' => ['assembly.plans.manage', 'assembly.reports.view', 'assembly.reports.create', 'assembly.operators.manage'],
+                'initiallyOpen' => request()->routeIs('assembly.*'),
+                'children' => [
+                    ['name' => 'assembly.plans.index', 'label' => 'Assembly Production Plan', 'can' => ['assembly.plans.manage']],
+                    ['name' => 'assembly.reports.index', 'label' => 'Assembly Daily Reports', 'can' => ['assembly.reports.view']],
+                    ['name' => 'assembly.reports.launcher', 'label' => 'Form Laporan Mobile', 'can' => ['assembly.reports.create']],
+                    ['name' => 'assembly.operators.index', 'label' => 'Assembly Line Operators', 'can' => ['assembly.operators.manage']],
+                ],
+            ],
+
             // 6. Plastic Injection IPQC
             [
                 'label' => 'Plastic Injection IPQC',
