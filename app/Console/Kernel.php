@@ -79,12 +79,11 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->appendOutputTo(storage_path('logs/sap_timeout_alert.log'));
 
-        // Otomatis backup database MySQL setiap hari jam 21:00 WIB (9 malam, menyimpan 14 hari terakhir)
-        $schedule->command('db:backup --keep-days=14')
+        $schedule->command('backup:run --isolated=1 --disable-notifications')
             ->dailyAt('21:00')
             ->timezone('Asia/Jakarta')
             ->withoutOverlapping()
-            ->appendOutputTo(storage_path('logs/db_backup.log'));
+            ->appendOutputTo(storage_path('logs/spatie_backup.log'));
 
         // Otomatis bersihkan data api_logs yang lebih tua dari 3 bulan (dijalankan setiap hari jam 02:00 WIB)
         $schedule->command('model:prune', [
