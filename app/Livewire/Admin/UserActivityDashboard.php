@@ -80,7 +80,7 @@ class UserActivityDashboard extends Component
 
     public function mount(): void
     {
-        if (Gate::denies('manage-users-roles') && ! auth()->user()?->hasRole('SUPER-ADMIN')) {
+        if (Gate::denies('manage-users-roles') && ! auth()->user()?->isSuperuser()) {
             abort(403, 'Unauthorized Action. Super-Admin access required.');
         }
 
@@ -307,7 +307,7 @@ class UserActivityDashboard extends Component
                 $q->whereNull('last_activity_at')
                     ->orWhere('last_activity_at', '<', $cutoff);
             })
-            ->whereDoesntHave('role', fn ($q) => $q->where('name', 'SUPER-ADMIN'));
+            ->where('is_superuser', false);
 
         if (! empty($this->inactiveSearch)) {
             $search = $this->inactiveSearch;
@@ -338,19 +338,19 @@ class UserActivityDashboard extends Component
         $inactiveTotalCount = User::withoutTrashed()
             ->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('last_activity_at')->orWhere('last_activity_at', '<', $cutoff30Days))
-            ->whereDoesntHave('role', fn ($q) => $q->where('name', 'SUPER-ADMIN'))
+            ->where('is_superuser', false)
             ->count();
 
         $inactive60DaysCount = User::withoutTrashed()
             ->where('is_active', true)
             ->where('last_activity_at', '<', $cutoff60Days)
-            ->whereDoesntHave('role', fn ($q) => $q->where('name', 'SUPER-ADMIN'))
+            ->where('is_superuser', false)
             ->count();
 
         $neverActiveCount = User::withoutTrashed()
             ->where('is_active', true)
             ->whereNull('last_activity_at')
-            ->whereDoesntHave('role', fn ($q) => $q->where('name', 'SUPER-ADMIN'))
+            ->where('is_superuser', false)
             ->count();
 
         // Data for current tab

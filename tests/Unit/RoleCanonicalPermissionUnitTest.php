@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Models\Role;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class RoleCanonicalPermissionUnitTest extends TestCase
 {
@@ -22,18 +22,13 @@ class RoleCanonicalPermissionUnitTest extends TestCase
         $this->assertEquals('custom-feature-xyz', Role::canonicalizePermissionName('custom-feature-xyz'));
     }
 
-    public function test_is_protected_protects_super_admin_and_admin(): void
+    public function test_signing_capabilities_returns_configured_slots(): void
     {
-        $superAdmin = new Role(['name' => 'SUPER-ADMIN']);
-        $this->assertTrue($superAdmin->isProtected());
+        $checker = new Role(['name' => 'CHECKER']);
+        $this->assertContains('second_process: checker', $checker->signingCapabilities());
+        $this->assertContains('first_piece: prepared', $checker->signingCapabilities());
 
-        $admin = new Role(['name' => 'ADMIN']);
-        $this->assertTrue($admin->isProtected());
-
-        $operator = new Role(['name' => 'OPERATOR']);
-        $this->assertFalse($operator->isProtected());
-
-        $leader = new Role(['name' => 'LEADER']);
-        $this->assertFalse($leader->isProtected());
+        $ppic = new Role(['name' => 'PPIC']);
+        $this->assertEmpty($ppic->signingCapabilities());
     }
 }

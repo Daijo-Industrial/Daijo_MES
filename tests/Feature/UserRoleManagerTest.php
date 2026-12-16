@@ -43,6 +43,7 @@ class UserRoleManagerTest extends TestCase
             'password' => Hash::make('password123'),
             'role_id' => $this->superAdminRole->id,
             'is_active' => true,
+            'is_superuser' => true,
         ]);
 
         // Create normal Admin User

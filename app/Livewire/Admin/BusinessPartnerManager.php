@@ -183,7 +183,7 @@ class BusinessPartnerManager extends Component
             $colIndex['group_code'] = $colIndex['group_code'] ?? 'F';
             $colIndex['sales_employee'] = $colIndex['sales_employee'] ?? 'G';
 
-            $isSuperAdmin = auth()->user()?->hasRole('SUPER-ADMIN') ?? false;
+            $isSuperAdmin = auth()->user()?->isSuperuser() ?? false;
             $applyAutoBranchKarawang = $this->autoBranchKarawang && $isSuperAdmin;
             $applyDefaultBranchJakarta = $this->defaultBranchJakarta && $isSuperAdmin;
 

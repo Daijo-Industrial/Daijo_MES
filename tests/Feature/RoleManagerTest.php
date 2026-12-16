@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\PermissionGroupManager;
 use App\Livewire\Admin\RoleManager;
+use App\Models\Permission;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -13,10 +17,6 @@ use Tests\TestCase;
 class RoleManagerTest extends TestCase
 {
     use RefreshDatabase;
-
-    protected Role $superAdminRole;
-
-    protected Role $adminRole;
 
     protected Role $operatorRole;
 
@@ -28,19 +28,18 @@ class RoleManagerTest extends TestCase
     {
         parent::setUp();
 
-        $this->superAdminRole = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
-        $this->adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
         $this->operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
 
         $this->ensurePermissionsSeeded();
 
         $this->superAdmin = User::create([
-            'name' => 'Super Admin',
+            'name' => 'Super User',
             'email' => 'superadmin@test.com',
             'username' => 'superadmin',
             'password' => Hash::make('password123'),
-            'role_id' => $this->superAdminRole->id,
+            'role_id' => $this->operatorRole->id,
             'is_active' => true,
+            'is_superuser' => true,
         ]);
 
         $this->operatorUser = User::create([
@@ -67,9 +66,7 @@ class RoleManagerTest extends TestCase
 
         Livewire::test(RoleManager::class)
             ->assertStatus(200)
-            ->assertSee('Roles')
-            ->assertSee('SUPER-ADMIN')
-            ->assertSee('ADMIN')
+            ->assertSee('Role Name')
             ->assertSee('OPERATOR');
     }
 
@@ -116,7 +113,7 @@ class RoleManagerTest extends TestCase
         $customRole = Role::create(['name' => 'TESTER']);
 
         Livewire::test(RoleManager::class)
-            ->call('startEditRole', $customRole->id)
+            ->call('editRole', $customRole->id)
             ->assertSet('editingRoleId', $customRole->id)
             ->assertSet('editingRoleName', 'TESTER')
             ->assertDispatched('open-modal', 'edit-role-modal')
@@ -140,7 +137,7 @@ class RoleManagerTest extends TestCase
         $customRole = Role::create(['name' => 'SECURITY']);
 
         Livewire::test(RoleManager::class)
-            ->call('startEditRole', $customRole->id)
+            ->call('editRole', $customRole->id)
             ->set('editingRoleName', 'OPERATOR')
             ->call('updateRole')
             ->assertHasErrors(['editingRoleName' => 'unique']);
@@ -158,25 +155,6 @@ class RoleManagerTest extends TestCase
 
         $this->assertDatabaseMissing('roles', [
             'id' => $customRole->id,
-        ]);
-    }
-
-    public function test_cannot_delete_protected_roles(): void
-    {
-        $this->actingAs($this->superAdmin);
-
-        Livewire::test(RoleManager::class)
-            ->call('deleteRole', $this->superAdminRole->id);
-
-        $this->assertDatabaseHas('roles', [
-            'id' => $this->superAdminRole->id,
-        ]);
-
-        Livewire::test(RoleManager::class)
-            ->call('deleteRole', $this->adminRole->id);
-
-        $this->assertDatabaseHas('roles', [
-            'id' => $this->adminRole->id,
         ]);
     }
 
@@ -208,110 +186,107 @@ class RoleManagerTest extends TestCase
     {
         $this->actingAs($this->superAdmin);
 
-        $customRole = Role::create(['name' => 'QC-INSPECTOR']);
+        $group = PermissionGroup::create(['name' => 'QC Inspectors']);
 
-        Livewire::test(RoleManager::class)
-            ->call('managePermissions', $customRole->id)
-            ->assertSet('managingPermissionsRoleId', $customRole->id)
-            ->assertSet('managingPermissionsRoleName', 'QC-INSPECTOR')
-            ->assertDispatched('open-modal', 'manage-permissions-modal');
+        Livewire::test(PermissionGroupManager::class)
+            ->call('openPermissionsModal', $group->id)
+            ->assertSet('managingGroupId', $group->id)
+            ->assertSet('managingGroupName', 'QC Inspectors')
+            ->assertDispatched('open-modal', 'manage-group-permissions-modal');
     }
 
-    public function test_superadmin_can_assign_permissions_to_role(): void
+    public function test_superadmin_can_assign_permissions_to_group(): void
     {
         $this->actingAs($this->superAdmin);
 
-        $customRole = Role::create(['name' => 'WAREHOUSE-CLERK']);
-        $warehousePerm = \App\Models\Permission::where('name', 'view-warehouse-links')->firstOrFail();
-        $storePerm = \App\Models\Permission::where('name', 'view-store-links')->firstOrFail();
+        $group = PermissionGroup::create(['name' => 'Warehouse Clerks']);
+        $warehousePerm = Permission::where('name', 'view-warehouse-links')->firstOrFail();
+        $storePerm = Permission::where('name', 'view-store-links')->firstOrFail();
 
-        Livewire::test(RoleManager::class)
-            ->call('managePermissions', $customRole->id)
+        Livewire::test(PermissionGroupManager::class)
+            ->call('openPermissionsModal', $group->id)
             ->set('selectedPermissions', [$warehousePerm->id, $storePerm->id])
-            ->call('saveRolePermissions')
+            ->call('savePermissions')
             ->assertHasNoErrors()
-            ->assertDispatched('close-modal', 'manage-permissions-modal');
+            ->assertDispatched('close-modal', 'manage-group-permissions-modal');
 
-        $this->assertDatabaseHas('role_permissions', [
-            'role_id' => $customRole->id,
+        $this->assertDatabaseHas('permission_group_permissions', [
+            'permission_group_id' => $group->id,
             'permission_id' => $warehousePerm->id,
         ]);
-        $this->assertDatabaseHas('role_permissions', [
-            'role_id' => $customRole->id,
+        $this->assertDatabaseHas('permission_group_permissions', [
+            'permission_group_id' => $group->id,
             'permission_id' => $storePerm->id,
         ]);
 
-        $customRole->refresh();
-        $this->assertTrue($customRole->hasPermission('view-warehouse-links'));
-        $this->assertTrue($customRole->hasPermission('view-store-links'));
-        $this->assertFalse($customRole->hasPermission('view-operator-links'));
+        $group->refresh();
+        $this->assertTrue($group->hasPermission('view-warehouse-links'));
+        $this->assertTrue($group->hasPermission('view-store-links'));
+        $this->assertFalse($group->hasPermission('view-operator-links'));
     }
 
-    public function test_superadmin_can_unassign_permission_from_role(): void
+    public function test_superadmin_can_unassign_permission_from_group(): void
     {
         $this->actingAs($this->superAdmin);
 
-        $customRole = Role::create(['name' => 'AUDIT-LEAD']);
-        $qcPerm = \App\Models\Permission::where('name', 'execute-qc-inspections')->firstOrFail();
-        $spPerm = \App\Models\Permission::where('name', 'second-process-work-orders.view')->firstOrFail();
+        $group = PermissionGroup::create(['name' => 'Audit Lead']);
+        $qcPerm = Permission::where('name', 'execute-qc-inspections')->firstOrFail();
+        $spPerm = Permission::where('name', 'second-process-work-orders.view')->firstOrFail();
 
-        $customRole->syncPermissions([$qcPerm->id, $spPerm->id]);
-        $this->assertTrue($customRole->fresh()->hasPermission('execute-qc-inspections'));
+        $group->syncPermissions([$qcPerm->id, $spPerm->id]);
+        $this->assertTrue($group->fresh()->hasPermission('execute-qc-inspections'));
 
-        // Unassign execute-qc-inspections
-        Livewire::test(RoleManager::class)
-            ->call('managePermissions', $customRole->id)
+        Livewire::test(PermissionGroupManager::class)
+            ->call('openPermissionsModal', $group->id)
             ->set('selectedPermissions', [$spPerm->id])
-            ->call('saveRolePermissions')
+            ->call('savePermissions')
             ->assertHasNoErrors();
 
-        $this->assertDatabaseMissing('role_permissions', [
-            'role_id' => $customRole->id,
+        $this->assertDatabaseMissing('permission_group_permissions', [
+            'permission_group_id' => $group->id,
             'permission_id' => $qcPerm->id,
         ]);
-        $this->assertDatabaseHas('role_permissions', [
-            'role_id' => $customRole->id,
+        $this->assertDatabaseHas('permission_group_permissions', [
+            'permission_group_id' => $group->id,
             'permission_id' => $spPerm->id,
         ]);
 
-        $customRole->refresh();
-        $this->assertFalse($customRole->hasPermission('execute-qc-inspections'));
-        $this->assertTrue($customRole->hasPermission('second-process-work-orders.view'));
+        $group->refresh();
+        $this->assertFalse($group->hasPermission('execute-qc-inspections'));
+        $this->assertTrue($group->hasPermission('second-process-work-orders.view'));
     }
 
     public function test_assigned_permission_grants_gate_access_and_unassigned_denies_gate_access(): void
     {
-        $customRole = Role::create(['name' => 'DISPATCHER']);
-        $warehousePerm = \App\Models\Permission::where('name', 'view-warehouse-links')->firstOrFail();
+        $group = PermissionGroup::create(['name' => 'Dispatcher Group']);
+        $warehousePerm = Permission::where('name', 'view-warehouse-links')->firstOrFail();
 
         $user = User::create([
             'name' => 'Dispatcher User',
             'email' => 'dispatcher@test.com',
             'username' => 'dispatcher',
             'password' => Hash::make('password123'),
-            'role_id' => $customRole->id,
+            'role_id' => $this->operatorRole->id,
+            'permission_group_id' => $group->id,
             'is_active' => true,
         ]);
 
-        // Initially no permissions assigned
-        $customRole->syncPermissions([]);
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($user->fresh())->allows('view-warehouse-links'));
+        $group->syncPermissions([]);
+        $this->assertFalse(Gate::forUser($user->fresh())->allows('view-warehouse-links'));
 
-        // Assign permission
-        $customRole->syncPermissions([$warehousePerm->id]);
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($user->fresh())->allows('view-warehouse-links'));
+        $group->syncPermissions([$warehousePerm->id]);
+        $this->assertTrue(Gate::forUser($user->fresh())->allows('view-warehouse-links'));
 
-        // Unassign permission
-        $customRole->syncPermissions([]);
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($user->fresh())->allows('view-warehouse-links'));
+        $group->syncPermissions([]);
+        $this->assertFalse(Gate::forUser($user->fresh())->allows('view-warehouse-links'));
     }
 
     public function test_select_all_and_deselect_all_permissions(): void
     {
         $this->actingAs($this->superAdmin);
-        $totalPermsCount = \App\Models\Permission::count();
+        $totalPermsCount = Permission::count();
 
-        $component = Livewire::test(RoleManager::class)
+        $component = Livewire::test(PermissionGroupManager::class)
             ->call('selectAllPermissions');
 
         $selected = $component->get('selectedPermissions');
@@ -324,68 +299,68 @@ class RoleManagerTest extends TestCase
     public function test_toggle_group_permissions(): void
     {
         $this->actingAs($this->superAdmin);
-        $warehousePermCount = \App\Models\Permission::where('group', 'Warehouse & Inventory')->count();
+        $warehousePermCount = Permission::where('group', 'Warehouse & Inventory')->count();
 
-        $component = Livewire::test(RoleManager::class)
+        $component = Livewire::test(PermissionGroupManager::class)
             ->call('toggleGroupPermissions', 'Warehouse & Inventory');
 
         $this->assertCount($warehousePermCount, $component->get('selectedPermissions'));
 
-        // Toggle again should deselect
         $component->call('toggleGroupPermissions', 'Warehouse & Inventory');
         $this->assertEmpty($component->get('selectedPermissions'));
     }
 
     public function test_granular_second_process_permissions_isolation(): void
     {
-        $customRole = Role::create(['name' => 'SP-ANALYST']);
-        $analyticsPerm = \App\Models\Permission::where('name', 'second-process-analytics')->firstOrFail();
-        $workOrdersViewPerm = \App\Models\Permission::where('name', 'second-process-work-orders.view')->firstOrFail();
-        $reportsViewPerm = \App\Models\Permission::where('name', 'second-process-reports.view')->firstOrFail();
-        $reportsCreatePerm = \App\Models\Permission::where('name', 'second-process-reports.create')->firstOrFail();
+        $group = PermissionGroup::create(['name' => 'SP-ANALYST']);
+        $analyticsPerm = Permission::where('name', 'second-process-analytics')->firstOrFail();
+        $workOrdersViewPerm = Permission::where('name', 'second-process-work-orders.view')->firstOrFail();
+        $reportsViewPerm = Permission::where('name', 'second-process-reports.view')->firstOrFail();
+        $reportsCreatePerm = Permission::where('name', 'second-process-reports.create')->firstOrFail();
 
         $user = User::create([
             'name' => 'SP Analyst User',
             'email' => 'spanalyst@test.com',
             'username' => 'spanalyst',
             'password' => Hash::make('password123'),
-            'role_id' => $customRole->id,
+            'role_id' => $this->operatorRole->id,
+            'permission_group_id' => $group->id,
             'is_active' => true,
         ]);
 
         // Assign ONLY analytics
-        $customRole->syncPermissions([$analyticsPerm->id]);
+        $group->syncPermissions([$analyticsPerm->id]);
         $refreshedUser = $user->fresh();
 
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-analytics'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-dashboard'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-first-piece.view'));
+        $this->assertTrue(Gate::forUser($refreshedUser)->allows('second-process-analytics'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-dashboard'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-first-piece.view'));
 
-        // Assign ONLY reports.view: unlocks view gate, denies create/update/delete
-        $customRole->syncPermissions([$reportsViewPerm->id]);
+        // Assign ONLY reports.view
+        $group->syncPermissions([$reportsViewPerm->id]);
         $refreshedUser = $user->fresh();
 
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('view-second-process-reports'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.create'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.update'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
+        $this->assertTrue(Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
+        $this->assertTrue(Gate::forUser($refreshedUser)->allows('view-second-process-reports'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-reports.create'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-reports.update'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
 
         // Assign reports.view + reports.create
-        $customRole->syncPermissions([$reportsViewPerm->id, $reportsCreatePerm->id]);
+        $group->syncPermissions([$reportsViewPerm->id, $reportsCreatePerm->id]);
         $refreshedUser = $user->fresh();
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.create'));
+        $this->assertTrue(Gate::forUser($refreshedUser)->allows('second-process-reports.create'));
 
         // Switch to ONLY work orders view
-        $customRole->syncPermissions([$workOrdersViewPerm->id]);
+        $group->syncPermissions([$workOrdersViewPerm->id]);
         $refreshedUser = $user->fresh();
 
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-analytics'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
-        $this->assertTrue(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
-        $this->assertFalse(\Illuminate\Support\Facades\Gate::forUser($refreshedUser)->allows('second-process-work-orders.create'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-analytics'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-reports.view'));
+        $this->assertTrue(Gate::forUser($refreshedUser)->allows('second-process-work-orders.view'));
+        $this->assertFalse(Gate::forUser($refreshedUser)->allows('second-process-work-orders.create'));
     }
 
     private function ensurePermissionsSeeded(): void
@@ -407,8 +382,8 @@ class RoleManagerTest extends TestCase
             ['name' => 'second-process-analytics', 'label' => 'Second Process Analytics', 'group' => 'Second Process'],
         ];
 
-        foreach ($perms as $perm) {
-            \App\Models\Permission::firstOrCreate(['name' => $perm['name']], $perm);
+        foreach ($perms as $p) {
+            Permission::firstOrCreate(['name' => $p['name']], $p);
         }
     }
 }

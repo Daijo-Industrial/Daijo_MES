@@ -26,6 +26,10 @@ class NavigationService
             }
         }
 
+        if ($user->isSuperuser()) {
+            return true;
+        }
+
         if (isset($item['roles'])) {
             $userRole = strtoupper($user->role?->name ?? '');
             $allowedRoles = array_map('strtoupper', (array) $item['roles']);
@@ -161,7 +165,7 @@ class NavigationService
                     ['name' => 'delschedfinal.dashboard', 'label' => 'Dashboard Delivery Schedule', 'can' => ['view-business-links', 'view-warehouse-links']],
                     ['name' => 'workshop.summary.dashboard', 'label' => 'Dashboard Proses Moulding', 'can' => ['view-workshop-links', 'view-warehouse-links']],
                     ['name' => 'dashboard.moulding.tv', 'label' => 'Dashboard Project Moulding', 'can' => ['view-workshop-links', 'view-warehouse-links']],
-                    ['name' => 'dashboard.moulding-bom', 'label' => 'Dashboard Moulding BOM Progress', 'can' => ['view-production-links', 'view-admin-links'], 'roles' => ['ADMIN', 'SUPER-ADMIN', 'OPERATOR']],
+                    ['name' => 'dashboard.moulding-bom', 'label' => 'Dashboard Moulding BOM Progress', 'can' => ['view-production-links', 'view-admin-links'], 'roles' => ['OPERATOR']],
                     ['name' => 'report.machine-active-hours', 'label' => 'Machine Active Hours', 'can' => ['view-production-links']],
                     ['name' => 'summaryDashboard', 'label' => 'Packaging Dashboard', 'can' => ['view-store-links']],
                 ],
@@ -264,7 +268,7 @@ class NavigationService
             [
                 'label' => 'WMS & Warehouse',
                 'can' => ['view-store-links', 'view-warehouse-links'],
-                'roles' => ['ADMIN', 'SUPER-ADMIN', 'STORE', 'WAREHOUSE'],
+                'roles' => ['STORE', 'WAREHOUSE'],
                 'children' => [
                     ['name' => 'wms.dashboard', 'label' => 'WMS Rack Availability Dashboard'],
                     ['name' => 'wms.production-scan-crosscheck', 'label' => 'Crosscheck Scan Produksi'],
@@ -285,7 +289,7 @@ class NavigationService
             [
                 'label' => 'Material Warehouse',
                 'can' => ['view-store-links', 'view-warehouse-links'],
-                'roles' => ['ADMIN', 'SUPER-ADMIN', 'STORE', 'WAREHOUSE'],
+                'roles' => ['STORE', 'WAREHOUSE'],
                 'children' => [
                     ['name' => 'mwh.master-list.index', 'label' => 'Master List Material'],
                     ['name' => 'mwh.mapping', 'label' => 'Material Warehouse Mapping'],

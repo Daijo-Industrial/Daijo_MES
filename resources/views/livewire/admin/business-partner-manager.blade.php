@@ -284,7 +284,7 @@
                 </div>
 
                 <form wire:submit.prevent="uploadFile" class="space-y-4">
-                    @if (auth()->user()?->hasRole('SUPER-ADMIN'))
+                    @if (auth()->user()?->isSuperuser())
                         <div class="p-3.5 bg-amber-50/80 border border-amber-200 rounded-xl space-y-2.5">
                             <div class="text-[11px] font-black uppercase text-amber-900 tracking-wider flex items-center justify-between">
                                 <span class="flex items-center gap-1.5">

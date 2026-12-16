@@ -18,10 +18,10 @@ class Permission extends Model
     ];
 
     /**
-     * The roles assigned to this permission.
+     * The permission groups assigned to this permission.
      */
-    public function roles(): BelongsToMany
+    public function permissionGroups(): BelongsToMany
     {
-        return $this->belongsToMany(Role::class, 'role_permissions')->withTimestamps();
+        return $this->belongsToMany(PermissionGroup::class, 'permission_group_permissions')->withTimestamps();
     }
 }

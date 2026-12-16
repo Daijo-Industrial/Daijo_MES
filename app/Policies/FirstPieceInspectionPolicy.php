@@ -57,7 +57,7 @@ class FirstPieceInspectionPolicy
             return Response::deny('You do not have permission to delete First Piece Inspections.');
         }
 
-        if ($inspection->checked_at !== null && ! ($user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN'))) {
+        if ($inspection->checked_at !== null && ! $user->isSuperuser()) {
             return Response::deny('Inspection checked by QC cannot be deleted.');
         }
 
@@ -73,8 +73,8 @@ class FirstPieceInspectionPolicy
             return Response::deny('You do not have permission to sign First Piece Inspections.');
         }
 
-        $isAdmin = $user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN');
-        if (! $isAdmin && ! $user->canSign('first_piece', $slot)) {
+        $isSuperuser = $user->isSuperuser();
+        if (! $isSuperuser && ! $user->canSign('first_piece', $slot)) {
             $userRole = $user->role?->name ?? 'No Role';
 
             return Response::deny("Role '{$userRole}' is not authorized to sign as " . ucfirst($slot) . '.');

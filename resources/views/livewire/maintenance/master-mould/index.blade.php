@@ -13,7 +13,7 @@
             <p class="text-sm text-slate-500 mt-1">Katalog data master tooling mould, part number, customer, dan mesin injection.</p>
         </div>
 
-        @if (auth()->user()?->hasRole('SUPER-ADMIN'))
+        @if (auth()->user()?->isSuperuser())
             <div class="flex flex-wrap items-center gap-2">
                 <button wire:click="openUploadModal"
                     class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all focus:ring-2 focus:ring-emerald-500 focus:outline-none">
@@ -106,7 +106,7 @@
                         <th class="px-4 py-3.5 text-left font-semibold">Mesin</th>
                         <th class="px-4 py-3.5 text-left font-semibold">Material</th>
                         <th class="px-4 py-3.5 text-center font-semibold">Status</th>
-                        @if (auth()->user()?->hasRole('SUPER-ADMIN'))
+                        @if (auth()->user()?->isSuperuser())
                             <th class="px-4 py-3.5 text-center font-semibold">Aksi</th>
                         @endif
                     </tr>
@@ -134,7 +134,7 @@
                                     {{ $m->is_active ? 'Aktif' : 'Non-aktif' }}
                                 </span>
                             </td>
-                            @if (auth()->user()?->hasRole('SUPER-ADMIN'))
+                            @if (auth()->user()?->isSuperuser())
                                 <td class="px-4 py-3 text-center whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1">
                                         <button wire:click="openEditModal({{ $m->id }})" class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Edit Mould">
@@ -155,10 +155,10 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ auth()->user()?->hasRole('SUPER-ADMIN') ? 8 : 7 }}" class="px-4 py-12 text-center text-slate-400">
+                            <td colspan="{{ auth()->user()?->isSuperuser() ? 8 : 7 }}" class="px-4 py-12 text-center text-slate-400">
                                 <p class="text-base font-medium">Tidak ada data mould ditemukan.</p>
                                 <p class="text-xs text-slate-500 mt-1">
-                                    Coba sesuaikan kata kunci pencarian{{ auth()->user()?->hasRole('SUPER-ADMIN') ? ' atau upload file Excel.' : '.' }}
+                                    Coba sesuaikan kata kunci pencarian{{ auth()->user()?->isSuperuser() ? ' atau upload file Excel.' : '.' }}
                                 </p>
                             </td>
                         </tr>
@@ -252,7 +252,7 @@
     @endif
 
     {{-- Modal Upload Excel --}}
-    @if ($showUploadModal && auth()->user()?->hasRole('SUPER-ADMIN'))
+    @if ($showUploadModal && auth()->user()?->isSuperuser())
         <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
             <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
                 <div class="flex items-center justify-between pb-4 border-b border-slate-200">

@@ -43,7 +43,7 @@
 
         <!-- Action Buttons -->
         <div class="flex flex-wrap items-center gap-2">
-            @if ($checklist->status === 'DRAFT' || $checklist->status === 'REJECTED' || (auth()->user()?->hasRole('SUPER-ADMIN') || auth()->user()?->hasRole('ADMIN')))
+            @if ($checklist->status === 'DRAFT' || $checklist->status === 'REJECTED' || auth()->user()?->isSuperuser())
                 <a href="{{ route('mould-checklist.edit', $checklist->id) }}" wire:navigate
                     class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 min-h-[40px] shadow-2xs">
                     <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -53,7 +53,7 @@
                 </a>
             @endif
 
-            @if ($checklist->status === 'DRAFT' || auth()->user()?->hasRole('SUPER-ADMIN') || auth()->user()?->hasRole('ADMIN'))
+            @if ($checklist->status === 'DRAFT' || auth()->user()?->isSuperuser())
                 <button type="button" wire:click="deleteChecklist"
                     wire:confirm="Apakah Anda yakin ingin menghapus check sheet #{{ $checklist->id }} ini?"
                     class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 min-h-[40px] shadow-2xs">

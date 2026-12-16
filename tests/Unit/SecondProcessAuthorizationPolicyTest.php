@@ -17,22 +17,21 @@ use Tests\TestCase;
 
 class SecondProcessAuthorizationPolicyTest extends TestCase
 {
-    private function createMockUser(string $roleName, array $permissions = []): User
+    private function createMockUser(string $roleName, array $permissions = [], bool $isSuperuser = false): User
     {
         $user = new User;
         $user->id = rand(100, 999);
         $user->name = "Test {$roleName}";
+        $user->is_superuser = $isSuperuser;
 
         $role = new Role;
         $role->name = $roleName;
-        $role->permissions_configured = true;
-        $role->setRelation('permissions', collect());
         $user->setRelation('role', $role);
 
         // Bind mock permissions to Gate for test isolation
-        Gate::before(function ($u, $ability) use ($user, $roleName, $permissions) {
+        Gate::before(function ($u, $ability) use ($user, $isSuperuser, $permissions) {
             if ($u->id === $user->id) {
-                if ($roleName === 'SUPER-ADMIN') {
+                if ($isSuperuser) {
                     return true;
                 }
                 if (in_array($ability, $permissions, true)) {
@@ -175,37 +174,32 @@ class SecondProcessAuthorizationPolicyTest extends TestCase
         $this->assertTrue($policy->update($unauthorizedUser, $draftReport)->denied());
     }
 
-    public function test_standardized_roles_fallback_permissions()
+    public function test_role_signing_and_permission_group_are_decoupled()
     {
-        $checker = new Role(['name' => 'CHECKER']);
-        $this->assertTrue($checker->defaultPermissionFallback('second-process-reports'));
-        $this->assertTrue($checker->defaultPermissionFallback('second-process-dashboard'));
-        $this->assertFalse($checker->defaultPermissionFallback('second-process-work-orders'));
+        $checkerRole = new Role(['name' => 'CHECKER']);
+        $leaderRole = new Role(['name' => 'LEADER']);
 
-        $leader = new Role(['name' => 'LEADER']);
-        $this->assertTrue($leader->defaultPermissionFallback('second-process-reports'));
-        $this->assertTrue($leader->defaultPermissionFallback('second-process-work-orders'));
-        $this->assertTrue($leader->defaultPermissionFallback('second-process-approvals'));
-        $this->assertTrue($leader->defaultPermissionFallback('second-process-sessions'));
-        $this->assertTrue($leader->defaultPermissionFallback('second-process-analytics'));
-        $this->assertFalse($leader->defaultPermissionFallback('second-process-delete'));
+        $viewOnlyGroup = new \App\Models\PermissionGroup(['name' => 'ViewOnly', 'is_active' => true]);
+        $viewOnlyGroup->setRelation('permissions', collect([
+            new \App\Models\Permission(['name' => 'second-process-reports.view']),
+        ]));
 
-        $supervisor = new Role(['name' => 'SUPERVISOR']);
-        $this->assertTrue($supervisor->defaultPermissionFallback('second-process-reports'));
-        $this->assertTrue($supervisor->defaultPermissionFallback('second-process-work-orders'));
-        $this->assertTrue($supervisor->defaultPermissionFallback('second-process-delete'));
+        $user = new User(['is_superuser' => false]);
+        $user->setRelation('role', $checkerRole);
+        $user->setRelation('permissionGroup', $viewOnlyGroup);
 
-        $quality = new Role(['name' => 'QUALITY']);
-        $this->assertTrue($quality->defaultPermissionFallback('second-process-first-piece'));
-        $this->assertTrue($quality->defaultPermissionFallback('second-process-ipqc'));
-        $this->assertTrue($quality->defaultPermissionFallback('second-process-reports'));
-        $this->assertTrue($quality->defaultPermissionFallback('second-process-defects'));
+        // Access comes from PermissionGroup
+        $this->assertTrue($user->hasPermission('second-process-reports.view'));
+        $this->assertFalse($user->hasPermission('second-process-reports.create'));
 
-        $production = new Role(['name' => 'PRODUCTION']);
-        $this->assertTrue($production->defaultPermissionFallback('second-process-reports'));
-        $this->assertTrue($production->defaultPermissionFallback('second-process-sessions'));
-        $this->assertFalse($production->defaultPermissionFallback('second-process-defects'));
-        $this->assertFalse($checker->defaultPermissionFallback('second-process-defects'));
+        // Signing eligibility comes from Role
+        $this->assertTrue($user->canSign('second_process', 'checker'));
+        $this->assertFalse($user->canSign('second_process', 'leader'));
+
+        // Changing role changes signing eligibility without changing permissions
+        $user->setRelation('role', $leaderRole);
+        $this->assertTrue($user->canSign('second_process', 'leader'));
+        $this->assertFalse($user->hasPermission('second-process-reports.create'));
 
         // Canonical alias resolution
         $this->assertEquals('second-process-defects', Role::canonicalizePermissionName('second-process-defect-manager'));

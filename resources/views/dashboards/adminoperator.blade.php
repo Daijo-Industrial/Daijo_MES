@@ -757,7 +757,7 @@
                                                         title="Edit Item Code">
                                                         Edit Kode
                                                     </button>
-                                                    @if ($item->masterItem && (auth()->user()->hasRole('ADMIN') || auth()->user()->hasRole('SUPER-ADMIN')))
+                                                    @if ($item->masterItem && auth()->user()->isSuperuser())
                                                         <a href="{{ route('admin.master-list-manager', ['search' => $item->item_code]) }}"
                                                             class="text-xs font-semibold text-blue-700 hover:underline">Revisi Nama</a>
                                                     @endif

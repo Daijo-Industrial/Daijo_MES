@@ -59,7 +59,7 @@ class Index extends Component
 
     public function exportExcel()
     {
-        if (! auth()->user()?->hasRole('SUPER-ADMIN')) {
+        if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Fitur export Excel khusus untuk role Super-Admin.');
         }
 
@@ -82,7 +82,7 @@ class Index extends Component
         $checklist = MouldChecklist::findOrFail($id);
 
         $user = auth()->user();
-        $canDelete = $user && ($user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN') || $checklist->status === 'DRAFT');
+        $canDelete = $user && ($user->isSuperuser() || $checklist->status === 'DRAFT');
 
         if (! $canDelete) {
             session()->flash('error', 'Hanya dokumen berstatus DRAFT atau Admin yang dapat dihapus.');

@@ -57,7 +57,7 @@ class IpqcInspectionPolicy
             return Response::deny('You do not have permission to delete IPQC Inspections.');
         }
 
-        if ($inspection->status !== 'ongoing' && ! ($user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN'))) {
+        if ($inspection->status !== 'ongoing' && ! $user->isSuperuser()) {
             return Response::deny('Completed IPQC inspections cannot be deleted.');
         }
 

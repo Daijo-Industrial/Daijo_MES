@@ -358,7 +358,7 @@
                                         <button type="submit" class="text-xs text-blue-700">Simpan</button>
                                         <button type="button" wire:click="cancelEdit" class="ml-2 text-xs">Batal</button>
                                     </form>
-                                @elseif (auth()->user()?->hasRole('ADMIN') || auth()->user()?->hasRole('SUPER-ADMIN'))
+                                @elseif (auth()->user()?->isSuperuser() || auth()->user()?->can('view-admin-links'))
                                     <button type="button" wire:click="startEdit({{ $item->id }}, 'item_name')"
                                         class="text-left underline decoration-dotted underline-offset-4 hover:text-blue-700"
                                         title="Revisi nama item">{{ $item->item_name ?: 'Isi nama item' }}</button>

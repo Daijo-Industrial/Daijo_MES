@@ -27,8 +27,8 @@ class EnsureSecondProcessPlantAccess
             return redirect()->route('login');
         }
 
-        // SUPER-ADMIN is unrestricted as-is (bypasses gating)
-        if ($user->hasRole('SUPER-ADMIN') || $user->hasRoleAccess('SUPER-ADMIN')) {
+        // Superusers are unrestricted as-is (bypasses gating)
+        if ($user->isSuperuser()) {
             return $next($request);
         }
 

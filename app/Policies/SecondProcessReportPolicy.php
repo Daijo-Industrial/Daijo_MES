@@ -46,12 +46,12 @@ class SecondProcessReportPolicy
             return Response::deny('You do not have permission to edit Second Process daily reports.');
         }
 
-        $isAdmin = $user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN');
-        if ($isAdmin) {
+        $isSuperuser = $user->isSuperuser();
+        if ($isSuperuser) {
             return Response::allow();
         }
 
-        // Synced reports from digital tablet sessions are locked for non-admins
+        // Synced reports from digital tablet sessions are locked for non-superusers
         if ($report->sp_production_session_id) {
             return Response::deny('Laporan ini terhubung otomatis dengan Sesi Tablet Digital. Perubahan harus dilakukan melalui revisi sesi oleh Supervisor di menu Approvals.');
         }
@@ -88,7 +88,7 @@ class SecondProcessReportPolicy
             return Response::deny('You do not have permission to delete Second Process daily reports.');
         }
 
-        if ($user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN') || $user->canSign('second_process', 'acknowledged')) {
+        if ($user->isSuperuser() || $user->canSign('second_process', 'acknowledged')) {
             return Response::allow();
         }
 
@@ -105,9 +105,9 @@ class SecondProcessReportPolicy
             return Response::deny('You do not have permission to sign Second Process daily reports.');
         }
 
-        $isAdmin = $user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN');
+        $isSuperuser = $user->isSuperuser();
 
-        if (! $isAdmin && ! $user->canSign('second_process', $slot)) {
+        if (! $isSuperuser && ! $user->canSign('second_process', $slot)) {
             $userRoleName = $user->role ? $user->role->name : 'No Role';
 
             return Response::deny("Role '{$userRoleName}' is not authorized to sign as " . ucfirst($slot) . '.');
@@ -169,8 +169,7 @@ class SecondProcessReportPolicy
             return Response::deny('Only submitted or in-review reports can be rejected.');
         }
 
-        $canReject = $user->hasRole('SUPER-ADMIN')
-            || $user->hasRole('ADMIN')
+        $canReject = $user->isSuperuser()
             || $user->canSign('second_process', 'leader')
             || $user->canSign('second_process', 'pqc')
             || $user->canSign('second_process', 'acknowledged');

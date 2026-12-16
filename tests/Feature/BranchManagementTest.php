@@ -60,6 +60,7 @@ class BranchManagementTest extends TestCase
             'role_id' => $this->superAdminRole->id,
             'branch_id' => $this->jktBranch->id,
             'is_active' => true,
+            'is_superuser' => true,
         ]);
 
         $this->standardUser = User::create([

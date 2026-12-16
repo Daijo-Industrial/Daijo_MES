@@ -41,7 +41,7 @@ class InspectionReportPolicy
             return Response::deny('Anda tidak memiliki izin untuk mengedit laporan inspeksi.');
         }
 
-        if ($report->status !== 'draft' && ! ($user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN'))) {
+        if ($report->status !== 'draft' && ! $user->isSuperuser()) {
             return Response::deny('Laporan inspeksi yang sudah disubmit tidak dapat diedit kembali.');
         }
 

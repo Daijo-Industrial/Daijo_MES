@@ -7,6 +7,7 @@ use App\Models\FirstPieceInspection;
 use App\Models\MasterBusinessPartner;
 use App\Models\MasterCustomerDelivery;
 use App\Models\MasterListItem;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\SecondProcessNgRecord;
 use App\Models\SecondProcessReport;
@@ -46,7 +47,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_index_page_is_accessible_to_authenticated_users(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $response = $this->actingAs($user)->get(route('second-process-reports.index'));
         $response->assertOk();
@@ -63,7 +64,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_index_page_displays_part_name(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         SecondProcessReport::create([
             'date' => now()->toDateString(),
@@ -94,7 +95,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_index_page_filters_by_quick_date_presets(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $todayDate = now()->toDateString();
@@ -184,7 +185,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_index_page_persists_quick_filter_preset_when_submitting_other_filters(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $todayDate = now()->toDateString();
@@ -271,7 +272,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_index_page_filters_by_customer_distinct_list(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $report1 = SecondProcessReport::create([
@@ -333,7 +334,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_index_page_filters_by_customer_industry_sector(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         MasterBusinessPartner::create([
@@ -451,7 +452,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_index_page_filters_by_unit_line_using_sp_lines_config(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $reportA = SecondProcessReport::create([
@@ -516,7 +517,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_create_page_is_accessible_to_authenticated_users(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $response = $this->actingAs($user)->get(route('second-process-reports.create'));
         $response->assertOk();
@@ -529,7 +530,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_can_store_second_process_report(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => '2026-07-07',
@@ -611,7 +612,11 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_pqc_approval_blocks_when_first_piece_not_approved(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'name' => 'Approver Admin']);
+        $qualityRole = Role::firstOrCreate(['name' => 'QUALITY']);
+        $pqcGroup = PermissionGroup::create(['name' => 'PQC Signer']);
+        $pqcGroup->givePermission('second-process-reports.view');
+        $pqcGroup->givePermission('second-process-reports.sign');
+        $user = User::factory()->create(['role_id' => $qualityRole->id, 'permission_group_id' => $pqcGroup->id, 'name' => 'Approver PQC']);
 
         $report = SecondProcessReport::create([
             'date' => '2026-07-07',
@@ -639,7 +644,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_approval_signature_workflow(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'name' => 'Approver Admin']);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true, 'name' => 'Approver Admin']);
 
         // Create approved First Piece inspection
         FirstPieceInspection::create([
@@ -697,7 +702,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_approval_signature_workflow_skips_optional_pqc(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'name' => 'Approver Admin']);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true, 'name' => 'Approver Admin']);
 
         $report = SecondProcessReport::create([
             'date' => '2026-07-07',
@@ -740,16 +745,15 @@ class SecondProcessReportTest extends TestCase
         $supervisorRole = Role::firstOrCreate(['name' => 'SUPERVISOR']);
         $maintenanceRole = Role::firstOrCreate(['name' => 'MAINTENANCE']);
 
-        foreach ([$checkerRole, $leaderRole, $qualityRole, $supervisorRole, $maintenanceRole] as $r) {
-            $r->givePermission('second-process-reports.view');
-            $r->givePermission('second-process-reports.sign');
-        }
+        $signGroup = PermissionGroup::create(['name' => 'SP Signers']);
+        $signGroup->givePermission('second-process-reports.view');
+        $signGroup->givePermission('second-process-reports.sign');
 
-        $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'name' => 'Checker Bob']);
-        $leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'name' => 'Leader Alice']);
-        $qualityUser = User::factory()->create(['role_id' => $qualityRole->id, 'name' => 'QC Charlie']);
-        $supervisorUser = User::factory()->create(['role_id' => $supervisorRole->id, 'name' => 'Supervisor Dave']);
-        $maintenanceUser = User::factory()->create(['role_id' => $maintenanceRole->id, 'name' => 'Maint Mike']);
+        $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'permission_group_id' => $signGroup->id, 'name' => 'Checker Bob']);
+        $leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'permission_group_id' => $signGroup->id, 'name' => 'Leader Alice']);
+        $qualityUser = User::factory()->create(['role_id' => $qualityRole->id, 'permission_group_id' => $signGroup->id, 'name' => 'QC Charlie']);
+        $supervisorUser = User::factory()->create(['role_id' => $supervisorRole->id, 'permission_group_id' => $signGroup->id, 'name' => 'Supervisor Dave']);
+        $maintenanceUser = User::factory()->create(['role_id' => $maintenanceRole->id, 'permission_group_id' => $signGroup->id, 'name' => 'Maint Mike']);
 
         // First piece for PQC check
         FirstPieceInspection::create([
@@ -829,9 +833,10 @@ class SecondProcessReportTest extends TestCase
     public function test_configurable_sign_mapping_can_be_customized_via_config(): void
     {
         $customRole = Role::firstOrCreate(['name' => 'SPECIAL_AUDITOR']);
-        $customRole->givePermission('second-process-reports.view');
-        $customRole->givePermission('second-process-reports.sign');
-        $customUser = User::factory()->create(['role_id' => $customRole->id, 'name' => 'Auditor Eve']);
+        $customGroup = PermissionGroup::create(['name' => 'Custom Auditor Group']);
+        $customGroup->givePermission('second-process-reports.view');
+        $customGroup->givePermission('second-process-reports.sign');
+        $customUser = User::factory()->create(['role_id' => $customRole->id, 'permission_group_id' => $customGroup->id, 'name' => 'Auditor Eve']);
 
         $report = SecondProcessReport::create([
             'date' => '2026-07-07',
@@ -866,7 +871,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_search_items_returns_project_code_and_customer(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $cust = \App\Models\MasterCustomerDelivery::create([
             'customer_code' => 'CUST-TEST-01',
@@ -902,7 +907,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_search_customers_returns_master_customer(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $jktBranch = Branch::firstOrCreate(
             ['code' => 'JKT'],
@@ -961,7 +966,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_store_freeform_materials_for_painting_process(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => '2026-08-03',
@@ -1019,7 +1024,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_legacy_report_stores_null_when_schedule_is_empty_or_all_blank()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
 
         $payload = [
             'date' => now()->toDateString(),
@@ -1040,7 +1045,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_legacy_report_stores_trimmed_array_when_valid_schedule_items_provided()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
 
         $payload = [
             'date' => now()->toDateString(),
@@ -1062,7 +1067,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_legacy_report_does_not_save_untouched_material_presets()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
 
         $payload = [
             'date' => now()->toDateString(),
@@ -1087,7 +1092,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_legacy_report_validates_output_destination_in_list()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
 
         // Invalid output destination fails
         $failResponse = $this->actingAs($user)->post(route('second-process-reports.store'), [
@@ -1118,7 +1123,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_show_legacy_report_renders_material_empty_states_when_no_materials_recorded()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
 
         $report = SecondProcessReport::create([
             'date' => now()->toDateString(),
@@ -1137,7 +1142,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_legacy_report_omits_empty_trouble_records()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
         $this->actingAs($user);
 
         FirstPieceInspection::create([
@@ -1182,7 +1187,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_legacy_report_persists_populated_troubles_with_auto_generated_loss_time()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
         $this->actingAs($user);
 
         FirstPieceInspection::create([
@@ -1251,7 +1256,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_legacy_report_with_problem_approach_repeater()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
         $this->actingAs($user);
 
         FirstPieceInspection::create([
@@ -1334,7 +1339,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_part_materials_breakdown_automatically_calculates_jml_input_wip_and_repairan()
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1398,7 +1403,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_item_paint_materials_ignored_when_process_prod_is_not_painting()
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1444,7 +1449,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_item_paint_materials_allowed_when_process_prod_is_repair()
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1490,7 +1495,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_edit_form_view_renders_paint_materials_enabled_for_repair_process()
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $report = SecondProcessReport::create([
@@ -1509,7 +1514,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_cleans_empty_material_rows_and_does_not_fail_validation()
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1550,7 +1555,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_cleans_empty_trouble_rows_and_does_not_fail_validation()
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1581,7 +1586,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_store_validates_materials_with_missing_name_when_other_fields_are_filled()
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1607,7 +1612,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_create_form_view_renders_error_banner_and_tab_badges_when_validation_fails()
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         // Attempting store with missing part_number
@@ -1630,7 +1635,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_report_fails_when_ng_greater_than_zero_without_remark(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1659,7 +1664,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_report_fails_when_remark_quantity_mismatches_total_ng(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1688,7 +1693,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_report_succeeds_and_normalizes_to_uppercase_when_remarks_match(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1727,7 +1732,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_draft_report_can_be_saved_with_partial_or_missing_ng_remarks(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -1760,7 +1765,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_search_items_returns_na_when_customer_relationship_is_missing(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         MasterListItem::create([
             'item_code' => 'PART-DISCONNECTED-01',
@@ -1786,7 +1791,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_save_report_auto_converts_customer_code_to_customer_name(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -1809,7 +1814,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_save_report_rejects_unregistered_customer(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -1830,7 +1835,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_save_report_accepts_na_and_variants(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         // Variant 1: lowercase n/a
         $payload1 = [
@@ -1873,7 +1878,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_report_fails_when_total_input_less_than_total_output(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -1900,7 +1905,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_report_fails_when_remaining_input_exists_without_remark(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -1928,7 +1933,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_report_succeeds_when_remaining_input_has_valid_remark(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -1960,7 +1965,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_report_succeeds_when_input_equals_output_without_sisa_remark(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -1991,7 +1996,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_saving_draft_allowed_when_input_less_than_output_or_missing_remark(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -2021,7 +2026,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_report_includes_scrap_ng_lebur_in_output_accumulation(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -2071,12 +2076,15 @@ class SecondProcessReportTest extends TestCase
         $checkerRole = Role::firstOrCreate(['name' => 'CHECKER']);
         $supervisorRole = Role::firstOrCreate(['name' => 'SUPERVISOR']);
 
-        $checkerRole->givePermission('second-process-reports.view');
-        $supervisorRole->givePermission('second-process-reports.view');
-        $supervisorRole->givePermission('second-process-reports.delete');
+        $checkerGroup = PermissionGroup::create(['name' => 'SP View Only Delete Test']);
+        $checkerGroup->givePermission('second-process-reports.view');
 
-        $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'name' => 'Checker Bob']);
-        $supervisorUser = User::factory()->create(['role_id' => $supervisorRole->id, 'name' => 'Supervisor Dave']);
+        $supervisorGroup = PermissionGroup::create(['name' => 'SP Delete Test']);
+        $supervisorGroup->givePermission('second-process-reports.view');
+        $supervisorGroup->givePermission('second-process-reports.delete');
+
+        $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'permission_group_id' => $checkerGroup->id, 'name' => 'Checker Bob']);
+        $supervisorUser = User::factory()->create(['role_id' => $supervisorRole->id, 'permission_group_id' => $supervisorGroup->id, 'name' => 'Supervisor Dave']);
 
         $report = SecondProcessReport::create([
             'date' => '2026-07-07',
@@ -2109,12 +2117,15 @@ class SecondProcessReportTest extends TestCase
         $checkerRole = Role::firstOrCreate(['name' => 'CHECKER']);
         $leaderRole = Role::firstOrCreate(['name' => 'LEADER']);
 
-        $checkerRole->givePermission('second-process-reports.view');
-        $leaderRole->givePermission('second-process-reports.view');
-        $leaderRole->givePermission('second-process-reports.reject');
+        $checkerGroup = PermissionGroup::create(['name' => 'SP View Only Reject Test']);
+        $checkerGroup->givePermission('second-process-reports.view');
 
-        $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'name' => 'Checker Bob']);
-        $leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'name' => 'Leader Alice']);
+        $leaderGroup = PermissionGroup::create(['name' => 'SP Reject Test']);
+        $leaderGroup->givePermission('second-process-reports.view');
+        $leaderGroup->givePermission('second-process-reports.reject');
+
+        $checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'permission_group_id' => $checkerGroup->id, 'name' => 'Checker Bob']);
+        $leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'permission_group_id' => $leaderGroup->id, 'name' => 'Leader Alice']);
 
         $report = SecondProcessReport::create([
             'date' => '2026-07-07',
@@ -2153,11 +2164,12 @@ class SecondProcessReportTest extends TestCase
     public function test_edit_and_update_are_restricted_to_authorized_users_or_creator(): void
     {
         $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
-        $operatorRole->givePermission('second-process-reports.view');
-        $operatorRole->givePermission('second-process-reports.update');
+        $editGroup = PermissionGroup::create(['name' => 'SP Edit Test']);
+        $editGroup->givePermission('second-process-reports.view');
+        $editGroup->givePermission('second-process-reports.update');
 
-        $creatorUser = User::factory()->create(['role_id' => $operatorRole->id, 'name' => 'Operator John']);
-        $otherUser = User::factory()->create(['role_id' => $operatorRole->id, 'name' => 'Operator Mike']);
+        $creatorUser = User::factory()->create(['role_id' => $operatorRole->id, 'permission_group_id' => $editGroup->id, 'name' => 'Operator John']);
+        $otherUser = User::factory()->create(['role_id' => $operatorRole->id, 'permission_group_id' => $editGroup->id, 'name' => 'Operator Mike']);
 
         $report = SecondProcessReport::create([
             'date' => '2026-07-07',
@@ -2187,7 +2199,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_search_items_supports_part_number_and_part_name_modes(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         MasterListItem::create([
             'item_code' => 'PN-ALPHA-999',
@@ -2245,7 +2257,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_create_form_renders_part_number_and_part_name_searchable_dropdowns(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $response = $this->actingAs($user)->get(route('second-process-reports.create'));
         $response->assertOk();
@@ -2260,7 +2272,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_submitting_painting_process_report_fails_when_target_per_hour_is_missing_or_zero(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         foreach (['Painting', 'Painting Basecoat', 'Painting Topcoat'] as $process) {
@@ -2285,7 +2297,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_saving_draft_allows_painting_process_without_target_per_hour(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -2313,7 +2325,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_paint_materials_restricted_to_paint_hardener_and_thinner(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         // Invalid item name for paint
@@ -2391,7 +2403,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_part_materials_restricted_to_wip_and_repairan_batches(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         // Invalid part name
@@ -2448,7 +2460,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_submitting_report_succeeds_with_ng_category_assignment_without_manual_remark(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -2491,15 +2503,14 @@ class SecondProcessReportTest extends TestCase
     public function test_leader_can_edit_and_update_submitted_report_via_edit_form(): void
     {
         $leaderRole = Role::firstOrCreate(['name' => 'LEADER']);
-        $leaderRole->givePermission('second-process-reports.view');
-        $leaderRole->givePermission('second-process-reports.update');
-
         $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
-        $operatorRole->givePermission('second-process-reports.view');
-        $operatorRole->givePermission('second-process-reports.update');
 
-        $leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'name' => 'Leader Budi']);
-        $operatorUser = User::factory()->create(['role_id' => $operatorRole->id, 'name' => 'Operator Joko']);
+        $editGroup = PermissionGroup::create(['name' => 'SP Leader Edit Test']);
+        $editGroup->givePermission('second-process-reports.view');
+        $editGroup->givePermission('second-process-reports.update');
+
+        $leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'permission_group_id' => $editGroup->id, 'name' => 'Leader Budi']);
+        $operatorUser = User::factory()->create(['role_id' => $operatorRole->id, 'permission_group_id' => $editGroup->id, 'name' => 'Operator Joko']);
 
         $report = SecondProcessReport::create([
             'date' => now()->format('Y-m-d'),
@@ -2557,7 +2568,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_untouched_paint_material_presets_are_skipped_on_save(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -2587,7 +2598,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_partially_filled_paint_presets_only_save_filled_items(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $payload = [
             'date' => now()->format('Y-m-d'),
@@ -2620,7 +2631,7 @@ class SecondProcessReportTest extends TestCase
      */
     public function test_can_add_paint_materials_beyond_initial_list_and_form_renders_defaults(): void
     {
-        $user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $user = User::factory()->create(['role_id' => $this->adminRole->id, 'is_superuser' => true]);
 
         $responseView = $this->actingAs($user)->get(route('second-process-reports.create'));
         $responseView->assertOk();
@@ -2668,7 +2679,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_create_form_renders_empty_initial_ng_columns_and_reusable_ng_pills(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
         $this->actingAs($user);
 
         // Create an existing report with custom NG to test historical NG retrieval
@@ -2716,7 +2727,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_trouble_with_zero_minutes_fails_validation(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [
@@ -2744,7 +2755,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_trouble_with_missing_fields_fails_validation(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
         $this->actingAs($user);
 
         // Missing masalah
@@ -2794,7 +2805,7 @@ class SecondProcessReportTest extends TestCase
 
     public function test_submitting_trouble_with_valid_data_succeeds(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['is_superuser' => true]);
         $this->actingAs($user);
 
         $payload = [

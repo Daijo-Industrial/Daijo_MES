@@ -97,7 +97,7 @@ class PermissionManager extends Component
 
     public function render()
     {
-        $query = Permission::withCount('roles');
+        $query = Permission::withCount('permissionGroups');
 
         if (! empty(trim($this->search))) {
             $term = '%' . trim($this->search) . '%';

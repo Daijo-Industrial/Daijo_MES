@@ -127,8 +127,9 @@ class SecondProcessReportSyncBridgeTest extends TestCase
     {
         $policy = new SecondProcessReportPolicy;
 
-        $admin = $this->createMockUser('ADMIN', ['second-process-reports']);
-        $leader = $this->createMockUser('LEADER', ['second-process-reports']);
+        $superuser = $this->createMockUser('SUPER-ADMIN', []);
+        $superuser->is_superuser = true;
+        $leader = $this->createMockUser('LEADER', ['second-process-reports.update']);
         $unauthorized = $this->createMockUser('OPERATOR', []);
 
         $syncedReport = new SecondProcessReport([
@@ -143,8 +144,8 @@ class SecondProcessReportSyncBridgeTest extends TestCase
         ]);
         $manualDraftReport->id = 102;
 
-        // Synced report: Admin can edit, Leader is denied
-        $this->assertTrue($policy->update($admin, $syncedReport)->allowed());
+        // Synced report: Superuser can edit, Leader is denied
+        $this->assertTrue($policy->update($superuser, $syncedReport)->allowed());
         $this->assertTrue($policy->update($leader, $syncedReport)->denied());
         $this->assertStringContainsString('Sesi Tablet Digital', $policy->update($leader, $syncedReport)->message());
 

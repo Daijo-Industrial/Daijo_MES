@@ -76,7 +76,7 @@ class Index extends Component
 
     public function openAddModal()
     {
-        if (! auth()->user()?->hasRole('SUPER-ADMIN')) {
+        if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Aksi ini hanya dapat dilakukan oleh Super-Admin.');
         }
 
@@ -87,7 +87,7 @@ class Index extends Component
 
     public function openEditModal($id)
     {
-        if (! auth()->user()?->hasRole('SUPER-ADMIN')) {
+        if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Aksi ini hanya dapat dilakukan oleh Super-Admin.');
         }
 
@@ -128,7 +128,7 @@ class Index extends Component
 
     public function saveMould()
     {
-        if (! auth()->user()?->hasRole('SUPER-ADMIN')) {
+        if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Kelola data master mould hanya dapat dilakukan oleh Super-Admin.');
         }
 
@@ -154,7 +154,7 @@ class Index extends Component
 
     public function deleteMould($id)
     {
-        if (! auth()->user()?->hasRole('SUPER-ADMIN')) {
+        if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Hapus mould hanya dapat dilakukan oleh Super-Admin.');
         }
 
@@ -165,7 +165,7 @@ class Index extends Component
 
     public function openUploadModal()
     {
-        if (! auth()->user()?->hasRole('SUPER-ADMIN')) {
+        if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Aksi ini hanya dapat dilakukan oleh Super-Admin.');
         }
 
@@ -181,7 +181,7 @@ class Index extends Component
 
     public function uploadExcel()
     {
-        if (! auth()->user()?->hasRole('SUPER-ADMIN')) {
+        if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Upload Excel hanya dapat dilakukan oleh Super-Admin.');
         }
 

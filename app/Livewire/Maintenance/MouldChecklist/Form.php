@@ -150,7 +150,7 @@ class Form extends Component
             $checklist = MouldChecklist::with('details')->findOrFail($id);
 
             // Guard: Only DRAFT or REJECTED can be edited
-            if ($checklist->status !== 'DRAFT' && $checklist->status !== 'REJECTED' && ! (auth()->user()?->hasRole('SUPER-ADMIN') || auth()->user()?->hasRole('ADMIN'))) {
+            if ($checklist->status !== 'DRAFT' && $checklist->status !== 'REJECTED' && ! auth()->user()?->isSuperuser()) {
                 session()->flash('error', 'Dokumen berstatus ' . $checklist->status . ' tidak dapat diedit.');
 
                 return redirect()->route('mould-checklist.show', $checklist->id);
@@ -479,7 +479,7 @@ class Form extends Component
 
             if ($this->checklistId) {
                 $existing = MouldChecklist::find($this->checklistId);
-                if ($existing && ! in_array($existing->status, ['DRAFT', 'REJECTED']) && ! ($user?->hasRole('SUPER-ADMIN') || $user?->hasRole('ADMIN'))) {
+                if ($existing && ! in_array($existing->status, ['DRAFT', 'REJECTED']) && ! $user?->isSuperuser()) {
                     throw new \RuntimeException("Dokumen sudah berstatus {$existing->status} dan tidak dapat diubah lagi.");
                 }
             }

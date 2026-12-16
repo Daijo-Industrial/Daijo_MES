@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Permission;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\SpWorkOrder;
 use App\Models\User;
@@ -50,10 +51,13 @@ class SpWorkOrderPermissionTest extends TestCase
             )->id,
         ];
 
+        $authGroup = PermissionGroup::create(['name' => 'WO Full Access']);
+        $authGroup->syncPermissions($perms);
+
         $authRole = Role::firstOrCreate(['name' => 'LEADER']);
-        $authRole->permissions()->syncWithoutDetaching($perms);
         $this->authorizedUser = User::factory()->create([
             'role_id' => $authRole->id,
+            'permission_group_id' => $authGroup->id,
             'branch_id' => null,
         ]);
 
@@ -63,10 +67,11 @@ class SpWorkOrderPermissionTest extends TestCase
             'branch_id' => null,
         ]);
 
-        $adminRole = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
+        $adminRole = Role::firstOrCreate(['name' => 'LEADER']);
         $this->superAdmin = User::factory()->create([
             'role_id' => $adminRole->id,
             'branch_id' => null,
+            'is_superuser' => true,
         ]);
     }
 
@@ -78,10 +83,11 @@ class SpWorkOrderPermissionTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('error');
 
-        $viewOnlyRole = Role::firstOrCreate(['name' => 'VIEWER']);
-        $viewOnlyRole->givePermission('second-process-work-orders.view');
+        $viewOnlyGroup = PermissionGroup::create(['name' => 'WO View Only']);
+        $viewOnlyGroup->givePermission('second-process-work-orders.view');
         $viewOnlyUser = User::factory()->create([
-            'role_id' => $viewOnlyRole->id,
+            'role_id' => $this->unauthorizedUser->role_id,
+            'permission_group_id' => $viewOnlyGroup->id,
             'branch_id' => null,
         ]);
 

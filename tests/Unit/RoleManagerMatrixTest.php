@@ -2,7 +2,9 @@
 
 namespace Tests\Unit;
 
-use App\Livewire\Admin\RoleManager;
+use App\Livewire\Admin\PermissionGroupManager;
+use App\Models\Permission;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -10,15 +12,15 @@ use Tests\TestCase;
 
 class RoleManagerMatrixTest extends TestCase
 {
-    public function test_role_manager_view_mode_toggle_and_initialization()
+    public function test_permission_group_manager_view_mode_toggle_and_initialization()
     {
-        // Mock authorized user and gate
         $user = new User;
         $user->id = 1;
+        $user->is_superuser = true;
         $this->actingAs($user);
         Gate::define('manage-users-roles', fn () => true);
 
-        $component = new RoleManager;
+        $component = new PermissionGroupManager;
         $this->assertEquals('table', $component->viewMode);
 
         $component->setViewMode('matrix');
@@ -27,54 +29,51 @@ class RoleManagerMatrixTest extends TestCase
         $component->setViewMode('table');
         $this->assertEquals('table', $component->viewMode);
 
-        // Invalid mode fallback to table
         $component->setViewMode('invalid_mode');
         $this->assertEquals('table', $component->viewMode);
 
-        // Mount with initial matrix mode
-        $matrixComponent = new RoleManager;
+        $matrixComponent = new PermissionGroupManager;
         $matrixComponent->mount('matrix');
         $this->assertEquals('matrix', $matrixComponent->viewMode);
     }
 
-    public function test_super_admin_role_cannot_be_modified_in_matrix()
+    public function test_superuser_flag_bypasses_permission_group_and_signing()
     {
-        Gate::before(fn () => true);
+        $superuser = new User(['is_superuser' => true]);
+        $regularUser = new User(['is_superuser' => false]);
 
-        $superAdminRole = new Role;
-        $superAdminRole->id = 1;
-        $superAdminRole->name = 'SUPER-ADMIN';
+        $this->assertTrue($superuser->isSuperuser());
+        $this->assertTrue($superuser->hasPermission('second-process-reports.view'));
+        $this->assertTrue($superuser->hasPermission('any-custom-permission'));
+        $this->assertTrue($superuser->canSign('second_process', 'checker'));
 
-        $this->assertTrue($superAdminRole->isProtected());
-        $this->assertTrue($superAdminRole->defaultPermissionFallback('second-process-reports'));
-        $this->assertTrue($superAdminRole->defaultPermissionFallback('manage-users-roles'));
+        $this->assertFalse($regularUser->isSuperuser());
+        $this->assertFalse($regularUser->hasPermission('second-process-reports.view'));
+        $this->assertFalse($regularUser->canSign('second_process', 'checker'));
     }
 
-    public function test_standardized_roles_matrix_state_evaluation()
+    public function test_permission_group_grants_permissions_independent_of_role()
     {
-        $checker = new Role(['name' => 'CHECKER']);
-        $leader = new Role(['name' => 'LEADER']);
-        $quality = new Role(['name' => 'QUALITY']);
-        $superAdmin = new Role(['name' => 'SUPER-ADMIN']);
+        $group = new PermissionGroup(['name' => 'SP Reports Viewer', 'is_active' => true]);
+        $perm1 = new Permission(['name' => 'second-process-reports.view']);
+        $perm2 = new Permission(['name' => 'second-process-dashboard']);
+        $group->setRelation('permissions', collect([$perm1, $perm2]));
 
-        // Checker has reports & dashboard, not work-orders
-        $this->assertTrue($checker->hasPermission('second-process-reports'));
-        $this->assertTrue($checker->hasPermission('second-process-dashboard'));
-        $this->assertFalse($checker->hasPermission('second-process-work-orders'));
+        $checkerRole = new Role(['name' => 'CHECKER']);
 
-        // Leader has work-orders, reports, approvals, dashboard
-        $this->assertTrue($leader->hasPermission('second-process-reports'));
-        $this->assertTrue($leader->hasPermission('second-process-work-orders'));
-        $this->assertTrue($leader->hasPermission('second-process-approvals'));
+        $user = new User(['is_superuser' => false]);
+        $user->setRelation('role', $checkerRole);
+        $user->setRelation('permissionGroup', $group);
 
-        // Quality has first-piece & ipqc
-        $this->assertTrue($quality->hasPermission('second-process-first-piece'));
-        $this->assertTrue($quality->hasPermission('second-process-ipqc'));
+        // Access comes from PermissionGroup
+        $this->assertTrue($user->hasPermission('second-process-reports.view'));
+        $this->assertTrue($user->hasPermission('second-process-dashboard'));
+        $this->assertFalse($user->hasPermission('second-process-reports.create'));
+        $this->assertFalse($user->hasPermission('second-process-work-orders.view'));
 
-        // Super-admin has all permissions
-        $this->assertTrue($superAdmin->hasPermission('second-process-reports'));
-        $this->assertTrue($superAdmin->hasPermission('manage-users-roles'));
-        $this->assertTrue($superAdmin->hasPermission('any-custom-permission'));
+        // Signing eligibility comes from Role
+        $this->assertTrue($user->canSign('second_process', 'checker'));
+        $this->assertFalse($user->canSign('second_process', 'leader'));
     }
 
     public function test_role_manager_blade_view_has_single_root_element()
@@ -82,28 +81,13 @@ class RoleManagerMatrixTest extends TestCase
         $roles = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 10);
         $viewData = [
             'errors' => new \Illuminate\Support\ViewErrorBag,
-            'viewMode' => 'table',
             'search' => '',
             'name' => '',
             'editingRoleId' => null,
             'editingRoleName' => '',
-            'permissionSearch' => '',
-            'matrixSearch' => '',
-            'matrixGroupFilter' => '',
-            'selectedPermissions' => [],
-            'managingPermissionsRoleName' => 'TEST',
-            'managingPermissionsRoleIsProtected' => false,
             'roles' => $roles,
-            'groupedPermissions' => collect(),
-            'totalAvailablePermissionsCount' => 0,
-            'matrixRoles' => collect(),
-            'matrixGroupedPermissions' => collect(),
-            'matrixState' => [],
-            'rolePermissionCounts' => [],
-            'availableGroups' => [],
         ];
 
-        // 1. Table View Root Count
         $html = view('livewire.admin.role-manager', $viewData)->render();
         $dom = new \DOMDocument;
         @$dom->loadHTML($html);
@@ -114,11 +98,51 @@ class RoleManagerMatrixTest extends TestCase
                 $tableRoots++;
             }
         }
-        $this->assertEquals(1, $tableRoots, 'Table mode must have exactly 1 root element');
+        $this->assertEquals(1, $tableRoots, 'RoleManager view must have exactly 1 root element');
+    }
 
-        // 2. Matrix View Root Count
+    public function test_permission_group_manager_blade_view_has_single_root_element()
+    {
+        $groups = new \Illuminate\Pagination\LengthAwarePaginator([], 0, 10);
+        $viewData = [
+            'errors' => new \Illuminate\Support\ViewErrorBag,
+            'viewMode' => 'table',
+            'search' => '',
+            'name' => '',
+            'description' => '',
+            'editingGroupId' => null,
+            'editingGroupName' => '',
+            'editingGroupDescription' => '',
+            'permissionSearch' => '',
+            'matrixSearch' => '',
+            'matrixGroupFilter' => '',
+            'selectedPermissions' => [],
+            'newGroupPermissions' => [],
+            'managingGroupName' => 'TEST',
+            'groups' => $groups,
+            'groupedPermissions' => collect(),
+            'allGroupedPermissions' => collect(),
+            'totalPermissionsCount' => 0,
+            'allGroups' => collect(),
+            'allGroupsList' => collect(),
+            'matrixGroupedPermissions' => collect(),
+            'matrixState' => [],
+        ];
+
+        $html = view('livewire.admin.permission-group-manager', $viewData)->render();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML($html);
+        $body = $dom->getElementsByTagName('body')->item(0);
+        $tableRoots = 0;
+        foreach ($body->childNodes as $child) {
+            if ($child->nodeType === XML_ELEMENT_NODE && $child->tagName !== 'script') {
+                $tableRoots++;
+            }
+        }
+        $this->assertEquals(1, $tableRoots, 'PermissionGroupManager table mode must have exactly 1 root element');
+
         $viewData['viewMode'] = 'matrix';
-        $html2 = view('livewire.admin.role-manager', $viewData)->render();
+        $html2 = view('livewire.admin.permission-group-manager', $viewData)->render();
         $dom2 = new \DOMDocument;
         @$dom2->loadHTML($html2);
         $body2 = $dom2->getElementsByTagName('body')->item(0);
@@ -128,7 +152,7 @@ class RoleManagerMatrixTest extends TestCase
                 $matrixRoots++;
             }
         }
-        $this->assertEquals(1, $matrixRoots, 'Matrix mode must have exactly 1 root element');
+        $this->assertEquals(1, $matrixRoots, 'PermissionGroupManager matrix mode must have exactly 1 root element');
     }
 
     public function test_user_role_manager_blade_view_has_single_root_element()
@@ -143,6 +167,7 @@ class RoleManagerMatrixTest extends TestCase
             'email' => '',
             'password' => '',
             'role_id' => '',
+            'permission_group_id' => null,
             'branch_id' => null,
             'zone_id' => null,
             'selectedUserId' => null,
@@ -150,6 +175,7 @@ class RoleManagerMatrixTest extends TestCase
             'newPassword' => '',
             'users' => $users,
             'roles' => collect(),
+            'permissionGroups' => collect(),
             'branches' => collect(),
             'zones' => collect(),
         ];

@@ -20,7 +20,10 @@ class FirstPieceInspectionTest extends TestCase
     {
         parent::setUp();
         $this->adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
-        $this->user = User::factory()->create(['role_id' => $this->adminRole->id]);
+        $this->user = User::factory()->create([
+            'role_id' => $this->adminRole->id,
+            'is_superuser' => true,
+        ]);
     }
 
     public function test_first_piece_index_requires_authentication(): void

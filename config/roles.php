@@ -2,8 +2,6 @@
 
 return [
     'hierarchy' => [
-        'SUPER-ADMIN' => ['SUPER-ADMIN', 'ADMIN', 'WORKSHOP', 'WAREHOUSE', 'OPERATOR', 'PE', 'STORE', 'PPIC', 'MAINTENANCE', 'MOULD-MAINTENANCE-LEADER', 'ASSEMBLYPROCESS', 'BUSINESS', 'PRODUCTION', 'QUALITY', 'CHECKER', 'LEADER', 'SUPERVISOR'],
-        'ADMIN' => ['ADMIN', 'WORKSHOP', 'WAREHOUSE', 'OPERATOR', 'PE', 'STORE', 'PPIC', 'MAINTENANCE', 'MOULD-MAINTENANCE-LEADER', 'ASSEMBLYPROCESS', 'BUSINESS', 'PRODUCTION', 'QUALITY', 'CHECKER', 'LEADER', 'SUPERVISOR'],
         'WORKSHOP' => ['WORKSHOP'],
         'WAREHOUSE' => ['WAREHOUSE'],
         'OPERATOR' => ['OPERATOR'],
@@ -35,24 +33,24 @@ return [
     |   - 'pqc': Quality control lane inspector (optional)
     |   - 'acknowledged': Production supervisor / section head
     |
-    | Note: 'SUPER-ADMIN' and 'ADMIN' always possess universal signing permission.
+    | Note: Superusers (users.is_superuser = true) always possess universal signing permission.
     |
     */
     'signature_mapping' => [
         'second_process' => [
-            'checker' => ['CHECKER', 'ADMIN', 'SUPER-ADMIN'],
-            'leader' => ['LEADER', 'ADMIN', 'SUPER-ADMIN'],
-            'pqc' => ['QUALITY', 'ADMIN', 'SUPER-ADMIN'],
-            'acknowledged' => ['SUPERVISOR', 'ADMIN', 'SUPER-ADMIN'],
+            'checker' => ['CHECKER'],
+            'leader' => ['LEADER'],
+            'pqc' => ['QUALITY'],
+            'acknowledged' => ['SUPERVISOR'],
         ],
         'first_piece' => [
-            'prepared' => ['OPERATOR', 'CHECKER', 'ADMIN', 'SUPER-ADMIN'],
-            'checked' => ['QUALITY', 'ADMIN', 'SUPER-ADMIN'],
-            'approved' => ['QUALITY', 'LEADER', 'ADMIN', 'SUPER-ADMIN'],
+            'prepared' => ['OPERATOR', 'CHECKER'],
+            'checked' => ['QUALITY'],
+            'approved' => ['QUALITY', 'LEADER'],
         ],
         'mould_checklist' => [
-            'issued_by' => ['MOULD-MAINTENANCE-LEADER', 'MAINTENANCE', 'WORKSHOP', 'OPERATOR', 'ADMIN', 'SUPER-ADMIN'],
-            'checked_by' => ['MOULD-MAINTENANCE-LEADER', 'LEADER', 'SUPERVISOR', 'ADMIN', 'SUPER-ADMIN'],
+            'issued_by' => ['MOULD-MAINTENANCE-LEADER', 'MAINTENANCE', 'WORKSHOP', 'OPERATOR'],
+            'checked_by' => ['MOULD-MAINTENANCE-LEADER', 'LEADER', 'SUPERVISOR'],
         ],
     ],
 ];

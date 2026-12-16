@@ -29,7 +29,7 @@ class AuthServiceProvider extends ServiceProvider
         $this->registerPolicies();
 
         Gate::before(function ($user, $ability) {
-            if ($user->hasRole('SUPER-ADMIN')) {
+            if ($user->isSuperuser()) {
                 return true;
             }
 
@@ -39,11 +39,11 @@ class AuthServiceProvider extends ServiceProvider
         });
 
         Gate::define('manage-users-roles', function ($user) {
-            return $user->hasPermission('manage-users-roles') || $user->hasRoleAccess('SUPER-ADMIN');
+            return $user->hasPermission('manage-users-roles') || $user->isSuperuser();
         });
 
         Gate::define('manage-branches-departments', function ($user) {
-            return $user->hasPermission('manage-branches-departments') || $user->hasRoleAccess('SUPER-ADMIN');
+            return $user->hasPermission('manage-branches-departments') || $user->isSuperuser();
         });
 
         Gate::define('view-admin-links', function ($user) {

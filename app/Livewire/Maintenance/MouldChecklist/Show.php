@@ -102,7 +102,7 @@ class Show extends Component
         $checklist = $this->checklist;
 
         $user = auth()->user();
-        $canDelete = $user && ($user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN') || $checklist->status === 'DRAFT');
+        $canDelete = $user && ($user->isSuperuser() || $checklist->status === 'DRAFT');
 
         if (! $canDelete) {
             session()->flash('error', 'Hanya dokumen berstatus DRAFT atau Admin yang dapat dihapus.');

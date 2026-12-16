@@ -35,7 +35,7 @@
                 </svg>
                 <span x-text="showKpi ? 'Sembunyikan KPI' : 'KPI Summary'"></span>
             </button>
-            @if (auth()->user()?->hasRole('SUPER-ADMIN'))
+            @if (auth()->user()?->isSuperuser())
                 <button wire:click="exportExcel"
                     class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -160,8 +160,8 @@
                             customer: {{ json_encode($c->customer) }},
                             date: {{ json_encode($c->check_date ? $c->check_date->translatedFormat('d M Y') : '-') }},
                             status: {{ json_encode($c->status) }},
-                            canEdit: {{ ($c->status === 'DRAFT' || $c->status === 'REJECTED' || auth()->user()?->hasRole('SUPER-ADMIN') || auth()->user()?->hasRole('ADMIN')) ? 'true' : 'false' }},
-                            canDelete: {{ ($c->status === 'DRAFT' || auth()->user()?->hasRole('SUPER-ADMIN') || auth()->user()?->hasRole('ADMIN')) ? 'true' : 'false' }},
+                            canEdit: {{ ($c->status === 'DRAFT' || $c->status === 'REJECTED' || auth()->user()?->isSuperuser()) ? 'true' : 'false' }},
+                            canDelete: {{ ($c->status === 'DRAFT' || auth()->user()?->isSuperuser()) ? 'true' : 'false' }},
                             showUrl: {{ json_encode(route('mould-checklist.show', $c->id)) }},
                             editUrl: {{ json_encode(route('mould-checklist.edit', $c->id)) }}
                         });
@@ -470,7 +470,7 @@
                                         <span>Detail</span>
                                     </a>
 
-                                    @if ($c->status === 'DRAFT' || $c->status === 'REJECTED' || auth()->user()?->hasRole('SUPER-ADMIN') || auth()->user()?->hasRole('ADMIN'))
+                                    @if ($c->status === 'DRAFT' || $c->status === 'REJECTED' || auth()->user()?->isSuperuser())
                                         <a href="{{ route('mould-checklist.edit', $c->id) }}" wire:navigate
                                             class="p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors shrink-0" title="Edit Checklist">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -479,7 +479,7 @@
                                         </a>
                                     @endif
 
-                                    @if ($c->status === 'DRAFT' || auth()->user()?->hasRole('SUPER-ADMIN') || auth()->user()?->hasRole('ADMIN'))
+                                    @if ($c->status === 'DRAFT' || auth()->user()?->isSuperuser())
                                         <button wire:click="deleteChecklist({{ $c->id }})"
                                             wire:confirm="Apakah Anda yakin ingin menghapus check sheet #{{ $c->id }} ini?"
                                             class="p-1 text-rose-500 hover:bg-rose-50 hover:text-rose-700 rounded-lg transition-colors shrink-0" title="Hapus">

@@ -2593,7 +2593,7 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
-        $isAdmin = $user->hasRole('ADMIN') || $user->hasRole('SUPER-ADMIN') || $user->can('view-production-links');
+        $isAdmin = $user->isSuperuser() || $user->can('view-production-links');
 
         if (! $user->hasRole('OPERATOR') && ! $isAdmin) {
             return redirect()->back()->with('error', 'Akses ditolak: hanya operator atau admin yang bisa membuka halaman ini.');
@@ -2943,7 +2943,7 @@ class DashboardController extends Controller
     public function updateItemCode(Request $request, $id)
     {
         $user = auth()->user();
-        $isAdmin = $user->hasRole('ADMIN') || $user->hasRole('SUPER-ADMIN') || $user->can('view-production-links');
+        $isAdmin = $user->isSuperuser() || $user->can('view-production-links');
 
         if (! $user->hasRole('OPERATOR') && ! $isAdmin) {
             if ($request->ajax()) {
