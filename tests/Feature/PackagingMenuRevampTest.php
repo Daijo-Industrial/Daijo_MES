@@ -111,9 +111,17 @@ class PackagingMenuRevampTest extends TestCase
         $this->actingAs($this->user)->get(route('barcodeindex'))
             ->assertViewHas('recentLabels', fn ($labels) => $labels->count() === 50 && ! $labels->contains($target));
 
+        $this->get(route('barcodeindex', ['reprint_part_no' => 'BOX-NEW']))
+            ->assertOk()
+            ->assertViewHas('recentLabels', fn ($labels) => $labels->total() === 51 && $labels->count() === 50);
+
+        $this->get(route('barcodeindex', ['reprint_part_no' => 'BOX-NEW', 'page' => 2]))
+            ->assertOk()
+            ->assertViewHas('recentLabels', fn ($labels) => $labels->count() === 1 && (int) $labels->first()->label === 1);
+
         $this->get(route('barcodeindex', ['reprint_part_no' => 'BOX-OLD', 'reprint_label' => 7]))
             ->assertOk()
-            ->assertViewHas('recentLabels', fn ($labels) => $labels->modelKeys() === [$target->id]);
+            ->assertViewHas('recentLabels', fn ($labels) => $labels->getCollection()->modelKeys() === [$target->id]);
 
         $this->post(route('barcode.reprint'), ['ids' => [$target->id], 'format' => 'zebra30x20'])
             ->assertOk()
