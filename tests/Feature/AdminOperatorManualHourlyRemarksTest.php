@@ -806,6 +806,7 @@ class AdminOperatorManualHourlyRemarksTest extends TestCase
 
         $response = $this->put(route('adminoperator.dailyitemcodes.update-item-code', $daily->id), [
             'item_code' => 'ITEM-NEW-02',
+            'shift' => 3,
             'sync_cycle_time' => 1,
         ]);
 
@@ -814,6 +815,10 @@ class AdminOperatorManualHourlyRemarksTest extends TestCase
 
         $daily->refresh();
         $this->assertEquals('ITEM-NEW-02', $daily->item_code);
+        $this->assertEquals(3, $daily->shift);
+        $this->assertSame('23:30:00', $daily->start_time);
+        $this->assertSame('07:30:00', $daily->end_time);
+        $this->assertSame(Carbon::parse($daily->start_date)->addDay()->toDateString(), (string) $daily->end_date);
         $this->assertEquals(40.0, (float) $daily->temporal_cycle_time);
         $this->assertEquals(2, $daily->temporal_cavity);
 
