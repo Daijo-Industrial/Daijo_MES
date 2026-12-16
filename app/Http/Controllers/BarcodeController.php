@@ -28,20 +28,19 @@ class BarcodeController extends Controller
     {
         $filters = $request->validate([
             'reprint_part_no' => ['nullable', 'required_with:reprint_label', 'string', 'max:255'],
-            'reprint_label' => ['nullable', 'required_with:reprint_part_no', 'integer', 'min:1', 'max:2147483647'],
+            'reprint_label' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
         ]);
         $reprintPartNo = $filters['reprint_part_no'] ?? '';
         $reprintLabel = $filters['reprint_label'] ?? '';
-        $isReprintSearch = $reprintPartNo !== '' && $reprintLabel !== '';
+        $isReprintSearch = $reprintPartNo !== '';
 
         $datas = StoreBoxData::orderBy('part_no')->get();
-        $recentLabels = StoreBoxDetail::with('boxData')
-            ->when($isReprintSearch, fn ($query) => $query
-                ->where('part_no', $reprintPartNo)
-                ->where('label', $reprintLabel))
-            ->orderByDesc('id')
-            ->take(50)
-            ->get();
+        $labels = StoreBoxDetail::with('boxData')->orderByDesc('id');
+        $recentLabels = $isReprintSearch
+            ? $labels->where('part_no', $reprintPartNo)
+                ->when($reprintLabel !== '', fn ($query) => $query->where('label', $reprintLabel))
+                ->paginate(50)->withQueryString()
+            : $labels->limit(50)->get();
 
         return view('barcodeinandout.indexbarcode', compact(
             'datas', 'recentLabels', 'reprintPartNo', 'reprintLabel', 'isReprintSearch'

@@ -198,9 +198,9 @@
                             @enderror
                         </div>
                         <div>
-                            <label for="reprint_label" class="block text-xs font-semibold text-gray-700">No Label</label>
+                            <label for="reprint_label" class="block text-xs font-semibold text-gray-700">No Label (opsional)</label>
                             <input id="reprint_label" name="reprint_label" value="{{ old('reprint_label', $reprintLabel) }}"
-                                type="number" min="1" max="2147483647" required class="mt-1 w-28 rounded-lg border-gray-300 text-sm">
+                                type="number" min="1" max="2147483647" class="mt-1 w-28 rounded-lg border-gray-300 text-sm">
                             @error('reprint_label')
                                 <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
                             @enderror
@@ -271,7 +271,7 @@
                                     @empty
                                         <tr>
                                             <td colspan="7" class="px-4 py-8 text-center text-gray-400">
-                                                {{ $isReprintSearch ? 'Label untuk Part No Box dan No Label tersebut tidak ditemukan.' : 'Belum ada label yang digenerate di sistem.' }}
+                                                {{ $isReprintSearch ? 'Tidak ada label yang cocok dengan pencarian.' : 'Belum ada label yang digenerate di sistem.' }}
                                             </td>
                                         </tr>
                                     @endforelse
@@ -279,6 +279,9 @@
                             </table>
                         </div>
                     </form>
+                    @if ($isReprintSearch)
+                        <div class="mt-4">{{ $recentLabels->links() }}</div>
+                    @endif
                 </div>
 
             </div>

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\File;
 use App\Models\MasterListItem;
 use Carbon\Carbon;
 use Livewire\Attributes\On;
@@ -36,6 +37,17 @@ class ItemSearch extends Component
         $this->showAllNoFiles = ! $this->showAllNoFiles;
         $this->showOnlyNoFiles = false; // matikan filter daily saat all aktif
         $this->resetPage();
+    }
+
+    public function setFileActive(int $fileId, bool $active): void
+    {
+        abort_unless(auth()->check(), 403);
+
+        $file = File::findOrFail($fileId);
+        $file->is_active = $active;
+        $file->save();
+
+        $this->dispatch('showAlert', message: $active ? 'File aktif di dashboard operator.' : 'File disembunyikan dari dashboard operator.', type: 'success');
     }
 
     public function deleteFile($fileId)

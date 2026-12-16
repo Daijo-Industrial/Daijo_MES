@@ -1151,12 +1151,13 @@
                 <div class="flex gap-6 items-start w-full">
                     @unless($isCollabEmbed ?? false)
                     <!-- Profile Section -->
-                    <div id="dashboardSection" class="bg-white p-5 rounded-2xl shadow-md w-full sm:w-[320px] flex flex-col items-center border border-gray-100">
+                    <div id="dashboardSection" tabindex="0" aria-label="Kartu operator"
+                        class="group/operator-card focus-visible:ring-2 focus-visible:ring-indigo-500 bg-white p-5 rounded-2xl shadow-md w-full sm:w-[320px] flex flex-col items-center border border-gray-100">
                         <div class="flex flex-col items-center text-center w-full">
-                            <img id="profileImage" class="w-28 h-28 rounded-full border-4 border-indigo-100 object-cover shadow-sm" 
+                            <img id="profileImage" class="w-28 h-28 rounded-full border-4 border-indigo-100 object-cover shadow-sm blur-md transition-[filter] duration-150 group-hover/operator-card:blur-none group-focus-within/operator-card:blur-none"
                                 src="{{ asset('default-avatar.png') }}" alt="Profile Picture">
                             <h2 class="mt-3 text-lg font-bold text-gray-800">
-                                Welcome, <span id="operatorName"></span>
+                                Welcome, <span id="operatorName" class="inline-block blur-md transition-[filter] duration-150 group-hover/operator-card:blur-none group-focus-within/operator-card:blur-none"></span>
                             </h2>
                             <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full mt-1">Operator Utama (1)</span>
                         </div>
@@ -3320,9 +3321,9 @@
                     list.append(`
                         <div class="flex items-center justify-between bg-indigo-50/70 border border-indigo-100 rounded-xl p-2 shadow-xs">
                             <div class="flex items-center gap-2.5">
-                                <img src="${op2Pic}" class="w-8 h-8 rounded-full border border-indigo-200 object-cover shadow-xs" alt="Operator 2 Profile">
+                                <img src="${op2Pic}" class="w-8 h-8 rounded-full border border-indigo-200 object-cover shadow-xs blur-md transition-[filter] duration-150 group-hover/operator-card:blur-none group-focus-within/operator-card:blur-none" alt="Operator 2 Profile">
                                 <div>
-                                    <span class="text-xs font-bold text-gray-800 block">${op2}</span>
+                                    <span class="text-xs font-bold text-gray-800 block blur-md transition-[filter] duration-150 group-hover/operator-card:blur-none group-focus-within/operator-card:blur-none">${op2}</span>
                                     <span class="text-[9px] text-indigo-600 font-semibold uppercase block">Operator 2</span>
                                 </div>
                             </div>
@@ -3344,9 +3345,9 @@
                     list.append(`
                         <div class="flex items-center justify-between bg-indigo-50/70 border border-indigo-100 rounded-xl p-2 shadow-xs">
                             <div class="flex items-center gap-2.5">
-                                <img src="${op3Pic}" class="w-8 h-8 rounded-full border border-indigo-200 object-cover shadow-xs" alt="Operator 3 Profile">
+                                <img src="${op3Pic}" class="w-8 h-8 rounded-full border border-indigo-200 object-cover shadow-xs blur-md transition-[filter] duration-150 group-hover/operator-card:blur-none group-focus-within/operator-card:blur-none" alt="Operator 3 Profile">
                                 <div>
-                                    <span class="text-xs font-bold text-gray-800 block">${op3}</span>
+                                    <span class="text-xs font-bold text-gray-800 block blur-md transition-[filter] duration-150 group-hover/operator-card:blur-none group-focus-within/operator-card:blur-none">${op3}</span>
                                     <span class="text-[9px] text-indigo-600 font-semibold uppercase block">Operator 3</span>
                                 </div>
                             </div>
