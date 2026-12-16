@@ -150,26 +150,6 @@ class UserRoleManager extends Component
         session()->flash('message', 'User permission group updated successfully.');
     }
 
-    public function toggleSuperuser($userId)
-    {
-        if (! auth()->user()?->isSuperuser()) {
-            abort(403, 'Only superusers can change superuser status.');
-        }
-
-        $user = User::withTrashed()->findOrFail($userId);
-
-        if ($user->id === auth()->id()) {
-            session()->flash('error', 'You cannot change your own superuser status.');
-
-            return;
-        }
-
-        $user->is_superuser = ! $user->is_superuser;
-        $user->save();
-
-        session()->flash('message', 'User superuser status updated.');
-    }
-
     public function deprecateUser($userId)
     {
         $user = User::findOrFail($userId);

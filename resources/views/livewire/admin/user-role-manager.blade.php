@@ -185,13 +185,6 @@
                                             <span>Restore</span>
                                         </button>
                                     @else
-                                        @if (auth()->user()?->isSuperuser() && $user->id !== auth()->id())
-                                            <button wire:click="toggleSuperuser({{ $user->id }})"
-                                                class="inline-flex items-center text-xs font-semibold {{ $user->isSuperuser() ? 'text-amber-800 bg-amber-50 border-amber-300 hover:bg-amber-100' : 'text-zinc-600 bg-white border-zinc-300 hover:bg-zinc-100' }} px-2 py-1 rounded border transition shadow-2xs"
-                                                title="{{ $user->isSuperuser() ? 'Revoke Superuser' : 'Grant Superuser' }}">
-                                                <span>{{ $user->isSuperuser() ? 'Superuser' : 'Make Superuser' }}</span>
-                                            </button>
-                                        @endif
                                         <button wire:click="selectUserForPasswordChange({{ $user->id }})"
                                             class="inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 hover:text-zinc-900 bg-white hover:bg-zinc-100 px-2.5 py-1 rounded border border-zinc-300 transition shadow-2xs" title="Change Password">
                                             <svg class="w-3 h-3 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
