@@ -204,4 +204,47 @@ class InspectionShowTest extends TestCase
         $response = $this->actingAs($this->user)->get('/inspection-reports/999999');
         $response->assertNotFound();
     }
+
+    public function test_show_displays_fpi_weight_variance_alert_when_deviation_exceeds_five_percent(): void
+    {
+        $authorizedUser = User::factory()->create([
+            'role_id' => $this->user->role_id,
+            'is_superuser' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        FirstInspection::where('detail_inspection_report_document_number', 'DETAIL-20261029-P1')
+            ->update(['weight' => 60.0, 'weight_uom' => 'g']);
+
+        Livewire::actingAs($authorizedUser)
+            ->test(InspectionShow::class, ['report' => $this->report->fresh()])
+            ->assertSee('HOUSING BRACKET')
+            ->assertSee('Diff 10.7% (>5%)')
+            ->assertSeeHtml('bg-red-50');
+    }
+
+    public function test_show_hides_fpi_weight_variance_alert_when_within_threshold_or_uom_mismatched(): void
+    {
+        $authorizedUser = User::factory()->create([
+            'role_id' => $this->user->role_id,
+            'is_superuser' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        FirstInspection::where('detail_inspection_report_document_number', 'DETAIL-20261029-P1')
+            ->update(['weight' => 55.0, 'weight_uom' => 'g']);
+
+        Livewire::actingAs($authorizedUser)
+            ->test(InspectionShow::class, ['report' => $this->report->fresh()])
+            ->assertSee('HOUSING BRACKET')
+            ->assertDontSee('(>5%)');
+
+        FirstInspection::where('detail_inspection_report_document_number', 'DETAIL-20261029-P1')
+            ->update(['weight' => 60.0, 'weight_uom' => 'kg']);
+
+        Livewire::actingAs($authorizedUser)
+            ->test(InspectionShow::class, ['report' => $this->report->fresh()])
+            ->assertSee('HOUSING BRACKET')
+            ->assertDontSee('(>5%)');
+    }
 }

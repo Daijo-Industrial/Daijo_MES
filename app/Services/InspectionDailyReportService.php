@@ -893,7 +893,7 @@ class InspectionDailyReportService
      *
      * @return ?array{issue_type: string, weight_deviation_pct: ?float}
      */
-    private function evaluateFirstInspectionIssue(InspectionReport $report, FirstInspection $first): ?array
+    public function evaluateFirstInspectionIssue(InspectionReport $report, FirstInspection $first): ?array
     {
         $appearanceNg = strtoupper(trim((string) $first->appearance)) !== 'OK';
         $weightDevPct = $this->computeWeightDeviationPercent($report, $first);

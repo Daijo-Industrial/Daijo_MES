@@ -258,6 +258,7 @@
                         <x-inspection-accordion-section id="first{{ $p }}" title="1. First Piece Inspection" sectionKey="p{{ $p }}_first">
                             @include('livewire.inspection.partials.first-inspection-table', [
                                 'rows' => $d->firstInspections,
+                                'report' => $r,
                             ])
                         </x-inspection-accordion-section>
 
