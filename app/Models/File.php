@@ -9,6 +9,8 @@ class File extends Model
 {
     use HasFactory;
 
+    protected $casts = ['is_active' => 'boolean'];
+
     protected $fillable = [
         'item_code',
         'name',

@@ -45,6 +45,7 @@
                                             <th class="py-3 px-4 text-left">Mime Type</th>
                                             <th class="py-3 px-4 text-left">Size</th>
                                             <th class="py-3 px-4 text-left">Uploaded At</th>
+                                            <th class="py-3 px-4 text-left">Dashboard Operator</th>
                                             <th class="py-3 px-4 text-left">Action</th>
                                         </tr>
                                     </thead>
@@ -55,6 +56,16 @@
                                                 <td class="py-3 px-4">{{ $file->mime_type }}</td>
                                                 <td class="py-3 px-4">{{ $file->size }}</td>
                                                 <td class="py-3 px-4">{{ $file->created_at ? $file->created_at->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') : '-' }}</td>
+                                                <td class="py-3 px-4">
+                                                    <label class="inline-flex items-center gap-2 text-sm">
+                                                        <input type="checkbox" @checked($file->is_active)
+                                                            aria-label="Aktifkan {{ $file->name }} di dashboard operator"
+                                                            wire:change="setFileActive({{ $file->id }}, $event.target.checked)"
+                                                            wire:loading.attr="disabled" wire:target="setFileActive"
+                                                            class="rounded border-gray-300 text-blue-600">
+                                                        {{ $file->is_active ? 'Aktif' : 'Nonaktif' }}
+                                                    </label>
+                                                </td>
                                                 <td class="py-3 px-3 flex items-center space-x-2">
                                                     <button type="button" 
                                                         onclick="openPreviewModal('{{ asset('storage/files/' . $file->name) }}', '{{ $file->mime_type }}', '{{ $file->name }}')"

@@ -339,7 +339,10 @@ class DashboardController extends Controller
         $dataWithSpkNo = null;
 
         $allItemCodes = $datas->pluck('item_code')->unique()->filter()->values();
-        $allFiles = File::whereIn('item_code', $allItemCodes)->get()->groupBy('item_code');
+        $allFiles = File::whereIn('item_code', $allItemCodes)
+            ->where('is_active', true)
+            ->get()
+            ->groupBy('item_code');
 
         foreach ($datas as $data) {
             $ic = $data->item_code;
@@ -2955,6 +2958,7 @@ class DashboardController extends Controller
 
         $validated = $request->validate([
             'item_code' => 'required|string|max:255',
+            'shift' => 'sometimes|required|integer|in:1,2,3',
             'temporal_cycle_time' => 'nullable|numeric|min:0.1',
             'temporal_cavity' => 'nullable|integer|min:1',
             'sync_cycle_time' => 'nullable|boolean',
@@ -2977,6 +2981,22 @@ class DashboardController extends Controller
         $sapFg = sapInventoryFg::where('item_code', $newItemCode)->first();
 
         $daily->item_code = $newItemCode;
+        $newShift = (int) ($validated['shift'] ?? $daily->shift);
+        $shiftChanged = $newShift !== (int) $daily->shift;
+        if ($shiftChanged) {
+            [$startTime, $endTime] = match ($newShift) {
+                1 => ['07:30:00', '15:30:00'],
+                2 => ['15:30:00', '23:30:00'],
+                3 => ['23:30:00', '07:30:00'],
+            };
+
+            $productionDate = Carbon::parse($daily->schedule_date ?? $daily->start_date);
+            $daily->shift = $newShift;
+            $daily->start_date = $productionDate->toDateString();
+            $daily->end_date = $productionDate->copy()->addDays($newShift === 3 ? 1 : 0)->toDateString();
+            $daily->start_time = $startTime;
+            $daily->end_time = $endTime;
+        }
 
         // Auto-assign / keep cycle time & cavity
         if ($request->filled('temporal_cycle_time')) {
@@ -3001,24 +3021,35 @@ class DashboardController extends Controller
             }
         }
 
-        DB::transaction(function () use ($daily, $newItemCode) {
+        DB::transaction(function () use ($daily, $newItemCode, $oldItemCode, $shiftChanged) {
             $daily->save();
 
-            $daily->scannedData()
-                ->where('processed', false)
-                ->whereNull('summary_id')
-                ->update(['item_code' => $newItemCode]);
+            if ($shiftChanged) {
+                MachineJob::where('user_id', $daily->user_id)
+                    ->where('dic_id', $daily->id)
+                    ->update(['shift' => $daily->shift, 'item_code' => $newItemCode]);
+            }
+
+            if ($oldItemCode !== $newItemCode) {
+                $daily->scannedData()
+                    ->where('processed', false)
+                    ->whereNull('summary_id')
+                    ->update(['item_code' => $newItemCode]);
+            }
 
             $this->recalculateRemarksTargetForDaily($daily);
         });
 
-        $msg = "Item Code berhasil diubah dari {$oldItemCode} ke {$newItemCode}.";
+        $msg = $shiftChanged
+            ? "Jadwal berhasil disimpan pada Shift {$newShift}."
+            : "Item Code berhasil diubah dari {$oldItemCode} ke {$newItemCode}.";
 
         if ($request->ajax()) {
             return response()->json([
                 'success' => true,
                 'message' => $msg,
                 'item_code' => $newItemCode,
+                'shift' => $daily->shift,
                 'temporal_cycle_time' => $daily->temporal_cycle_time,
                 'temporal_cavity' => $daily->temporal_cavity,
             ]);

@@ -474,7 +474,7 @@
                 <div class="flex justify-between items-center mb-3 pb-2 border-b">
                     <div>
                         <h2 class="text-lg font-bold text-gray-800">
-                            Edit Item Code
+                            Edit Kode / Shift
                         </h2>
                         <p class="text-xs text-gray-500 mt-0.5">
                             Item Saat Ini: <strong id="eic_current_item_code" class="text-blue-700"></strong> | <strong id="eic_shift" class="text-indigo-700"></strong>
@@ -504,6 +504,17 @@
                                     size="5"
                                     class="border border-gray-300 rounded-xl mt-1 max-h-40 overflow-y-auto bg-white absolute z-50 w-full hidden shadow-lg text-sm"></select>
                             <span class="text-[11px] text-gray-500 mt-1 block">Pilih dari master list item atau ketik item code baru.</span>
+                        </div>
+
+                        <div>
+                            <label for="eic_new_shift" class="mb-1 block text-sm font-semibold text-gray-700">Shift</label>
+                            <select id="eic_new_shift" name="shift" required
+                                class="w-full rounded-xl border-gray-300 p-2.5 text-sm">
+                                <option value="">Pilih shift</option>
+                                <option value="1">Shift 1 (07:30–15:30)</option>
+                                <option value="2">Shift 2 (15:30–23:30)</option>
+                                <option value="3">Shift 3 (23:30–07:30)</option>
+                            </select>
                         </div>
 
                         <!-- Checkbox Sinkronisasi Cycle Time & Cavity dari Master -->
@@ -754,8 +765,8 @@
                                                     <button type="button"
                                                         onclick="openEditItemCodeModal({{ $item->id }}, '{{ addslashes($item->item_code) }}', {{ $item->shift }}, '{{ $item->temporal_cycle_time ?? '' }}', '{{ $item->temporal_cavity ?? ($item->masterItem?->cavity ?? 1) }}')"
                                                         class="text-blue-600 hover:text-blue-800 text-xs font-semibold bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded transition cursor-pointer"
-                                                        title="Edit Item Code">
-                                                        Edit Kode
+                                                        title="Edit Kode / Shift">
+                                                        Edit Kode / Shift
                                                     </button>
                                                     @if ($item->masterItem && (auth()->user()->hasRole('ADMIN') || auth()->user()->hasRole('SUPER-ADMIN')))
                                                         <a href="{{ route('admin.master-list-manager', ['search' => $item->item_code]) }}"
@@ -1166,6 +1177,7 @@
         document.getElementById('eic_current_item_code').textContent = itemCode;
         document.getElementById('eic_new_item_code').value = itemCode;
         document.getElementById('eic_shift').textContent = 'Shift ' + shift;
+        document.getElementById('eic_new_shift').value = String(shift);
         document.getElementById('eic_cycle_time_input').value = currentCt || '';
         document.getElementById('eic_cavity_input').value = currentCavity || '1';
 
