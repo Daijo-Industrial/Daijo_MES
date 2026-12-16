@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,6 +26,10 @@ class SecondProcessPlantAccessTest extends TestCase
     protected Branch $jakartaBranch;
 
     protected Branch $karawangBranch;
+
+    protected PermissionGroup $spGroup;
+
+    protected PermissionGroup $ppicGroup;
 
     protected function setUp(): void
     {
@@ -55,16 +60,25 @@ class SecondProcessPlantAccessTest extends TestCase
                 'is_active' => true,
             ]
         );
+
+        $this->spGroup = PermissionGroup::create(['name' => 'SP Ops & Reports']);
+        $this->spGroup->givePermission('second-process-work-orders.view');
+        $this->spGroup->givePermission('second-process-reports.view');
+
+        $this->ppicGroup = PermissionGroup::create(['name' => 'PPIC View Only']);
+        $this->ppicGroup->givePermission('second-process-reports.view');
+        $this->ppicGroup->givePermission('second-process-analytics');
     }
 
     /**
-     * SUPER-ADMIN has unrestricted access as-is.
+     * Superuser has unrestricted access as-is.
      */
     public function test_super_admin_has_unrestricted_access_to_sp_routes(): void
     {
         $superAdmin = User::factory()->create([
             'role_id' => $this->superAdminRole->id,
             'branch_id' => $this->karawangBranch->id, // Even if assigned to Karawang
+            'is_superuser' => true,
         ]);
 
         $response = $this->actingAs($superAdmin)->get(route('sp-work-orders.index'));
@@ -81,6 +95,7 @@ class SecondProcessPlantAccessTest extends TestCase
     {
         $spUser = User::factory()->create([
             'role_id' => $this->leaderRole->id,
+            'permission_group_id' => $this->spGroup->id,
             'branch_id' => $this->jakartaBranch->id,
         ]);
 
@@ -98,6 +113,7 @@ class SecondProcessPlantAccessTest extends TestCase
     {
         $ppicUser = User::factory()->create([
             'role_id' => $this->ppicRole->id,
+            'permission_group_id' => $this->ppicGroup->id,
             'branch_id' => $this->jakartaBranch->id,
         ]);
 
@@ -117,6 +133,7 @@ class SecondProcessPlantAccessTest extends TestCase
     {
         $ppicUser = User::factory()->create([
             'role_id' => $this->ppicRole->id,
+            'permission_group_id' => $this->ppicGroup->id,
             'branch_id' => $this->jakartaBranch->id,
         ]);
 
@@ -131,7 +148,8 @@ class SecondProcessPlantAccessTest extends TestCase
     public function test_karawang_user_is_forbidden_from_all_sp_routes(): void
     {
         $krwUser = User::factory()->create([
-            'role_id' => $this->leaderRole->id, // Even with standardized SP role (LEADER)
+            'role_id' => $this->leaderRole->id,
+            'permission_group_id' => $this->spGroup->id,
             'branch_id' => $this->karawangBranch->id,
         ]);
 
@@ -151,6 +169,7 @@ class SecondProcessPlantAccessTest extends TestCase
     {
         $legacyAdmin = User::factory()->create([
             'role_id' => $this->adminRole->id,
+            'permission_group_id' => $this->spGroup->id,
             'branch_id' => null,
         ]);
 

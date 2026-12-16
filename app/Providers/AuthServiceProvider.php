@@ -29,7 +29,7 @@ class AuthServiceProvider extends ServiceProvider
         $this->registerPolicies();
 
         Gate::before(function ($user, $ability) {
-            if ($user->hasRole('SUPER-ADMIN')) {
+            if ($user->isSuperuser()) {
                 return true;
             }
 
@@ -39,11 +39,11 @@ class AuthServiceProvider extends ServiceProvider
         });
 
         Gate::define('manage-users-roles', function ($user) {
-            return $user->hasPermission('manage-users-roles') || $user->hasRoleAccess('SUPER-ADMIN');
+            return $user->hasPermission('manage-users-roles') || $user->isSuperuser();
         });
 
         Gate::define('manage-branches-departments', function ($user) {
-            return $user->hasPermission('manage-branches-departments') || $user->hasRoleAccess('SUPER-ADMIN');
+            return $user->hasPermission('manage-branches-departments') || $user->isSuperuser();
         });
 
         Gate::define('view-admin-links', function ($user) {
@@ -78,20 +78,42 @@ class AuthServiceProvider extends ServiceProvider
             return $user->hasPermission('view-maintenance-links');
         });
 
-        // Second Process Feature Gates
-        Gate::define('second-process-work-orders', fn ($user) => $user->hasPermission('second-process-work-orders'));
-        Gate::define('second-process-first-piece', fn ($user) => $user->hasPermission('second-process-first-piece'));
-        Gate::define('second-process-ipqc', fn ($user) => $user->hasPermission('second-process-ipqc'));
-        Gate::define('second-process-dashboard', fn ($user) => $user->hasPermission('second-process-dashboard'));
-        Gate::define('second-process-sessions', fn ($user) => $user->hasPermission('second-process-sessions'));
-        Gate::define('second-process-approvals', fn ($user) => $user->hasPermission('second-process-approvals'));
-        Gate::define('second-process-reports', fn ($user) => $user->hasPermission('second-process-reports'));
-        Gate::define('second-process-analytics', fn ($user) => $user->hasPermission('second-process-analytics'));
-        Gate::define('second-process-defects', fn ($user) => $user->hasPermission('second-process-defects'));
+        // Second Process Feature Gates (per-ability for Policy-backed modules)
+        foreach ([
+            'second-process-work-orders.view',
+            'second-process-work-orders.create',
+            'second-process-work-orders.update',
+            'second-process-work-orders.release',
+            'second-process-work-orders.revert',
+            'second-process-work-orders.delete',
+            'second-process-first-piece.view',
+            'second-process-first-piece.create',
+            'second-process-first-piece.update',
+            'second-process-first-piece.delete',
+            'second-process-first-piece.sign',
+            'second-process-ipqc.view',
+            'second-process-ipqc.create',
+            'second-process-ipqc.update',
+            'second-process-ipqc.delete',
+            'second-process-reports.view',
+            'second-process-reports.create',
+            'second-process-reports.update',
+            'second-process-reports.delete',
+            'second-process-reports.sign',
+            'second-process-reports.reject',
+            'second-process-dashboard',
+            'second-process-sessions',
+            'second-process-approvals',
+            'second-process-analytics',
+            'second-process-defects',
+        ] as $permission) {
+            Gate::define($permission, fn ($user) => $user->hasPermission($permission));
+        }
+
         Gate::define('second-process-defect-manager', fn ($user) => Gate::forUser($user)->allows('second-process-defects'));
 
         // Legacy compatibility gates for Second Process
-        Gate::define('view-second-process-links', fn ($user) => Gate::forUser($user)->allows('second-process-work-orders'));
+        Gate::define('view-second-process-links', fn ($user) => Gate::forUser($user)->allows('second-process-work-orders.view'));
         Gate::define('view-second-process-ops', fn ($user) => Gate::forUser($user)->allows('second-process-dashboard') || Gate::forUser($user)->allows('second-process-sessions'));
         Gate::define('approve-sp-sessions', fn ($user) => Gate::forUser($user)->allows('second-process-approvals'));
 

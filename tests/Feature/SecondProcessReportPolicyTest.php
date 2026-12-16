@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\SecondProcessReport;
 use App\Models\User;
@@ -26,18 +27,54 @@ class SecondProcessReportPolicyTest extends TestCase
     {
         parent::setUp();
 
-        $adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
         $supervisorRole = Role::firstOrCreate(['name' => 'SUPERVISOR']);
         $leaderRole = Role::firstOrCreate(['name' => 'LEADER']);
         $checkerRole = Role::firstOrCreate(['name' => 'CHECKER']);
         $operatorRole = Role::firstOrCreate(['name' => 'OPERATOR']);
-        $operatorRole->givePermission('second-process-reports');
 
-        $this->adminUser = User::factory()->create(['role_id' => $adminRole->id, 'name' => 'Admin User']);
-        $this->supervisorUser = User::factory()->create(['role_id' => $supervisorRole->id, 'name' => 'Supervisor Dave']);
-        $this->leaderUser = User::factory()->create(['role_id' => $leaderRole->id, 'name' => 'Leader Alice']);
-        $this->checkerUser = User::factory()->create(['role_id' => $checkerRole->id, 'name' => 'Checker Bob']);
-        $this->operatorUser = User::factory()->create(['role_id' => $operatorRole->id, 'name' => 'Operator Charlie']);
+        $fullGroup = PermissionGroup::create(['name' => 'SP Reports Full']);
+        foreach ([
+            'second-process-reports.view',
+            'second-process-reports.create',
+            'second-process-reports.update',
+            'second-process-reports.delete',
+            'second-process-reports.sign',
+            'second-process-reports.reject',
+        ] as $perm) {
+            $fullGroup->givePermission($perm);
+        }
+
+        $operatorGroup = PermissionGroup::create(['name' => 'SP Reports Operator']);
+        $operatorGroup->givePermission('second-process-reports.view');
+        $operatorGroup->givePermission('second-process-reports.create');
+        $operatorGroup->givePermission('second-process-reports.update');
+        $operatorGroup->givePermission('second-process-reports.sign');
+
+        $this->adminUser = User::factory()->create([
+            'role_id' => $supervisorRole->id,
+            'name' => 'Admin User',
+            'is_superuser' => true,
+        ]);
+        $this->supervisorUser = User::factory()->create([
+            'role_id' => $supervisorRole->id,
+            'permission_group_id' => $fullGroup->id,
+            'name' => 'Supervisor Dave',
+        ]);
+        $this->leaderUser = User::factory()->create([
+            'role_id' => $leaderRole->id,
+            'permission_group_id' => $fullGroup->id,
+            'name' => 'Leader Alice',
+        ]);
+        $this->checkerUser = User::factory()->create([
+            'role_id' => $checkerRole->id,
+            'permission_group_id' => $operatorGroup->id,
+            'name' => 'Checker Bob',
+        ]);
+        $this->operatorUser = User::factory()->create([
+            'role_id' => $operatorRole->id,
+            'permission_group_id' => $operatorGroup->id,
+            'name' => 'Operator Charlie',
+        ]);
     }
 
     public function test_policy_update_ability(): void
@@ -77,6 +114,7 @@ class SecondProcessReportPolicyTest extends TestCase
         // Another operator cannot update
         $otherOperator = User::factory()->create([
             'role_id' => $this->operatorUser->role_id,
+            'permission_group_id' => $this->operatorUser->permission_group_id,
             'name' => 'Other Operator',
         ]);
         $this->assertFalse($otherOperator->can('update', $draftReport));
@@ -219,7 +257,7 @@ class SecondProcessReportPolicyTest extends TestCase
             'model' => 'Sedan 2026',
             'customer' => 'Toyota Motor Corp',
         ]);
-        $this->assertFalse($this->adminUser->can('reject', $draftReport));
+        $this->assertFalse($this->supervisorUser->can('reject', $draftReport));
         $this->assertFalse($this->leaderUser->can('reject', $draftReport));
     }
 }

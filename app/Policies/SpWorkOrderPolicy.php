@@ -13,7 +13,7 @@ class SpWorkOrderPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('second-process-work-orders');
+        return $user->can('second-process-work-orders.view');
     }
 
     /**
@@ -21,7 +21,7 @@ class SpWorkOrderPolicy
      */
     public function view(User $user, SpWorkOrder $workOrder): bool
     {
-        return $user->can('second-process-work-orders');
+        return $user->can('second-process-work-orders.view');
     }
 
     /**
@@ -29,7 +29,7 @@ class SpWorkOrderPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('second-process-work-orders');
+        return $user->can('second-process-work-orders.create');
     }
 
     /**
@@ -37,7 +37,7 @@ class SpWorkOrderPolicy
      */
     public function update(User $user, SpWorkOrder $workOrder): Response
     {
-        if (! $user->can('second-process-work-orders')) {
+        if (! $user->can('second-process-work-orders.update')) {
             return Response::deny('You do not have permission to edit Second Process work orders.');
         }
 
@@ -53,7 +53,7 @@ class SpWorkOrderPolicy
      */
     public function release(User $user, SpWorkOrder $workOrder): Response
     {
-        if (! $user->can('second-process-work-orders')) {
+        if (! $user->can('second-process-work-orders.release')) {
             return Response::deny('You do not have permission to release Second Process work orders.');
         }
 
@@ -69,7 +69,7 @@ class SpWorkOrderPolicy
      */
     public function revertToDraft(User $user, SpWorkOrder $workOrder): Response
     {
-        if (! $user->can('second-process-work-orders')) {
+        if (! $user->can('second-process-work-orders.revert')) {
             return Response::deny('You do not have permission to revert Second Process work orders.');
         }
 
@@ -93,7 +93,7 @@ class SpWorkOrderPolicy
      */
     public function delete(User $user, SpWorkOrder $workOrder): Response
     {
-        if (! $user->can('second-process-work-orders')) {
+        if (! $user->can('second-process-work-orders.delete')) {
             return Response::deny('You do not have permission to delete Second Process work orders.');
         }
 

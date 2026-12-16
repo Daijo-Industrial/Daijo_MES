@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\Branch;
 use App\Models\MasterZone;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +31,8 @@ class UserRoleManager extends Component
 
     public $role_id = '';
 
+    public $permission_group_id = null;
+
     public $branch_id = null;
 
     public $zone_id = null;
@@ -53,6 +56,7 @@ class UserRoleManager extends Component
         'email' => 'required|email|max:255|unique:users,email',
         'password' => 'required|string|min:6',
         'role_id' => 'required|exists:roles,id',
+        'permission_group_id' => 'nullable|exists:permission_groups,id',
         'branch_id' => 'nullable|exists:branches,id',
         'zone_id' => 'nullable|exists:master_zones,id',
     ];
@@ -84,13 +88,14 @@ class UserRoleManager extends Component
             'email' => trim($this->email),
             'password' => Hash::make($this->password),
             'role_id' => $this->role_id,
+            'permission_group_id' => $this->permission_group_id ?: null,
             'branch_id' => $this->branch_id ?: null,
             'zone_id' => $this->zone_id ?: null,
             'is_active' => true,
         ]);
 
         session()->flash('message', 'User created successfully.');
-        $this->reset(['username', 'name', 'email', 'password', 'role_id', 'branch_id', 'zone_id']);
+        $this->reset(['username', 'name', 'email', 'password', 'role_id', 'permission_group_id', 'branch_id', 'zone_id']);
     }
 
     public function toggleActivation($userId)
@@ -134,6 +139,15 @@ class UserRoleManager extends Component
         $user->save();
 
         session()->flash('message', 'User branch updated successfully.');
+    }
+
+    public function changePermissionGroup($userId, $groupId)
+    {
+        $user = User::withTrashed()->findOrFail($userId);
+        $user->permission_group_id = ! empty($groupId) ? $groupId : null;
+        $user->save();
+
+        session()->flash('message', 'User permission group updated successfully.');
     }
 
     public function deprecateUser($userId)
@@ -196,6 +210,7 @@ class UserRoleManager extends Component
     {
         $query = User::with([
             'role',
+            'permissionGroup',
             'branch',
             'zone' => function ($q) {
                 $q->select('*', 'zone_name as name');
@@ -218,12 +233,13 @@ class UserRoleManager extends Component
 
         $users = $query->paginate(10);
         $roles = Role::orderBy('name')->get();
+        $permissionGroups = PermissionGroup::active()->orderBy('name')->get();
         $branches = Branch::active()->orderBy('name')->get();
 
         $zones = MasterZone::select('*', 'zone_name as name')->orderBy('zone_name')->get();
 
         $trashedCount = User::onlyTrashed()->count();
 
-        return view('livewire.admin.user-role-manager', compact('users', 'roles', 'zones', 'branches', 'trashedCount'));
+        return view('livewire.admin.user-role-manager', compact('users', 'roles', 'permissionGroups', 'zones', 'branches', 'trashedCount'));
     }
 }

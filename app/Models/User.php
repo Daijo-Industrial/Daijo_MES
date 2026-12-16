@@ -29,7 +29,9 @@ class User extends Authenticatable
         'branch_id',
         'api_token',
         'role_id',
+        'permission_group_id',
         'is_active',
+        'is_superuser',
         'last_activity_at',
     ];
 
@@ -51,13 +53,14 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
+        'is_superuser' => 'boolean',
         'last_activity_at' => 'datetime',
     ];
 
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['username', 'name', 'email', 'role_id', 'branch_id', 'zone_id', 'is_active'])
+            ->logOnly(['username', 'name', 'email', 'role_id', 'permission_group_id', 'branch_id', 'zone_id', 'is_active', 'is_superuser'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('user');
@@ -66,6 +69,16 @@ class User extends Authenticatable
     public function role()
     {
         return $this->belongsTo(Role::class);
+    }
+
+    public function permissionGroup()
+    {
+        return $this->belongsTo(PermissionGroup::class);
+    }
+
+    public function isSuperuser(): bool
+    {
+        return (bool) $this->is_superuser;
     }
 
     public function branch()
@@ -100,12 +113,12 @@ class User extends Authenticatable
 
     public function hasRoleAccess($requiredRole)
     {
-        if (! $this->role) {
-            return false;
+        if ($this->isSuperuser()) {
+            return true;
         }
 
-        if ($this->hasRole('SUPER-ADMIN')) {
-            return true;
+        if (! $this->role) {
+            return false;
         }
 
         // Get the role hierarchy from config
@@ -124,15 +137,15 @@ class User extends Authenticatable
 
     public function hasPermission(string $permissionName): bool
     {
-        if ($this->hasRole('SUPER-ADMIN')) {
+        if ($this->isSuperuser()) {
             return true;
         }
 
-        if (! $this->role) {
+        if (! $this->permissionGroup) {
             return false;
         }
 
-        return $this->role->hasPermission($permissionName);
+        return $this->permissionGroup->hasPermission($permissionName);
     }
 
     /**
@@ -140,7 +153,7 @@ class User extends Authenticatable
      */
     public function canSign(string $domain, string $role): bool
     {
-        if ($this->hasRole('SUPER-ADMIN') || $this->hasRole('ADMIN')) {
+        if ($this->isSuperuser()) {
             return true;
         }
 

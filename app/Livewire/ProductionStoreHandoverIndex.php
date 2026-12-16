@@ -140,11 +140,15 @@ class ProductionStoreHandoverIndex extends Component
             return false;
         }
 
+        if ($user->isSuperuser()) {
+            return true;
+        }
+
         $roleName = strtoupper(trim($user->role?->name ?? ''));
-        $allowedRoles = ['ADMIN', 'SUPER-ADMIN', 'SUPERADMIN', 'STORE', 'WAREHOUSE', 'IT', 'DEVELOPER'];
+        $allowedRoles = ['STORE', 'WAREHOUSE', 'IT', 'DEVELOPER'];
 
         return in_array($roleName, $allowedRoles, true)
-            || (method_exists($user, 'hasRoleAccess') && ($user->hasRoleAccess('STORE') || $user->hasRoleAccess('ADMIN')))
+            || (method_exists($user, 'hasRoleAccess') && $user->hasRoleAccess('STORE'))
             || $user->can('view-store-links')
             || (str_contains(strtolower($user->email ?? ''), 'andreas') || str_contains(strtolower($user->email ?? ''), 'admin'));
     }

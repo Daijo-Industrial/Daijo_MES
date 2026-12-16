@@ -21,8 +21,7 @@ class PlantContextService
             return false;
         }
 
-        return $user->hasRole('SUPER-ADMIN')
-            || $user->hasRoleAccess('SUPER-ADMIN');
+        return $user->isSuperuser();
     }
 
     /**

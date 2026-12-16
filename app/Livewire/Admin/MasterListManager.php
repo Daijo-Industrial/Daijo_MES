@@ -134,7 +134,7 @@ class MasterListManager extends Component
         $field = $this->editingField;
         if ($field === 'item_name') {
             $user = auth()->user();
-            abort_unless($user?->hasRole('ADMIN') || $user?->hasRole('SUPER-ADMIN'), 403);
+            abort_unless($user?->isSuperuser() || $user?->can('view-admin-links'), 403);
         }
 
         $rules = [

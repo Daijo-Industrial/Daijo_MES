@@ -188,7 +188,7 @@ class MachineDailyReport extends Component
 
         if ($this->isPpicView) {
             // Access control for PPIC / Admin view
-            if (! $user->hasRole('PPIC') && ! $user->hasRole('ADMIN') && ! $user->hasRole('SUPER-ADMIN')) {
+            if (! $user->hasRole('PPIC') && ! $user->isSuperuser()) {
                 abort(403, 'Unauthorized. Access is restricted to PPIC and Administrators.');
             }
 
@@ -206,7 +206,7 @@ class MachineDailyReport extends Component
             }
         } else {
             // Access control for Operator view
-            if (! $user->hasRole('OPERATOR') && ! $user->hasRole('ADMIN') && ! $user->hasRole('SUPER-ADMIN')) {
+            if (! $user->hasRole('OPERATOR') && ! $user->isSuperuser()) {
                 abort(403, 'Unauthorized. Access is restricted to Operators and Administrators.');
             }
 

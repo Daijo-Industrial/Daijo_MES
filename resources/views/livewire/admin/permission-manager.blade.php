@@ -64,7 +64,7 @@
                         <th class="px-5 py-3.5">Identifier</th>
                         <th class="px-5 py-3.5">Group</th>
                         <th class="px-5 py-3.5">Description</th>
-                        <th class="px-5 py-3.5 text-center">Assigned Roles</th>
+                        <th class="px-5 py-3.5 text-center">Assigned Groups</th>
                         <th class="px-5 py-3.5 text-right">Actions</th>
                     </tr>
                 </thead>
@@ -92,7 +92,7 @@
                                 </span>
                             </td>
                             <td class="px-5 py-3.5 text-center align-middle font-semibold text-xs text-zinc-700">
-                                {{ $permission->roles_count }} roles
+                                {{ $permission->permission_groups_count }} groups
                             </td>
                             <td class="px-5 py-3.5 text-right align-middle">
                                 <button wire:click="startEdit({{ $permission->id }})"

@@ -21,10 +21,14 @@ class EnsureStoreAccess
             return redirect()->route('login');
         }
 
+        if ($user->isSuperuser()) {
+            return $next($request);
+        }
+
         $userRole = $user->role ? strtoupper(trim($user->role->name)) : '';
 
-        // Allowed roles: ADMIN, SUPER-ADMIN, STORE, WAREHOUSE
-        $allowedRoles = ['ADMIN', 'SUPER-ADMIN', 'STORE', 'WAREHOUSE'];
+        // Allowed roles: STORE, WAREHOUSE
+        $allowedRoles = ['STORE', 'WAREHOUSE'];
 
         // Allow PRODUCTION and PPIC for crosscheck and store handover features
         $isCrosscheckOrHandover = $request->routeIs('wms.production-scan-crosscheck*')
@@ -39,7 +43,7 @@ class EnsureStoreAccess
 
         $hasAccess = in_array($userRole, $allowedRoles)
             || $user->hasRoleAccess('STORE')
-            || $user->hasRoleAccess('ADMIN')
+            || $user->can('view-store-links')
             || ($isCrosscheckOrHandover && (
                 $user->hasRoleAccess('PRODUCTION')
                 || $user->hasRoleAccess('PPIC')

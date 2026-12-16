@@ -14,7 +14,7 @@ class SecondProcessReportPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('second-process-reports');
+        return $user->can('second-process-reports.view');
     }
 
     /**
@@ -22,7 +22,7 @@ class SecondProcessReportPolicy
      */
     public function view(User $user, SecondProcessReport $report): bool
     {
-        return $user->can('second-process-reports');
+        return $user->can('second-process-reports.view');
     }
 
     /**
@@ -30,7 +30,7 @@ class SecondProcessReportPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('second-process-reports');
+        return $user->can('second-process-reports.create');
     }
 
     /**
@@ -42,16 +42,16 @@ class SecondProcessReportPolicy
      */
     public function update(User $user, SecondProcessReport $report): Response
     {
-        if (! $user->can('second-process-reports')) {
+        if (! $user->can('second-process-reports.update')) {
             return Response::deny('You do not have permission to edit Second Process daily reports.');
         }
 
-        $isAdmin = $user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN');
-        if ($isAdmin) {
+        $isSuperuser = $user->isSuperuser();
+        if ($isSuperuser) {
             return Response::allow();
         }
 
-        // Synced reports from digital tablet sessions are locked for non-admins
+        // Synced reports from digital tablet sessions are locked for non-superusers
         if ($report->sp_production_session_id) {
             return Response::deny('Laporan ini terhubung otomatis dengan Sesi Tablet Digital. Perubahan harus dilakukan melalui revisi sesi oleh Supervisor di menu Approvals.');
         }
@@ -84,11 +84,11 @@ class SecondProcessReportPolicy
      */
     public function delete(User $user, SecondProcessReport $report): Response
     {
-        if (! $user->can('second-process-reports')) {
+        if (! $user->can('second-process-reports.delete')) {
             return Response::deny('You do not have permission to delete Second Process daily reports.');
         }
 
-        if ($user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN') || $user->canSign('second_process', 'acknowledged')) {
+        if ($user->isSuperuser() || $user->canSign('second_process', 'acknowledged')) {
             return Response::allow();
         }
 
@@ -101,9 +101,13 @@ class SecondProcessReportPolicy
      */
     public function sign(User $user, SecondProcessReport $report, string $slot): Response
     {
-        $isAdmin = $user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN');
+        if (! $user->can('second-process-reports.sign')) {
+            return Response::deny('You do not have permission to sign Second Process daily reports.');
+        }
 
-        if (! $isAdmin && ! $user->canSign('second_process', $slot)) {
+        $isSuperuser = $user->isSuperuser();
+
+        if (! $isSuperuser && ! $user->canSign('second_process', $slot)) {
             $userRoleName = $user->role ? $user->role->name : 'No Role';
 
             return Response::deny("Role '{$userRoleName}' is not authorized to sign as " . ucfirst($slot) . '.');
@@ -157,12 +161,15 @@ class SecondProcessReportPolicy
      */
     public function reject(User $user, SecondProcessReport $report): Response
     {
+        if (! $user->can('second-process-reports.reject')) {
+            return Response::deny('You do not have permission to reject Second Process daily reports.');
+        }
+
         if (! in_array($report->status, ['submitted', 'leader_approved', 'pqc_approved'])) {
             return Response::deny('Only submitted or in-review reports can be rejected.');
         }
 
-        $canReject = $user->hasRole('SUPER-ADMIN')
-            || $user->hasRole('ADMIN')
+        $canReject = $user->isSuperuser()
             || $user->canSign('second_process', 'leader')
             || $user->canSign('second_process', 'pqc')
             || $user->canSign('second_process', 'acknowledged');

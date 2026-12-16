@@ -13,7 +13,7 @@ class FirstPieceInspectionPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('second-process-first-piece');
+        return $user->can('second-process-first-piece.view');
     }
 
     /**
@@ -21,7 +21,7 @@ class FirstPieceInspectionPolicy
      */
     public function view(User $user, FirstPieceInspection $inspection): bool
     {
-        return $user->can('second-process-first-piece');
+        return $user->can('second-process-first-piece.view');
     }
 
     /**
@@ -29,7 +29,7 @@ class FirstPieceInspectionPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('second-process-first-piece');
+        return $user->can('second-process-first-piece.create');
     }
 
     /**
@@ -37,7 +37,7 @@ class FirstPieceInspectionPolicy
      */
     public function update(User $user, FirstPieceInspection $inspection): Response
     {
-        if (! $user->can('second-process-first-piece')) {
+        if (! $user->can('second-process-first-piece.update')) {
             return Response::deny('You do not have permission to edit First Piece Inspections.');
         }
 
@@ -53,11 +53,11 @@ class FirstPieceInspectionPolicy
      */
     public function delete(User $user, FirstPieceInspection $inspection): Response
     {
-        if (! $user->can('second-process-first-piece')) {
+        if (! $user->can('second-process-first-piece.delete')) {
             return Response::deny('You do not have permission to delete First Piece Inspections.');
         }
 
-        if ($inspection->checked_at !== null && ! ($user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN'))) {
+        if ($inspection->checked_at !== null && ! $user->isSuperuser()) {
             return Response::deny('Inspection checked by QC cannot be deleted.');
         }
 
@@ -69,12 +69,12 @@ class FirstPieceInspectionPolicy
      */
     public function sign(User $user, FirstPieceInspection $inspection, string $slot): Response
     {
-        if (! $user->can('second-process-first-piece')) {
+        if (! $user->can('second-process-first-piece.sign')) {
             return Response::deny('You do not have permission to sign First Piece Inspections.');
         }
 
-        $isAdmin = $user->hasRole('SUPER-ADMIN') || $user->hasRole('ADMIN');
-        if (! $isAdmin && ! $user->canSign('first_piece', $slot)) {
+        $isSuperuser = $user->isSuperuser();
+        if (! $isSuperuser && ! $user->canSign('first_piece', $slot)) {
             $userRole = $user->role?->name ?? 'No Role';
 
             return Response::deny("Role '{$userRole}' is not authorized to sign as " . ucfirst($slot) . '.');

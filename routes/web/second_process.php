@@ -14,12 +14,10 @@ use Illuminate\Support\Facades\Route;
 // Second Process Routes Group (Plant-Aware & Permission Gated)
 Route::middleware(['auth', 'sp.plant-access'])->group(function () {
 
-    // 1. Work Orders
-    Route::middleware('can:second-process-work-orders')->group(function () {
-        Route::post('/sp-work-orders/{id}/release', [SpWorkOrderController::class, 'release'])->name('sp-work-orders.release');
-        Route::post('/sp-work-orders/{id}/revert-to-draft', [SpWorkOrderController::class, 'revertToDraft'])->name('sp-work-orders.revert-to-draft');
-        Route::resource('sp-work-orders', SpWorkOrderController::class);
-    });
+    // 1. Work Orders (Policy-enforced per ability)
+    Route::post('/sp-work-orders/{id}/release', [SpWorkOrderController::class, 'release'])->name('sp-work-orders.release');
+    Route::post('/sp-work-orders/{id}/revert-to-draft', [SpWorkOrderController::class, 'revertToDraft'])->name('sp-work-orders.revert-to-draft');
+    Route::resource('sp-work-orders', SpWorkOrderController::class);
 
     // 2. Production Approvals
     Route::middleware('can:second-process-approvals')->prefix('sp-approvals')->name('sp-approvals.')->group(function () {
@@ -73,25 +71,19 @@ Route::middleware(['auth', 'sp.plant-access'])->group(function () {
         Route::get('second-process-defect-manager', SecondProcessDefectManager::class)->name('second-process.defect-manager');
     });
 
-    // 7. Daily Production Reports
-    Route::middleware('can:second-process-reports')->group(function () {
-        Route::get('second-process-reports/search-items', [SecondProcessReportController::class, 'searchItems'])->name('second-process-reports.search-items');
-        Route::get('second-process-reports/search-customers', [SecondProcessReportController::class, 'searchCustomers'])->name('second-process-reports.search-customers');
-        Route::post('second-process-reports/{id}/sign/{role}', [SecondProcessReportController::class, 'sign'])->name('second-process-reports.sign');
-        Route::post('second-process-reports/{id}/reject', [SecondProcessReportController::class, 'reject'])->name('second-process-reports.reject');
-        Route::resource('second-process-reports', SecondProcessReportController::class);
-    });
+    // 7. Daily Production Reports (Policy-enforced per ability)
+    Route::get('second-process-reports/search-items', [SecondProcessReportController::class, 'searchItems'])->name('second-process-reports.search-items');
+    Route::get('second-process-reports/search-customers', [SecondProcessReportController::class, 'searchCustomers'])->name('second-process-reports.search-customers');
+    Route::post('second-process-reports/{id}/sign/{role}', [SecondProcessReportController::class, 'sign'])->name('second-process-reports.sign');
+    Route::post('second-process-reports/{id}/reject', [SecondProcessReportController::class, 'reject'])->name('second-process-reports.reject');
+    Route::resource('second-process-reports', SecondProcessReportController::class);
 
-    // 7. IPQC Inspections
-    Route::middleware('can:second-process-ipqc')->group(function () {
-        Route::get('ipqc-inspections/search-items', [IpqcInspectionController::class, 'searchItems'])->name('ipqc-inspections.search-items');
-        Route::resource('ipqc-inspections', IpqcInspectionController::class);
-    });
+    // 8. IPQC Inspections (Policy-enforced per ability)
+    Route::get('ipqc-inspections/search-items', [IpqcInspectionController::class, 'searchItems'])->name('ipqc-inspections.search-items');
+    Route::resource('ipqc-inspections', IpqcInspectionController::class);
 
-    // 8. First Piece Inspections
-    Route::middleware('can:second-process-first-piece')->group(function () {
-        Route::get('first-piece-inspections/check-approval', [FirstPieceInspectionController::class, 'checkApproval'])->name('first-piece-inspections.check-approval');
-        Route::post('first-piece-inspections/{id}/sign/{role}', [FirstPieceInspectionController::class, 'sign'])->name('first-piece-inspections.sign');
-        Route::resource('first-piece-inspections', FirstPieceInspectionController::class);
-    });
+    // 9. First Piece Inspections (Policy-enforced per ability)
+    Route::get('first-piece-inspections/check-approval', [FirstPieceInspectionController::class, 'checkApproval'])->name('first-piece-inspections.check-approval');
+    Route::post('first-piece-inspections/{id}/sign/{role}', [FirstPieceInspectionController::class, 'sign'])->name('first-piece-inspections.sign');
+    Route::resource('first-piece-inspections', FirstPieceInspectionController::class);
 });

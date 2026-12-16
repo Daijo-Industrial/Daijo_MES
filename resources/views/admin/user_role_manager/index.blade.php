@@ -32,6 +32,14 @@
                             Roles
                         </a>
 
+                        <a href="{{ route($routeTarget, ['tab' => 'groups']) }}" wire:navigate
+                            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all {{ $tab === 'groups' ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60' }}">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            Permission Groups
+                        </a>
+
                         <a href="{{ route($routeTarget, ['tab' => 'permissions']) }}" wire:navigate
                             class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-all {{ $tab === 'permissions' ? 'bg-zinc-900 text-white shadow-2xs' : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60' }}">
                             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -53,9 +61,11 @@
 
             <!-- Tab View Mounts -->
             @if ($tab === 'matrix' && auth()->user()?->can('manage-users-roles'))
-                <livewire:admin.role-manager :initialViewMode="'matrix'" wire:key="role-matrix-view" />
+                <livewire:admin.permission-group-manager :initialViewMode="'matrix'" wire:key="group-matrix-view" />
+            @elseif ($tab === 'groups' && auth()->user()?->can('manage-users-roles'))
+                <livewire:admin.permission-group-manager :initialViewMode="'table'" wire:key="group-table-view" />
             @elseif ($tab === 'roles' && auth()->user()?->can('manage-users-roles'))
-                <livewire:admin.role-manager :initialViewMode="'table'" wire:key="role-table-view" />
+                <livewire:admin.role-manager wire:key="role-table-view" />
             @elseif ($tab === 'permissions' && auth()->user()?->can('manage-users-roles'))
                 <livewire:admin.permission-manager wire:key="permission-manager-view" />
             @elseif (auth()->user()?->can('manage-users-roles'))
