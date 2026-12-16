@@ -2,6 +2,13 @@
 
 use Illuminate\Support\Str;
 
+$windowsMariaDbBin = 'C:/Program Files/MariaDB 11.4/bin';
+$dumpBinaryPath = env('DB_DUMP_BINARY_PATH') ?: (
+    PHP_OS_FAMILY === 'Windows' && is_file($windowsMariaDbBin.'/mysqldump.exe')
+        ? $windowsMariaDbBin
+        : null
+);
+
 return [
 
     /*
@@ -58,6 +65,12 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            'dump' => [
+                'useSingleTransaction',
+                'useQuick',
+                'addExtraOption' => '--no-tablespaces',
+                ...($dumpBinaryPath ? ['dump_binary_path' => $dumpBinaryPath] : []),
+            ],
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
