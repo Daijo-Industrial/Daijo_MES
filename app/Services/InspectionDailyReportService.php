@@ -1179,6 +1179,12 @@ class InspectionDailyReportService
             'Inspector',
             'Std Cycle Time (s)',
             'Avg Actual Cycle Time (s)',
+            'Part Weight',
+            'Weight UOM',
+            'FPI P1 Weight',
+            'FPI P2 Weight',
+            'FPI P3 Weight',
+            'FPI P4 Weight',
             'Periods Filled',
             'Output Qty',
             'Pass Qty',
@@ -1212,6 +1218,7 @@ class InspectionDailyReportService
             : implode(',', array_map(fn (mixed $p): string => 'P' . (is_scalar($p) ? (string) $p : ''), $periods));
 
         $signatures = is_array($row['signatures'] ?? null) ? $row['signatures'] : [];
+        $fpiWeights = is_array($row['fpi_weights'] ?? null) ? $row['fpi_weights'] : [];
         $shiftDisplay = is_string($row['shift_name'] ?? null) && $row['shift_name'] !== ''
             ? $row['shift_name']
             : (is_numeric($row['shift'] ?? null) ? 'Shift ' . (int) $row['shift'] : '');
@@ -1229,6 +1236,12 @@ class InspectionDailyReportService
             $this->csvSafe($row['inspector'] ?? ''),
             is_numeric($row['std_cycle_time'] ?? null) ? (float) $row['std_cycle_time'] : '',
             is_numeric($row['avg_actual_cycle_time'] ?? null) ? (float) $row['avg_actual_cycle_time'] : '',
+            is_numeric($row['part_weight'] ?? null) ? (float) $row['part_weight'] : '',
+            $this->csvSafe($row['weight_uom'] ?? ''),
+            is_numeric($fpiWeights[1] ?? null) ? (float) $fpiWeights[1] : '',
+            is_numeric($fpiWeights[2] ?? null) ? (float) $fpiWeights[2] : '',
+            is_numeric($fpiWeights[3] ?? null) ? (float) $fpiWeights[3] : '',
+            is_numeric($fpiWeights[4] ?? null) ? (float) $fpiWeights[4] : '',
             $this->csvSafe($periodsStr),
             is_numeric($row['output_quantity'] ?? null) ? (int) $row['output_quantity'] : 0,
             is_numeric($row['pass_quantity'] ?? null) ? (int) $row['pass_quantity'] : 0,
@@ -1290,6 +1303,13 @@ class InspectionDailyReportService
             ? round((float) $actualCycleTimes->avg(), 1)
             : null;
 
+        $fpiWeights = [];
+        foreach ([1, 2, 3, 4] as $periodNum) {
+            $detail = $report->detailInspectionReports->firstWhere('period', $periodNum);
+            $first = $detail?->firstInspections->first();
+            $fpiWeights[$periodNum] = ($first && $first->weight !== null) ? (float) $first->weight : null;
+        }
+
         $dimNgCount = $report->dimensionData
             ->filter(fn (InspectionDimension $dim): bool => $this->isDimensionNg($dim))
             ->count();
@@ -1320,6 +1340,9 @@ class InspectionDailyReportService
             'inspector' => $report->inspector ?: '-',
             'std_cycle_time' => $stdCycleTime,
             'avg_actual_cycle_time' => $avgActualCycleTime,
+            'part_weight' => $report->weight !== null ? (float) $report->weight : null,
+            'weight_uom' => $report->weight_uom ?: '',
+            'fpi_weights' => $fpiWeights,
             'periods_filled' => $filledPeriods,
             'output_quantity' => $metrics['output'],
             'pass_quantity' => $metrics['pass'],
