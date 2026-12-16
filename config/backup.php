@@ -15,7 +15,7 @@ return [
                  * The list of directories and files that will be included in the backup.
                  */
                 'include' => [
-                    base_path(),
+                    storage_path('app'),
                 ],
 
                 /*
@@ -24,8 +24,10 @@ return [
                  * Directories used by the backup process will automatically be excluded.
                  */
                 'exclude' => [
-                    base_path('vendor'),
-                    base_path('node_modules'),
+                    storage_path('app/backups'),
+                    storage_path('app/backup-temp'),
+                    storage_path('app/temp'),
+                    storage_path('app/livewire-tmp'),
                 ],
 
                 /*
@@ -43,7 +45,7 @@ return [
                  * Set to `null` to include complete absolute path
                  * Example: base_path()
                  */
-                'relative_path' => null,
+                'relative_path' => base_path(),
             ],
 
             /*
@@ -76,13 +78,6 @@ return [
              *
              * For a complete list of available customization options, see https://github.com/spatie/db-dumper
              */
-
-            'mysql' => [
-
-                'dump' => [
-                    'dump_binary_path' => 'C:\\xampp\\mysql\\bin\\',
-                ],
-            ],
 
             'databases' => [
                 env('DB_CONNECTION', 'mysql'),
@@ -159,7 +154,7 @@ return [
              * The disk names on which the backups will be stored.
              */
             'disks' => [
-                'local',
+                'backups',
             ],
         ],
 
@@ -262,8 +257,8 @@ return [
      */
     'monitor_backups' => [
         [
-            'name' => env('APP_NAME', 'laravel-backup'),
-            'disks' => ['local'],
+            'name' => env('APP_NAME', 'daijomess-backup'),
+            'disks' => ['backups'],
             'health_checks' => [
                 \Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumAgeInDays::class => 1,
                 \Spatie\Backup\Tasks\Monitor\HealthChecks\MaximumStorageInMegabytes::class => 5000,
