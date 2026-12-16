@@ -1328,4 +1328,62 @@ class InspectionIndexTest extends TestCase
             ->call('clearFilters')
             ->assertSet('filters.machine_number', 'INJ-05');
     }
+
+    public function test_csv_export_includes_part_weight_and_first_piece_weights_per_period(): void
+    {
+        $superUser = User::factory()->create([
+            'role_id' => $this->user->role_id,
+            'is_superuser' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $report = InspectionReport::create([
+            'document_number' => 'INSP-CSV-WT-01',
+            'customer' => 'PT Daijo Industrial',
+            'inspection_date' => now()->toDateString(),
+            'part_number' => 'PART-WT-01',
+            'part_name' => 'WEIGHT PART',
+            'weight' => 54.2,
+            'weight_uom' => 'g',
+            'material' => 'ABS',
+            'color' => 'BLACK',
+            'tool_number_or_cav_number' => 'CAV-1',
+            'machine_number' => 'INJ-01',
+            'shift' => 1,
+            'operator' => 'Budi',
+            'inspector' => 'Siti',
+            'production_cycle_time' => 30.0,
+            'status' => 'submitted',
+        ]);
+
+        foreach ([1 => 54.1, 2 => 55.3, 4 => 58.9] as $period => $fpiWeight) {
+            $detail = DetailInspectionReport::create([
+                'inspection_report_document_number' => $report->document_number,
+                'document_number' => "DTL-WT-P{$period}",
+                'period' => $period,
+                'start_datetime' => now()->toDateString() . ' 07:30:00',
+                'end_datetime' => now()->toDateString() . ' 09:30:00',
+            ]);
+
+            FirstInspection::create([
+                'detail_inspection_report_document_number' => $detail->document_number,
+                'appearance' => 'OK',
+                'weight' => $fpiWeight,
+                'weight_uom' => 'g',
+                'production_cycle_time' => 31.0,
+            ]);
+        }
+
+        $csvResponse = Livewire::actingAs($superUser)
+            ->test(InspectionIndex::class)
+            ->call('exportCsv');
+
+        $csvContent = $csvResponse->effects['download']['content'] ?? null;
+        $this->assertIsString($csvContent);
+        $decoded = base64_decode($csvContent, true);
+        $csvText = $decoded !== false ? $decoded : $csvContent;
+
+        $this->assertStringContainsString('"Part Weight","Weight UOM","FPI P1 Weight","FPI P2 Weight","FPI P3 Weight","FPI P4 Weight"', $csvText);
+        $this->assertStringContainsString(',30,31,54.2,g,54.1,55.3,,58.9,', $csvText);
+    }
 }
