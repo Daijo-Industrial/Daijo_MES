@@ -72,6 +72,15 @@
                     Date: {{ $date }}
                 </h2>
 
+                <p class="mb-4 text-sm text-gray-700">
+                    Lokasi keluar box: <strong>{{ $packagingLocation }}</strong>
+                </p>
+                @if ($packagingLocationMismatch)
+                    <p class="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                        Dokumen ini sudah punya scan box. Lokasi yang tercatat adalah {{ $packagingLocation }}.
+                    </p>
+                @endif
+
                 {{-- Error Alert --}}
                 <!-- @if ($errors->any())
                     <div

@@ -52,22 +52,41 @@ class SOController extends Controller
         return view('store.sopegawaiindex');
     }
 
-    public function process($docNum)
+    public function process(Request $request, $docNum)
     {
         // Ambil customer dari data SO
         $soCustomer = SoData::where('doc_num', $docNum)->value('customer');
 
-        // Additive: Ensure Store Out Header exists for this SO
-        BarcodePackagingMaster::firstOrCreate(
-            ['so_number' => $docNum],
-            [
-                'noDokumen' => 'OUT/SO/' . $docNum,
-                'customer' => $soCustomer ?? 'UNKNOWN',
-                'dateScan' => now(),
-                'tipeBarcode' => 'out',
-                'location' => 'Jakarta',
-            ]
-        );
+        $requestedLocation = match ($request->query('location')) {
+            'jakarta' => 'Jakarta',
+            'karawang' => 'Karawang',
+            default => null,
+        };
+
+        $packagingHeader = DB::transaction(function () use ($docNum, $soCustomer, $requestedLocation) {
+            $header = BarcodePackagingMaster::firstOrCreate(
+                ['so_number' => $docNum],
+                [
+                    'noDokumen' => 'OUT/SO/' . $docNum,
+                    'customer' => $soCustomer ?? 'UNKNOWN',
+                    'dateScan' => now(),
+                    'tipeBarcode' => 'out',
+                    'location' => $requestedLocation ?? 'Jakarta',
+                ]
+            );
+
+            if ($requestedLocation !== null && strcasecmp($header->location ?? '', $requestedLocation) !== 0) {
+                $header = BarcodePackagingMaster::lockForUpdate()->findOrFail($header->id);
+                if (! $header->detailBarcode()->exists()) {
+                    $header->update(['location' => $requestedLocation]);
+                }
+            }
+
+            return $header;
+        });
+
+        $packagingLocation = $packagingHeader->location ?: 'Jakarta';
+        $packagingLocationMismatch = $requestedLocation !== null && strcasecmp($packagingLocation, $requestedLocation) !== 0;
 
         // 1. Ambil data mentah dari DB (termasuk is_done)
         $rawItems = SoData::where('doc_num', $docNum)->get();
@@ -77,6 +96,8 @@ class SOController extends Controller
                 'docNum' => $docNum,
                 'allFinished' => false,
                 'allDone' => false,
+                'packagingLocation' => $packagingLocation,
+                'packagingLocationMismatch' => $packagingLocationMismatch,
             ]);
         }
 
@@ -137,7 +158,7 @@ class SOController extends Controller
             ->get()
             ->groupBy('item_code');
 
-        return view('store.soresults', compact('data', 'docNum', 'date', 'customer', 'scandatas', 'allFinished', 'allDone'));
+        return view('store.soresults', compact('data', 'docNum', 'date', 'customer', 'scandatas', 'allFinished', 'allDone', 'packagingLocation', 'packagingLocationMismatch'));
     }
 
     public function scanBarcode(Request $request)
@@ -311,7 +332,7 @@ class SOController extends Controller
                     }
                 } else {
                     // STEP 2: Create Packaging Record only
-                    $header = BarcodePackagingMaster::where('so_number', $doc_num)->first();
+                    $header = BarcodePackagingMaster::where('so_number', $doc_num)->lockForUpdate()->first();
                     if ($header) {
                         $detail = BarcodePackagingDetail::create([
                             'masterId' => $header->id,

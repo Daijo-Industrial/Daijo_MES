@@ -9,6 +9,26 @@
                 </h1>
                 <p class="text-gray-600 mb-6">Gunakan kamera untuk scan QR SO.</p>
 
+                <fieldset class="mb-6">
+                    <legend class="mb-2 text-sm font-semibold text-gray-800">Lokasi keluar box</legend>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach (['jakarta' => 'Jakarta', 'karawang' => 'Karawang'] as $location => $label)
+                            <label class="cursor-pointer">
+                                <input type="radio" name="so_location" value="{{ $location }}"
+                                    class="peer sr-only" @checked($location === 'jakarta')>
+                                <span class="inline-block rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold
+                                    text-gray-700 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-800
+                                    peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600">{{ $label }}</span>
+                            </label>
+                        @endforeach
+                        <button id="saveSoLocationDefault" type="button"
+                            class="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                            Jadikan Default
+                        </button>
+                    </div>
+                    <p id="soLocationDefaultStatus" role="status" class="mt-2 text-xs text-gray-600">Default browser ini: Jakarta.</p>
+                </fieldset>
+
                 {{-- Warning HTTPS --}}
                 <div id="httpsWarning" class="hidden mb-4 p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700">
                     <p class="font-bold">⚠️ Kamera Tidak Tersedia</p>
@@ -39,7 +59,7 @@
                     <h2 class="text-lg font-semibold text-gray-800 mb-4">
                         📝 Manual Input
                     </h2>
-                    <form id="manualForm" onsubmit="return goToSO()" class="flex gap-2">
+                    <form id="manualForm" class="flex gap-2">
                         <input 
                             type="text" 
                             id="manualInputField"
@@ -76,6 +96,46 @@
             const alertBox = document.getElementById('scanAlert');
             const httpsWarning = document.getElementById('httpsWarning');
             const scanModeSection = document.getElementById('scanModeSection');
+
+            const locationKey = 'so-packaging-default-location';
+            const locationStatus = document.getElementById('soLocationDefaultStatus');
+            const getLocation = () => document.querySelector('input[name="so_location"]:checked')?.value === 'karawang'
+                ? 'karawang' : 'jakarta';
+            const displayDefault = value => {
+                locationStatus.textContent = value === 'karawang' ? 'Default browser ini: Karawang.' : 'Default browser ini: Jakarta.';
+            };
+
+            try {
+                if (localStorage.getItem(locationKey) === 'karawang') {
+                    document.querySelector('input[name="so_location"][value="karawang"]').checked = true;
+                    displayDefault('karawang');
+                }
+            } catch (error) {
+                displayDefault('jakarta');
+            }
+
+            document.getElementById('saveSoLocationDefault').addEventListener('click', () => {
+                const selected = getLocation();
+                try {
+                    localStorage.setItem(locationKey, selected);
+                    displayDefault(selected);
+                } catch (error) {
+                    locationStatus.textContent = 'Default tidak bisa disimpan. Jakarta dipilih saat halaman dibuka lagi.';
+                }
+            });
+
+            function goToSO(docNum) {
+                const url = new URL(@js(route('so.process', ['docNum' => '__SO_NUMBER__']))
+                    .replace('__SO_NUMBER__', encodeURIComponent(docNum)), window.location.href);
+                url.searchParams.set('location', getLocation());
+                window.location.assign(url);
+            }
+
+            document.getElementById('manualForm').addEventListener('submit', event => {
+                event.preventDefault();
+                const docNum = document.getElementById('manualInputField').value.trim();
+                if (docNum !== '') goToSO(docNum);
+            });
 
             let scanMode = false;
             let codeReader = null;
@@ -191,7 +251,7 @@
 
                             // Redirect ke SO
                             setTimeout(() => {
-                                window.location.href = "/so/process/" + result.text;
+                                goToSO(result.text.trim());
                             }, 800);
                         }
 
@@ -253,14 +313,6 @@
 
         });
 
-        function goToSO() {
-            let value = document.getElementById('manualInputField').value.trim();
-            if (value === "") return false;
-
-            window.location.href = "/so/process/" + value;
-
-            return false; // prevent form submission
-        }
     </script>
 
 </x-app-layout>
