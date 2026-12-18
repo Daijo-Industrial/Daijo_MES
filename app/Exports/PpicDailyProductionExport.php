@@ -5,13 +5,15 @@ namespace App\Exports;
 use App\Models\DailyItemCode;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromView;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class PpicDailyProductionExport implements FromView, ShouldAutoSize, WithStyles, WithTitle
+class PpicDailyProductionExport implements FromView, ShouldAutoSize, WithStyles, WithTitle, WithMultipleSheets
 {
     protected string $date;
 
@@ -30,25 +32,35 @@ class PpicDailyProductionExport implements FromView, ShouldAutoSize, WithStyles,
         return "Prod_Daily_{$formattedDate}";
     }
 
-    public function view(): View
+    private ?Collection $dailyPlans = null;
+
+    public function sheets(): array
+    {
+        return [$this, new PpicDailyNgSheet($this->plans(), $this->date)];
+    }
+
+    private function plans(): Collection
     {
         $query = DailyItemCode::whereDate('schedule_date', $this->date)
             ->whereHas('hourlyRemarks')
-            ->with(['user', 'masterItem.customer', 'hourlyRemarks', 'scannedData']);
+            ->with(['user', 'masterItem.customer', 'hourlyRemarks.ngDetails.ngType', 'scannedData']);
 
         if ($this->machineId) {
             $query->where('user_id', $this->machineId);
         }
 
-        $dailyPlans = $query->get()->sortBy(function ($plan) {
+        return $this->dailyPlans ??= $query->get()->sortBy(function ($plan) {
             return $plan->user?->name ?? 'ZZZ';
         });
+    }
 
+    public function view(): View
+    {
         // Process data grouped by Machine & Part No
         $reportData = [];
         $no = 1;
 
-        foreach ($dailyPlans as $plan) {
+        foreach ($this->plans() as $plan) {
             $machineCode = $plan->user?->name ?? 'MC-UNK';
             $masterItem = $plan->masterItem;
             $customer = $masterItem?->customer?->customer_name ?? $masterItem?->customer_code ?? '-';
