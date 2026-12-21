@@ -144,6 +144,12 @@
 
             <!-- Sync Actions -->
             <div class="flex flex-wrap items-center gap-2">
+                @if(auth()->user()?->isSuperuser() || auth()->user()?->can('view-admin-links'))
+                    <button type="button" wire:click="openManualItemForm"
+                        class="rounded bg-emerald-700 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-800">
+                        Tambah Item Manual
+                    </button>
+                @endif
                 <label class="inline-flex items-center text-xs font-semibold text-gray-700 cursor-pointer mr-2">
                     <input type="checkbox" wire:model="hardSync" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500 mr-2">
                     Force Hard Sync
@@ -214,6 +220,42 @@
             </div>
         </div>
     </div>
+
+    @if($showManualItemForm)
+        <section class="space-y-4 rounded-lg border border-gray-200 bg-white p-5 shadow-sm" aria-labelledby="manual-item-heading">
+            <div>
+                <h2 id="manual-item-heading" class="font-bold text-gray-900">Tambah Item Manual</h2>
+                <p class="mt-1 text-sm text-gray-600">Item Code dan Nama Item wajib diisi.</p>
+            </div>
+            <form wire:submit="createManualItem" class="space-y-4">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach(\App\Livewire\Admin\MasterListManager::MANUAL_ITEM_FIELDS as $field => [$label, $rule, $format])
+                        <div wire:key="manual-item-field-{{ $field }}">
+                            <label for="manual-item-{{ $field }}" class="block text-sm font-semibold text-gray-700">{{ $label }}</label>
+                            <input id="manual-item-{{ $field }}" wire:model="manualItem.{{ $field }}"
+                                @if($format === 'text') type="text" maxlength="255"
+                                @else type="number" min="0" step="{{ $format }}"
+                                @endif
+                                @required(str_starts_with($rule, 'required'))
+                                class="mt-1 w-full rounded border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500">
+                            @error('manualItem.'.$field)
+                                <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endforeach
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" wire:click="closeManualItemForm" class="rounded border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700">
+                        Batal
+                    </button>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="createManualItem"
+                        class="rounded bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                        Simpan Item
+                    </button>
+                </div>
+            </form>
+        </section>
+    @endif
 
     <!-- Livewire File Upload Trigger -->
     @if ($file && !$importing)

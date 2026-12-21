@@ -99,7 +99,7 @@ class CustomBarcodeLabelTest extends TestCase
         });
     }
 
-    public function test_custom_barcode_print_with_empty_date()
+    public function test_custom_barcode_print_with_empty_date_and_material_lot()
     {
         $role = Role::firstOrCreate(['name' => 'ADMIN']);
         $user = User::create([
@@ -126,9 +126,13 @@ class CustomBarcodeLabelTest extends TestCase
             'shift' => 'I',
             'prod_date' => '',
             'barcode_type' => 'default',
+            'material_lot' => '000LD9082451',
         ]);
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertViewHas('materialLot', '000LD9082451')
+            ->assertSeeText('LOT MATERIAL')
+            ->assertSeeText('000LD9082451');
         $response->assertViewHas('labels', function ($labels) {
             return count($labels) === 2
                 && $labels[0]['prod_date'] === null
@@ -139,6 +143,12 @@ class CustomBarcodeLabelTest extends TestCase
         $log = CustomBarcodeLog::first();
         $this->assertNotNull($log);
         $this->assertNull($log->prod_date);
+
+        $this->get(route('barcode.custom.reprint', $log->id))
+            ->assertOk()
+            ->assertSeeText('LOT MATERIAL')
+            ->assertSee('contenteditable="plaintext-only"', false)
+            ->assertDontSeeText('000LD9082451');
     }
 
     public function test_custom_barcode_print_with_filled_date()

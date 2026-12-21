@@ -296,6 +296,7 @@ class NavigationService
                     ['name' => 'mwh.daily-audit', 'label' => 'Audit Harian Material'],
                     ['name' => 'mwh.requests', 'label' => 'Permintaan Produksi (Requests)'],
                     ['name' => 'mwh.incoming.create', 'label' => 'Penerimaan Material (Incoming)'],
+                    ['name' => 'mwh.arrival-label.create', 'label' => 'Cetak Label Kedatangan Material'],
                     ['name' => 'mwh.outgoing.create', 'label' => 'Pengambilan Material (Outgoing)'],
                     ['name' => 'mwh.outgoing.history', 'label' => 'Riwayat Outgoing Material'],
                     ['name' => 'mwh.stock-card.index', 'label' => 'Kartu Stok Material (Stock Card)'],
