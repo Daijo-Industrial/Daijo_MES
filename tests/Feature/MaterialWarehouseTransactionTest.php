@@ -218,17 +218,21 @@ class MaterialWarehouseTransactionTest extends TestCase
         $kbn = MwhWarehouse::create(['whse_code' => 'KBN', 'whse_name' => 'KBN']);
         $krw = MwhWarehouse::create(['whse_code' => 'KRW', 'whse_name' => 'Karawang']);
         MasterListMaterial::create(['item_code' => 'RESIN-A', 'item_description' => 'Resin A', 'purchasing_uom' => 'KG']);
+        $rack = MwhRack::create(['whse_id' => $kbn->id, 'rack_code' => 'RET-RACK']);
+        $origin = MwhPosition::create(['rack_id' => $rack->id, 'level_no' => 1, 'slot_no' => 1, 'position_code' => 'RET-A1', 'status' => 'FULL', 'max_capacity' => 50]);
+        $alternate = MwhPosition::create(['rack_id' => $rack->id, 'level_no' => 1, 'slot_no' => 2, 'position_code' => 'RET-A2', 'status' => 'EMPTY', 'max_capacity' => 200]);
         foreach ([
             [$kbn, 'OUT-OLDER', 'LOT-001', 'Line A', '2026-12-17'],
             [$kbn, 'OUT-LATEST', 'LOT-002', 'Line B', '2026-12-18'],
             [$krw, 'OUT-OTHER-WH', 'LOT-003', 'Line C', '2026-12-19'],
         ] as [$warehouse, $code, $lot, $line, $date]) {
+            $originId = $code === 'OUT-LATEST' ? $origin->id : null;
             $pallet = MwhPallet::create([
                 'whse_id' => $warehouse->id, 'pallet_id' => 'P-'.$code, 'item_code' => 'RESIN-A',
-                'lot_no' => $lot, 'initial_qty' => 100, 'current_qty' => 50, 'status' => 'PARTIAL',
+                'lot_no' => $lot, 'position_id' => $originId, 'initial_qty' => 100, 'current_qty' => 50, 'status' => 'PARTIAL',
             ]);
             \App\Models\MwhOutgoing::create([
-                'whse_id' => $warehouse->id, 'outgoing_code' => $code, 'pallet_id' => $pallet->pallet_id,
+                'whse_id' => $warehouse->id, 'outgoing_code' => $code, 'pallet_id' => $pallet->pallet_id, 'position_id' => $originId,
                 'item_code' => 'RESIN-A', 'qty_taken' => 50, 'issued_to' => $line, 'outgoing_date' => $date,
             ]);
         }
@@ -241,8 +245,15 @@ class MaterialWarehouseTransactionTest extends TestCase
             ->assertDontSee('OUT-OTHER-WH')
             ->assertSet('original_outgoing_code', 'OUT-LATEST')
             ->assertSet('items.0.lot_no', 'LOT-002')
+            ->assertSet('items.0.position_id', (string) $origin->id)
+            ->assertSee('Sisa kapasitas rak RET-A1')
+            ->assertSee('0,00 KG')
+            ->set('items.0.position_id', (string) $alternate->id)
+            ->assertSee('Sisa kapasitas rak RET-A2')
+            ->assertSee('200,00 KG')
             ->set('original_outgoing_code', 'OUT-OLDER')
             ->assertSet('items.0.lot_no', 'LOT-001')
+            ->assertSet('items.0.position_id', 'TEMPORARY')
             ->assertSet('returned_from', 'Line A');
 
         Livewire::withQueryParams([
