@@ -26,8 +26,7 @@ class AssemblyProductionPlanTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
-        $this->user = User::factory()->create(['role_id' => $role->id]);
+        $this->user = User::factory()->create(['is_superuser' => true]);
     }
 
     public function test_livewire_plan_manager_creates_clones_and_releases_to_lines(): void

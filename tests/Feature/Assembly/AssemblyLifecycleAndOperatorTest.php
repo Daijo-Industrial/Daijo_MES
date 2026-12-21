@@ -9,6 +9,8 @@ use App\Models\AssemblyJobManpower;
 use App\Models\AssemblyJobSetupCheck;
 use App\Models\AssemblyLineOperator;
 use App\Models\AssemblyReportJob;
+use App\Models\Permission;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,8 +26,7 @@ class AssemblyLifecycleAndOperatorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
-        $this->user = User::factory()->create(['role_id' => $role->id]);
+        $this->user = User::factory()->create(['is_superuser' => true]);
     }
 
     public function test_operator_crud_and_soft_deactivation(): void
@@ -154,5 +155,72 @@ class AssemblyLifecycleAndOperatorTest extends TestCase
         $this->assertSame(0, $clonedJob->output_qty);
         $this->assertSame(1, $clonedJob->manpower()->count());
         $this->assertSame('na', $clonedJob->setupChecks()->first()->status);
+    }
+
+    public function test_operator_can_delete_draft_report_only_and_cannot_delete_submitted(): void
+    {
+        $lineRole = Role::where('name', 'ASSEMBLY-PROCESS')->firstOrFail();
+        $group = PermissionGroup::create(['name' => 'ASSEMBLY-LINE-TEST', 'is_active' => true]);
+        $createPerm = Permission::where('name', 'assembly.reports.create')->firstOrFail();
+        $group->permissions()->attach($createPerm->id);
+
+        $lineUser = User::factory()->create([
+            'role_id' => $lineRole->id,
+            'permission_group_id' => $group->id,
+        ]);
+
+        $draft = AssemblyDailyReport::create([
+            'report_date' => '2026-12-21',
+            'line_code' => 'A',
+            'shift' => 1,
+            'status' => AssemblyDailyReport::STATUS_DRAFT,
+        ]);
+        AssemblyReportJob::create(['report_id' => $draft->id, 'seq_no' => 1, 'part_no' => 'D0B33200']);
+
+        // Can delete draft via Livewire
+        Livewire::actingAs($lineUser)
+            ->test(DailyReportForm::class, ['report' => $draft])
+            ->call('deleteReport')
+            ->assertRedirect(route('assembly.reports.launcher', ['line' => 'A']));
+
+        $this->assertDatabaseMissing('assembly_daily_reports', ['id' => $draft->id]);
+
+        // Can delete draft via HTTP DELETE route
+        $draft2 = AssemblyDailyReport::create([
+            'report_date' => '2026-12-21',
+            'line_code' => 'B',
+            'shift' => 1,
+            'status' => AssemblyDailyReport::STATUS_DRAFT,
+        ]);
+
+        $this->actingAs($lineUser)
+            ->delete(route('assembly.reports.destroy', $draft2))
+            ->assertRedirect();
+        $this->assertDatabaseMissing('assembly_daily_reports', ['id' => $draft2->id]);
+
+        // Cannot delete submitted report
+        $submitted = AssemblyDailyReport::create([
+            'report_date' => '2026-12-21',
+            'line_code' => 'C',
+            'shift' => 1,
+            'status' => AssemblyDailyReport::STATUS_SUBMITTED,
+        ]);
+
+        Livewire::actingAs($lineUser)
+            ->test(DailyReportForm::class, ['report' => $submitted])
+            ->call('deleteReport')
+            ->assertHasErrors(['report']);
+
+        $this->actingAs($lineUser)
+            ->delete(route('assembly.reports.destroy', $submitted))
+            ->assertSessionHasErrors(['report']);
+
+        $this->assertDatabaseHas('assembly_daily_reports', ['id' => $submitted->id]);
+
+        // Unauthorized user gets 403
+        $noRoleUser = User::factory()->create();
+        $this->actingAs($noRoleUser)
+            ->delete(route('assembly.reports.destroy', $submitted))
+            ->assertForbidden();
     }
 }

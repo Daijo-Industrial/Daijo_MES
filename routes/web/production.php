@@ -221,6 +221,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/assembly/daily-reports/{report}/print', [AssemblyDailyReportController::class, 'print'])
         ->middleware('can:assembly.reports.view')
         ->name('assembly.reports.print');
+    Route::delete('/assembly/daily-reports/{report}', [AssemblyDailyReportController::class, 'destroy'])
+        ->middleware('can:assembly.reports.create')
+        ->name('assembly.reports.destroy');
     Route::get('/assembly/operators', OperatorManager::class)
         ->middleware('can:assembly.operators.manage')
         ->name('assembly.operators.index');

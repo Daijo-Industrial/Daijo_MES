@@ -96,6 +96,11 @@
                         class="rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800">
                         Submit Laporan
                     </button>
+                    <button type="button" wire:click="deleteReport"
+                        wire:confirm="Hapus seluruh draft laporan ini? Data yang dihapus tidak dapat dikembalikan."
+                        class="rounded-md border border-rose-300 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50">
+                        Hapus Draft
+                    </button>
                 @else
                     @can('assembly.reports.approve')
                         @if ($report->status === 'submitted')

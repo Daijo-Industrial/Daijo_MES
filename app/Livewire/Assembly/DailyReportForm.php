@@ -1007,6 +1007,26 @@ class DailyReportForm extends Component
         $this->saveStatus = 'Laporan dibuka kembali ke draft';
     }
 
+    public function deleteReport(): mixed
+    {
+        if (! Gate::allows('assembly.reports.create')) {
+            abort(403);
+        }
+
+        if ($this->report->isLocked()) {
+            $this->addError('report', 'Hanya laporan berstatus draft yang dapat dihapus.');
+
+            return null;
+        }
+
+        $lineCode = $this->report->line_code;
+        $this->report->delete();
+
+        session()->flash('success', 'Draft laporan berhasil dihapus.');
+
+        return redirect()->route('assembly.reports.launcher', ['line' => $lineCode]);
+    }
+
     public function clonePreviousShift(): void
     {
         if ($this->report->isLocked()) {
