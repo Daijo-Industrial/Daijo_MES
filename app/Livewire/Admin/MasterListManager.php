@@ -11,6 +11,7 @@ use App\Models\MasterListItem;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
@@ -19,6 +20,30 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 class MasterListManager extends Component
 {
     use WithFileUploads, WithPagination;
+
+    public const MANUAL_ITEM_FIELDS = [
+        'item_code' => ['Item Code', 'required|string|max:255', 'text'],
+        'item_name' => ['Nama Item', 'required|string|max:255', 'text'],
+        'customer_code' => ['Customer Code', 'nullable|string|max:255', 'text'],
+        'project_code' => ['Project Code', 'nullable|string|max:255', 'text'],
+        'tipe_mesin' => ['Tipe Mesin', 'nullable|string|max:255', 'text'],
+        'standart_packaging_list' => ['Standar Packaging (pcs)', 'nullable|integer|min:0|max:2147483647', '1'],
+        'setup_time_minute' => ['Setup Time (menit)', 'nullable|integer|min:0|max:2147483647', '1'],
+        'pair' => ['Pair', 'nullable|integer|min:0|max:2147483647', '1'],
+        'cavity' => ['Cavity', 'nullable|integer|min:0|max:2147483647', '1'],
+        'cycle_time' => ['Cycle Time (detik)', 'nullable|integer|min:0|max:2147483647', '1'],
+        'family' => ['Family', 'nullable|string|max:255', 'text'],
+        'part_weight' => ['Berat Part (kg)', 'nullable|numeric|min:0|max:9999999.999|decimal:0,3', '0.001'],
+        'description_in_foreign_lang' => ['Deskripsi Bahasa Asing', 'nullable|string|max:255', 'text'],
+        'color' => ['Warna', 'nullable|string|max:255', 'text'],
+        'half_code_1' => ['Half Code 1', 'nullable|string|max:255', 'text'],
+        'half_code_2' => ['Half Code 2', 'nullable|string|max:255', 'text'],
+        'position' => ['Posisi', 'nullable|string|max:255', 'text'],
+    ];
+
+    public bool $showManualItemForm = false;
+
+    public array $manualItem = [];
 
     public $search = '';
 
@@ -111,6 +136,76 @@ class MasterListManager extends Component
         $this->filterScope = 'DIC_ACTIVE';
         $this->filterConnection = 'UNASSIGNED';
         $this->resetPage('itemsPage');
+    }
+
+    public function openManualItemForm(): void
+    {
+        abort_unless($this->canCreateManualItem(), 403);
+
+        $this->showManualItemForm = true;
+    }
+
+    public function closeManualItemForm(): void
+    {
+        foreach (array_keys(self::MANUAL_ITEM_FIELDS) as $field) {
+            $this->resetValidation("manualItem.{$field}");
+        }
+
+        $this->reset('showManualItemForm', 'manualItem');
+    }
+
+    public function createManualItem(): void
+    {
+        abort_unless($this->canCreateManualItem(), 403);
+
+        $rules = [];
+        $labels = [];
+        foreach (self::MANUAL_ITEM_FIELDS as $field => [$label, $rule]) {
+            $key = "manualItem.{$field}";
+            $rules[$key] = $rule;
+            $labels[$key] = $label;
+            if (is_string($this->manualItem[$field] ?? null)) {
+                $value = trim($this->manualItem[$field]);
+                $this->manualItem[$field] = $value === '' ? null : $value;
+            }
+        }
+        $data = $this->validate($rules, [], $labels)['manualItem'];
+        $data['customer_code'] = in_array($data['customer_code'] ?? null, [null, '-', 'null'], true)
+            ? '0'
+            : $data['customer_code'];
+        $data['cavity'] ??= 0;
+
+        $item = DB::transaction(function () use ($data) {
+            if (MasterListItem::where('item_code', $data['item_code'])->lockForUpdate()->first(['id'])) {
+                throw ValidationException::withMessages(['manualItem.item_code' => 'Item Code ini sudah terdaftar.']);
+            }
+
+            $item = MasterListItem::create($data);
+
+            MasterItemLog::create([
+                'user_id' => auth()->id(),
+                'item_code' => $item->item_code,
+                'action' => 'create',
+                'new_values' => $item->only(array_keys(self::MANUAL_ITEM_FIELDS)),
+            ]);
+
+            return $item;
+        }, 3);
+
+        $this->closeManualItemForm();
+        $this->search = $item->item_code;
+        $this->filterScope = 'ALL';
+        $this->filterConnection = 'ALL';
+        $this->resetPage('itemsPage');
+
+        session()->flash('message', "Item {$item->item_code} berhasil ditambahkan.");
+    }
+
+    private function canCreateManualItem(): bool
+    {
+        $user = auth()->user();
+
+        return $user?->isSuperuser() || $user?->can('view-admin-links');
     }
 
     public function startEdit($itemId, $field)

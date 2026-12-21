@@ -336,6 +336,15 @@
                             <input type="text" id="operator" name="operator" placeholder="Leave empty for blank line" class="block w-full px-4 py-2 border border-slate-300 rounded-lg shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
                         </div>
 
+                        <div id="material_lot_field" class="md:col-span-2">
+                            <label for="material_lot" class="block text-sm font-semibold text-slate-700 mb-2">Lot Material</label>
+                            <input type="text" id="material_lot" name="material_lot" maxlength="64" value="{{ old('material_lot') }}" placeholder="Contoh: LD9082451"
+                                class="block w-full px-4 py-2 border border-slate-300 rounded-lg shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            @error('material_lot')
+                                <p class="mt-1 text-sm text-red-700">{{ $message }}</p>
+                            @enderror
+                        </div>
+
                         <!-- Customer -->
                         <div class="md:col-span-2">
                             <label for="customer" class="block text-sm font-semibold text-slate-700 mb-2">Customer</label>
@@ -582,6 +591,8 @@
             const customerInput = document.getElementById('customer');
             const warehouseInput = document.getElementById('warehouse');
             const quantityInput = document.getElementById('quantity');
+            const materialLotField = document.getElementById('material_lot_field');
+            const materialLotInput = document.getElementById('material_lot');
             const barcodeTypeRadios = document.querySelectorAll('input[name="barcode_type"]');
             const cardDefault = document.getElementById('card_type_default');
             const cardSharp = document.getElementById('card_type_sharp');
@@ -881,6 +892,9 @@
             // Handle Barcode Type Switch
             barcodeTypeRadios.forEach(radio => {
                 radio.addEventListener('change', function () {
+                    materialLotField.hidden = this.value !== 'default';
+                    materialLotInput.disabled = materialLotField.hidden;
+
                     // Reset all cards
                     [cardDefault, cardSharp, cardYanfeng, cardItsp, cardVinfast].forEach(card => {
                         if (card) {

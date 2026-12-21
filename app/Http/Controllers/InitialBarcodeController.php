@@ -181,6 +181,7 @@ class InitialBarcodeController extends Controller
             'prod_date' => 'nullable|date',
             'operator' => 'nullable|string',
             'customer' => 'nullable|string',
+            'material_lot' => 'nullable|string|max:64',
             'barcode_type' => 'nullable|string|in:default,sharp,yanfeng,itsp,vinfast',
             'qad' => 'nullable|string|max:255',
             'model' => 'nullable|string|max:255',
@@ -208,6 +209,7 @@ class InitialBarcodeController extends Controller
         $operator = $request->input('operator') ?: '-';
         $customer = $request->input('customer') ?: '-';
         $barcodeType = $request->input('barcode_type', 'default');
+        $materialLot = $barcodeType === 'default' ? $request->input('material_lot') : null;
         $isTrial = $request->boolean('is_trial');
         $isSp = $request->boolean('is_sp');
         $remark = $request->input('remark');
@@ -266,7 +268,7 @@ class InitialBarcodeController extends Controller
         $logoBase64 = $this->getLogoBase64();
         $vinfastLogoBase64 = $this->getVinfastLogoBase64();
 
-        return view('barcode.custom_generate_print', compact('labels', 'barcodeType', 'logoBase64', 'vinfastLogoBase64'));
+        return view('barcode.custom_generate_print', compact('labels', 'barcodeType', 'logoBase64', 'vinfastLogoBase64', 'materialLot'));
     }
 
     public function customGenerateReprint($id)
