@@ -168,4 +168,32 @@ class AssemblyDailyReportCoreTest extends TestCase
             'reason' => 'Ornament delay',
         ]);
     }
+
+    public function test_daily_report_form_renders_collapsible_list_separated_badge_and_searchable_dropdowns(): void
+    {
+        $report = AssemblyDailyReport::create([
+            'report_date' => '2026-12-21',
+            'line_code' => 'A',
+            'shift' => 1,
+        ]);
+
+        AssemblyReportJob::create([
+            'report_id' => $report->id,
+            'seq_no' => 1,
+            'part_no' => '76911C021P',
+            'part_name' => 'GARNISH ASSY PREMIUM RH 5J45',
+        ]);
+
+        Livewire::actingAs($this->user)
+            ->test(DailyReportForm::class, ['report' => $report])
+            ->assertSee('jobListOpen', false)
+            ->assertSee('Daftar Job (1)')
+            ->assertSee('data-tom-model="editorId"', false)
+            ->assertSee('data-tom-model="qcId"', false)
+            ->set('activeTab', 'manpower')
+            ->assertSee('data-tom-model="selectedStation"', false)
+            ->assertSee('data-tom-model="selectedOperatorId"', false)
+            ->set('activeTab', 'ng')
+            ->assertSee('data-tom-model="ngDefectId"', false);
+    }
 }

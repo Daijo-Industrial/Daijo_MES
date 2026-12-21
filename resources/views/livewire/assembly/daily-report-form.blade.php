@@ -1,4 +1,48 @@
-<div class="max-w-7xl mx-auto px-3 py-4 sm:px-6 sm:py-6 space-y-4">
+<div class="max-w-7xl mx-auto px-3 py-4 sm:px-6 sm:py-6 space-y-4"
+    x-data="{
+        step: '{{ ($editorId && $qcId) ? 'list' : 'staff' }}',
+        jobListOpen: true,
+        jobChosen: false,
+        setStep(next) {
+            this.step = next;
+            this.jobListOpen = (next === 'list');
+            this.jobChosen = (next === 'job');
+        },
+        initTomSelect(el, model, isLive = false, disabled = false) {
+            if (!window.TomSelect || el.tomselect) return;
+            const ts = new window.TomSelect(el, {
+                allowEmptyOption: true,
+                create: false,
+                maxOptions: 200,
+                onFocus: () => {
+                    ts.clear(true);
+                    ts.setTextboxValue('');
+                    ts.refreshOptions(true);
+                },
+                onBlur: () => {
+                    const saved = this.$wire.get(model);
+                    const next = (saved === null || saved === undefined) ? '' : String(saved);
+                    if (ts.getValue() !== next) {
+                        ts.setValue(next, true);
+                    }
+                },
+                onChange: (value) => {
+                    this.$wire.set(model, value === '' ? null : value, isLive);
+                }
+            });
+            if (disabled) ts.disable();
+            const currentVal = this.$wire.get(model);
+            if (currentVal !== null && currentVal !== undefined) {
+                ts.setValue(String(currentVal), true);
+            }
+            this.$watch('$wire.' + model, (val) => {
+                const next = (val === null || val === undefined) ? '' : String(val);
+                if (ts.getValue() !== next) {
+                    ts.setValue(next, true);
+                }
+            });
+        }
+    }">
     {{-- Top Bar --}}
     <div class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -37,29 +81,58 @@
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full sm:w-auto sm:min-w-[320px]">
-                <div class="min-w-0">
-                    <label for="header-editor" class="block text-xs font-semibold text-slate-700 mb-1">Editor</label>
-                    <select id="header-editor" wire:model.live="editorId" @disabled($report->isLocked())
-                        class="w-full min-w-0 rounded-md border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:border-slate-700 focus:ring-slate-700">
-                        <option value="">-- Pilih Editor --</option>
-                        @foreach ($operators as $op)
-                            <option value="{{ $op->id }}">{{ $op->display_label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="min-w-0">
-                    <label for="header-qc" class="block text-xs font-semibold text-slate-700 mb-1">QC</label>
-                    <select id="header-qc" wire:model.live="qcId" @disabled($report->isLocked())
-                        class="w-full min-w-0 rounded-md border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:border-slate-700 focus:ring-slate-700">
-                        <option value="">-- Pilih QC --</option>
-                        @foreach ($operators as $op)
-                            <option value="{{ $op->id }}">{{ $op->display_label }}</option>
-                        @endforeach
-                    </select>
-                </div>
+            <div x-show="step !== 'staff'" x-cloak class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="rounded border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-700">
+                    Editor: <strong class="text-slate-900">{{ $report->editor?->nickname ?? '-' }}</strong>
+                    <span class="mx-1.5 text-slate-300">|</span>
+                    QC: <strong class="text-slate-900">{{ $report->qc?->nickname ?? '-' }}</strong>
+                </span>
+                <button type="button" @click="setStep('staff')"
+                    class="rounded border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50">
+                    Ubah
+                </button>
             </div>
         </div>
+    </div>
+
+    {{-- Step 1: Dedicated Editor & QC Selection State --}}
+    <div x-show="step === 'staff'" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm max-w-xl mx-auto space-y-4">
+        <div>
+            <h2 class="text-base font-bold text-slate-900">Pilih Editor &amp; QC</h2>
+            <p class="text-xs text-slate-600">Pilih penanggung jawab laporan sebelum mengisi daftar job.</p>
+        </div>
+
+        <div class="space-y-3">
+            <div class="min-w-0" wire:ignore>
+                <label for="header-editor" class="block text-xs font-semibold text-slate-700 mb-1">Editor</label>
+                <select id="header-editor" x-init="initTomSelect($el, 'editorId', true, {{ $report->isLocked() ? 'true' : 'false' }})"
+                    data-tom-model="editorId"
+                    @disabled($report->isLocked())
+                    class="w-full min-w-0 rounded-md border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:border-slate-700 focus:ring-slate-700">
+                    <option value="">-- Pilih Editor --</option>
+                    @foreach ($operators as $op)
+                        <option value="{{ $op->id }}" @selected((int) $editorId === (int) $op->id)>{{ $op->display_label }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="min-w-0" wire:ignore>
+                <label for="header-qc" class="block text-xs font-semibold text-slate-700 mb-1">QC</label>
+                <select id="header-qc" x-init="initTomSelect($el, 'qcId', true, {{ $report->isLocked() ? 'true' : 'false' }})"
+                    data-tom-model="qcId"
+                    @disabled($report->isLocked())
+                    class="w-full min-w-0 rounded-md border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:border-slate-700 focus:ring-slate-700">
+                    <option value="">-- Pilih QC --</option>
+                    @foreach ($operators as $op)
+                        <option value="{{ $op->id }}" @selected((int) $qcId === (int) $op->id)>{{ $op->display_label }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+
+        <button type="button" @click="setStep('list')"
+            class="w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+            Lanjut ke Daftar Job ({{ $report->jobs->count() }})
+        </button>
     </div>
 
     @if ($errors->any())
@@ -72,8 +145,8 @@
         </div>
     @endif
 
-    {{-- Review & Sign-Off Bar --}}
-    <div class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    {{-- Review & Sign-Off Bar (visible on Job List state) --}}
+    <div x-show="step === 'list'" x-cloak class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
         @if (! empty($reviewWarnings))
             <div class="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 <div class="font-bold mb-1">Peringatan (tetap dapat di-submit):</div>
@@ -132,22 +205,30 @@
         </div>
     </div>
 
-    {{-- Main Layout: 1-col phone, 2-col tablet/desktop --}}
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-        {{-- Left Column: Job List --}}
-        <aside class="md:col-span-4 min-w-0 space-y-3">
+    {{-- Main Layout: Show ONLY Job List OR ONLY Selected Job Editor --}}
+    <div x-show="step !== 'staff'" x-cloak class="space-y-4">
+        {{-- Job List View --}}
+        <aside x-show="step === 'list'" class="min-w-0 space-y-3">
             <div class="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-                <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center justify-between gap-2 mb-3">
                     <h2 class="text-sm font-bold text-slate-900">Daftar Job ({{ $report->jobs->count() }})</h2>
-                    @unless ($report->isLocked())
-                        <button type="button" wire:click="$toggle('showAddJob')"
-                            class="inline-flex items-center gap-1 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
-                            <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
-                            </svg>
-                            <span>{{ $report->jobs->where('source', 'plan')->isNotEmpty() ? 'Job Tambahan' : 'Tambah Job' }}</span>
-                        </button>
-                    @endunless
+                    <div class="flex items-center gap-1.5">
+                        @if ($activeJob)
+                            <button type="button" @click="setStep('job')"
+                                class="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                Tutup
+                            </button>
+                        @endif
+                        @unless ($report->isLocked())
+                            <button type="button" wire:click="$toggle('showAddJob')"
+                                class="inline-flex items-center gap-1 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
+                                </svg>
+                                <span>{{ $report->jobs->where('source', 'plan')->isNotEmpty() ? 'Job Tambahan' : 'Tambah Job' }}</span>
+                            </button>
+                        @endunless
+                    </div>
                 </div>
 
                 @if ($showAddJob && ! $report->isLocked())
@@ -236,27 +317,46 @@
 
                 <div class="space-y-2">
                     @forelse ($report->jobs as $job)
-                        <button type="button" wire:click="selectJob({{ $job->id }})"
-                            class="w-full overflow-hidden rounded-md border p-3 text-left transition
-                            {{ $activeJobId === $job->id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50' }}">
+                        <button type="button"
+                            wire:click="selectJob({{ $job->id }})"
+                            @click="setStep('job')"
+                            class="w-full overflow-hidden rounded-md border p-3 text-left transition"
+                            :class="(jobChosen && {{ $activeJobId === $job->id ? 'true' : 'false' }})
+                                ? 'border-slate-900 bg-slate-900 text-white'
+                                : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50'">
                             <div class="flex items-center justify-between gap-2 min-w-0">
-                                <span class="text-xs font-bold truncate">#{{ $job->seq_no }} {{ $job->part_no }}</span>
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                        :class="(jobChosen && {{ $activeJobId === $job->id ? 'true' : 'false' }})
+                                            ? 'bg-white/15 text-white'
+                                            : 'bg-slate-100 text-slate-700 border border-slate-300'">
+                                        #{{ $job->seq_no }}
+                                    </span>
+                                    <span class="text-xs font-bold truncate">{{ $job->part_no }}</span>
+                                </div>
                                 <div class="flex items-center gap-1 shrink-0">
                                     @if ($job->is_unplanned)
-                                        <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase
-                                            {{ $activeJobId === $job->id ? 'border-slate-500 text-slate-200' : 'border-slate-300 bg-slate-100 text-slate-700' }}">
+                                        <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                            :class="(jobChosen && {{ $activeJobId === $job->id ? 'true' : 'false' }})
+                                                ? 'border-slate-500 text-slate-200'
+                                                : 'border-slate-300 bg-slate-100 text-slate-700'">
                                             Swap
                                         </span>
                                     @endif
                                     @if ($job->is_parallel)
-                                        <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase
-                                            {{ $activeJobId === $job->id ? 'border-amber-300 text-amber-200' : 'border-amber-300 bg-amber-50 text-amber-800' }}">
+                                        <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                            :class="(jobChosen && {{ $activeJobId === $job->id ? 'true' : 'false' }})
+                                                ? 'border-amber-300 text-amber-200'
+                                                : 'border-amber-300 bg-amber-50 text-amber-800'">
                                             Parallel
                                         </span>
                                     @endif
                                 </div>
                             </div>
-                            <div class="mt-0.5 text-[11px] truncate {{ $activeJobId === $job->id ? 'text-slate-300' : 'text-slate-600' }}">
+                            <div class="mt-0.5 text-[11px] truncate"
+                                :class="(jobChosen && {{ $activeJobId === $job->id ? 'true' : 'false' }})
+                                    ? 'text-slate-300'
+                                    : 'text-slate-600'">
                                 {{ $job->part_name ?: '-' }}
                             </div>
                             <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-semibold">
@@ -277,17 +377,27 @@
             </div>
         </aside>
 
-        {{-- Right Column: Active Job Editor --}}
-        <section class="md:col-span-8 min-w-0 space-y-3">
+        {{-- Active Job Editor View (Shown only when a Job is selected) --}}
+        <section x-show="step === 'job'" x-cloak class="min-w-0 space-y-3">
             @if ($activeJob)
                 {{-- Job Header Summary --}}
                 <div class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="min-w-0">
-                            <div class="text-xs font-semibold text-slate-500">
-                                Job #{{ $activeJob->seq_no }} {{ $activeJob->customer_name ? '· ' . $activeJob->customer_name : '' }}
+                            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+                                <button type="button"
+                                    @click="setStep('list')"
+                                    class="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+                                    <span>&larr; Daftar Job ({{ $report->jobs->count() }})</span>
+                                </button>
+                                <span class="rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">
+                                    #{{ $activeJob->seq_no }}
+                                </span>
+                                @if ($activeJob->customer_name)
+                                    <span>{{ $activeJob->customer_name }}</span>
+                                @endif
                             </div>
-                            <h2 class="text-base sm:text-lg font-bold text-slate-900 truncate">{{ $activeJob->part_no }}</h2>
+                            <h2 class="mt-1 text-base sm:text-lg font-bold text-slate-900 truncate">{{ $activeJob->part_no }}</h2>
                             <p class="text-xs text-slate-600">{{ $activeJob->part_name ?: '-' }}</p>
                             @if ($activeJob->source === 'plan')
                                 <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
@@ -525,17 +635,25 @@
                                         </button>
                                     </div>
                                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                        <select wire:model="selectedStation" class="rounded-md border border-slate-300 px-2.5 py-2 text-xs">
-                                            @foreach ($stations as $key => $label)
-                                                <option value="{{ $key }}">{{ $label }}</option>
-                                            @endforeach
-                                        </select>
-                                        <select wire:model="selectedOperatorId" class="rounded-md border border-slate-300 px-2.5 py-2 text-xs">
-                                            <option value="">-- Pilih Operator --</option>
-                                            @foreach ($operators as $op)
-                                                <option value="{{ $op->id }}">{{ $op->display_label }}</option>
-                                            @endforeach
-                                        </select>
+                                        <div wire:ignore wire:key="ts-station-{{ $activeJob->id }}">
+                                            <select x-init="initTomSelect($el, 'selectedStation', false)"
+                                                data-tom-model="selectedStation"
+                                                class="w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs">
+                                                @foreach ($stations as $key => $label)
+                                                    <option value="{{ $key }}" @selected($selectedStation === $key)>{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div wire:ignore wire:key="ts-operator-{{ $activeJob->id }}">
+                                            <select x-init="initTomSelect($el, 'selectedOperatorId', false)"
+                                                data-tom-model="selectedOperatorId"
+                                                class="w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs">
+                                                <option value="">-- Pilih Operator --</option>
+                                                @foreach ($operators as $op)
+                                                    <option value="{{ $op->id }}" @selected((int) $selectedOperatorId === (int) $op->id)>{{ $op->display_label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
                                         <button type="button" wire:click="addManpower"
                                             class="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800">
                                             Tambah Operator
@@ -648,12 +766,14 @@
                                             <input type="text" wire:model="ngPartNo"
                                                 class="w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs" />
                                         </div>
-                                        <div>
+                                        <div wire:ignore wire:key="ts-defect-{{ $activeJob->id }}">
                                             <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Jenis Defect</label>
-                                            <select wire:model="ngDefectId" class="w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs">
+                                            <select x-init="initTomSelect($el, 'ngDefectId', false)"
+                                                data-tom-model="ngDefectId"
+                                                class="w-full rounded-md border border-slate-300 px-2.5 py-2 text-xs">
                                                 <option value="">-- Pilih Defect --</option>
                                                 @foreach ($defects as $defect)
-                                                    <option value="{{ $defect->id }}">{{ $defect->name }}</option>
+                                                    <option value="{{ $defect->id }}" @selected((int) $ngDefectId === (int) $defect->id)>{{ $defect->name }}</option>
                                                 @endforeach
                                             </select>
                                         </div>
