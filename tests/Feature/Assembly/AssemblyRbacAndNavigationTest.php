@@ -7,6 +7,7 @@ use App\Models\AssemblyDailyReport;
 use App\Models\AssemblyLineOperator;
 use App\Models\AssemblyReportJob;
 use App\Models\Permission;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\NavigationService;
@@ -34,11 +35,15 @@ class AssemblyRbacAndNavigationTest extends TestCase
 
     public function test_scoped_permissions_filter_navigation_and_block_approve(): void
     {
-        $role = Role::create(['name' => 'ASSEMBLY-LINE', 'permissions_configured' => true]);
+        $role = Role::create(['name' => 'ASSEMBLY-LINE']);
+        $group = PermissionGroup::create(['name' => 'ASSEMBLY-LINE-PG', 'is_active' => true]);
         $createPerm = Permission::where('name', 'assembly.reports.create')->firstOrFail();
-        $role->permissions()->attach($createPerm->id);
+        $group->permissions()->attach($createPerm->id);
 
-        $lineUser = User::factory()->create(['role_id' => $role->id]);
+        $lineUser = User::factory()->create([
+            'role_id' => $role->id,
+            'permission_group_id' => $group->id,
+        ]);
 
         // Can open launcher, cannot access planner or operator CRUD
         $this->actingAs($lineUser)->get(route('assembly.reports.launcher'))->assertOk();
@@ -73,8 +78,7 @@ class AssemblyRbacAndNavigationTest extends TestCase
 
     public function test_active_sidebar_link_marks_data_active_and_centers_on_load(): void
     {
-        $role = Role::firstOrCreate(['name' => 'SUPER-ADMIN']);
-        $user = User::factory()->create(['role_id' => $role->id]);
+        $user = User::factory()->create(['is_superuser' => true]);
 
         $this->actingAs($user)
             ->get(route('assembly.reports.launcher'))
@@ -83,28 +87,26 @@ class AssemblyRbacAndNavigationTest extends TestCase
             ->assertSee('centerActiveLink()', false);
     }
 
-    public function test_seeded_assembly_roles_have_expected_permissions_and_isolation(): void
+    public function test_seeded_assembly_roles_exist_and_permission_group_isolates_access(): void
     {
-        $plannerRole = Role::where('name', 'ASSEMBLY-PLANNER')->firstOrFail();
-        $leaderRole = Role::where('name', 'ASSEMBLY-LEADER')->firstOrFail();
-        $supervisorRole = Role::where('name', 'ASSEMBLY-SUPERVISOR')->firstOrFail();
-        $lineRole = Role::where('name', 'ASSEMBLY-PROCESS')->firstOrFail();
+        $this->assertNotNull(Role::where('name', 'ASSEMBLY-PLANNER')->first());
+        $this->assertNotNull(Role::where('name', 'ASSEMBLY-LEADER')->first());
+        $this->assertNotNull(Role::where('name', 'ASSEMBLY-SUPERVISOR')->first());
+        $this->assertNotNull(Role::where('name', 'ASSEMBLY-PROCESS')->first());
 
-        $planner = User::factory()->create(['role_id' => $plannerRole->id]);
-        $leader = User::factory()->create(['role_id' => $leaderRole->id]);
-        $supervisor = User::factory()->create(['role_id' => $supervisorRole->id]);
-        $line = User::factory()->create(['role_id' => $lineRole->id]);
+        $plannerGroup = PermissionGroup::create(['name' => 'ASSEMBLY-PLANNER-PG', 'is_active' => true]);
+        $plannerGroup->permissions()->attach(Permission::where('name', 'assembly.plans.manage')->firstOrFail()->id);
+
+        $leaderGroup = PermissionGroup::create(['name' => 'ASSEMBLY-LEADER-PG', 'is_active' => true]);
+        $leaderGroup->permissions()->attach(Permission::where('name', 'assembly.reports.approve')->firstOrFail()->id);
+
+        $planner = User::factory()->create(['permission_group_id' => $plannerGroup->id]);
+        $leader = User::factory()->create(['permission_group_id' => $leaderGroup->id]);
 
         $this->assertTrue($planner->hasPermission('assembly.plans.manage'));
         $this->assertFalse($planner->hasPermission('assembly.reports.approve'));
 
         $this->assertTrue($leader->hasPermission('assembly.reports.approve'));
         $this->assertFalse($leader->hasPermission('assembly.plans.manage'));
-
-        $this->assertTrue($supervisor->hasPermission('assembly.plans.manage'));
-        $this->assertTrue($supervisor->hasPermission('assembly.reports.approve'));
-
-        $this->assertTrue($line->hasPermission('assembly.reports.create'));
-        $this->assertFalse($line->hasPermission('assembly.reports.approve'));
     }
 }
