@@ -105,15 +105,15 @@
                     <span class="text-xs font-semibold text-emerald-700">{{ $statusMessage }}</span>
                 @endif
                 <div class="inline-flex rounded-md border border-slate-300 bg-white p-0.5">
-                    <button type="button" wire:click="$set('viewMode', 'az')"
-                        class="rounded px-2.5 py-1 text-xs font-semibold transition
-                        {{ $viewMode === 'az' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900' }}">
-                        Urut A-Z
-                    </button>
                     <button type="button" wire:click="$set('viewMode', 'floor')"
                         class="rounded px-2.5 py-1 text-xs font-semibold transition
                         {{ $viewMode === 'floor' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900' }}">
                         Per Floor
+                    </button>
+                    <button type="button" wire:click="$set('viewMode', 'az')"
+                        class="rounded px-2.5 py-1 text-xs font-semibold transition
+                        {{ $viewMode === 'az' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900' }}">
+                        Urut A-Z
                     </button>
                 </div>
             </div>
@@ -141,103 +141,166 @@
         </div>
     @endif
 
-    {{-- Add Item Drawer --}}
+    {{-- Focused Line Multi-Job Modal --}}
     @if ($selectedLine !== '' && ! $plan->isReleased())
-        <div class="rounded-lg border border-slate-300 bg-white p-4 shadow-sm space-y-3">
-            <div class="flex items-center justify-between">
-                <h2 class="text-sm font-bold text-slate-900">
-                    Tambah Plan — {{ $lines[$selectedLine]['label'] ?? $selectedLine }}
-                </h2>
-                <button type="button" wire:click="$set('selectedLine', '')" class="text-xs text-slate-500 hover:text-slate-800">Tutup</button>
-            </div>
-
-            @if ($partSelected)
-                <div class="flex items-start justify-between gap-2 rounded-md border border-emerald-300 bg-emerald-50 p-2.5">
-                    <div class="min-w-0">
-                        <div class="text-xs font-bold text-slate-900">{{ $partNo }}</div>
-                        <div class="text-xs text-slate-600 truncate">{{ $partName ?: '-' }} {{ $customerName ? '· ' . $customerName : '' }}</div>
+        @php $modalLineItems = $itemsByLine->get($selectedLine, collect()); @endphp
+        <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4"
+            x-data
+            x-on:keydown.escape.window="$wire.closeLineModal()"
+            x-on:focus-plan-part-search.window="$nextTick(() => $refs.partSearchInput?.focus())">
+            <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-lg border border-slate-300 bg-white shadow-xl">
+                <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-slate-900">
+                            Kelola Plan — {{ $lines[$selectedLine]['label'] ?? $selectedLine }}
+                        </h2>
+                        <p class="text-[11px] text-slate-600">
+                            {{ \Carbon\Carbon::parse($planDate)->translatedFormat('d M Y') }} · {{ $modalLineItems->count() }} job terdaftar
+                        </p>
                     </div>
-                    <button type="button" wire:click="clearPickedPart"
-                        class="shrink-0 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">
-                        Ganti Part
+                    <button type="button" wire:click="closeLineModal"
+                        class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        Selesai
                     </button>
                 </div>
-            @elseif ($manualPartMode)
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input type="text" wire:model="partNo" placeholder="Part No *" class="rounded-md border border-slate-300 px-2.5 py-2 text-xs" />
-                    <input type="text" wire:model="partName" placeholder="Part Name" class="rounded-md border border-slate-300 px-2.5 py-2 text-xs" />
-                    <div class="flex gap-2">
-                        <input type="text" wire:model="customerName" placeholder="Customer" class="flex-1 rounded-md border border-slate-300 px-2.5 py-2 text-xs" />
-                        <button type="button" wire:click="clearPickedPart" class="text-[11px] underline text-slate-600 shrink-0">Katalog</button>
-                    </div>
-                </div>
-            @else
-                <div class="space-y-1.5">
-                    <input type="text" wire:model.live.debounce.300ms="partSearch"
-                        placeholder="Cari Part No / Part Name dari MasterListItem..."
-                        class="w-full rounded-md border border-slate-300 px-3 py-2 text-xs" />
-                    @if (! empty($partResults))
-                        <div class="max-h-44 overflow-y-auto divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
-                            @foreach ($partResults as $res)
-                                <button type="button" wire:click="pickMasterItem(@js($res['item_code']))"
-                                    class="w-full px-3 py-2 text-left hover:bg-slate-50">
-                                    <div class="text-xs font-semibold text-slate-900">{{ $res['item_code'] }}</div>
-                                    <div class="text-[11px] text-slate-600 truncate">{{ $res['item_name'] }}</div>
-                                </button>
+
+                <div class="p-4 space-y-4">
+                    {{-- Existing Jobs on Selected Line --}}
+                    @if ($modalLineItems->isNotEmpty())
+                        <div class="divide-y divide-slate-200 rounded-md border border-slate-200 bg-slate-50/50">
+                            @foreach ($modalLineItems as $item)
+                                <div class="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-slate-900 truncate">
+                                            S{{ $item->shift }} #{{ $item->seq_no }} · {{ $item->part_no }}
+                                            @if ($item->part_name)
+                                                <span class="font-normal text-slate-600">— {{ $item->part_name }}</span>
+                                            @endif
+                                        </div>
+                                        <div class="text-[11px] text-slate-600">
+                                            Plan: <strong>{{ $item->plan_qty }}</strong>
+                                            @if ($item->target_per_hour) · Target: {{ $item->target_per_hour }}/jam @endif
+                                            @if ($item->mp_plan) · MP: {{ $item->mp_plan }} @endif
+                                            @if ($item->picOperator) · PIC: {{ $item->picOperator->nickname }} @endif
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" wire:click="moveItem({{ $item->id }}, 'up')"
+                                            class="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                                            title="Naikkan urutan">
+                                            &uarr;
+                                        </button>
+                                        <button type="button" wire:click="moveItem({{ $item->id }}, 'down')"
+                                            class="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                                            title="Turunkan urutan">
+                                            &darr;
+                                        </button>
+                                        <button type="button" wire:click="removeItem({{ $item->id }})"
+                                            class="ml-1 text-[11px] font-semibold text-rose-700 hover:underline">
+                                            Hapus
+                                        </button>
+                                    </div>
+                                </div>
                             @endforeach
                         </div>
                     @endif
-                    <button type="button" wire:click="enableManualPart" class="text-[11px] font-semibold text-slate-600 underline">
-                        Part belum terdaftar? Input manual
-                    </button>
-                </div>
-            @endif
 
-            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
-                <div>
-                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Shift</label>
-                    <select wire:model="selectedShift" class="w-full rounded-md border border-slate-300 px-2 py-2 text-xs">
-                        @foreach ($shifts as $sKey => $sVal)
-                            <option value="{{ $sKey }}">{{ $sVal['label'] }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">PIC (Editor)</label>
-                    <select wire:model="picOperatorId" class="w-full rounded-md border border-slate-300 px-2 py-2 text-xs">
-                        <option value="">-- PIC --</option>
-                        @foreach ($operators as $op)
-                            <option value="{{ $op->id }}">{{ $op->nickname }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Plan Qty *</label>
-                    <input type="number" inputmode="numeric" min="1" wire:model="planQty" placeholder="0"
-                        class="w-full rounded-md border border-slate-300 px-2 py-2 text-xs" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Target / Jam</label>
-                    <input type="number" inputmode="numeric" min="1" wire:model="targetPerHour" placeholder="pcs/jam"
-                        class="w-full rounded-md border border-slate-300 px-2 py-2 text-xs" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">MP Plan</label>
-                    <input type="number" inputmode="numeric" min="1" wire:model="mpPlan" placeholder="MP"
-                        class="w-full rounded-md border border-slate-300 px-2 py-2 text-xs" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">SPK No</label>
-                    <input type="text" wire:model="spkNo" placeholder="Opsional"
-                        class="w-full rounded-md border border-slate-300 px-2 py-2 text-xs" />
-                </div>
-            </div>
+                    {{-- Rapid Multi-Input Form (Shift, PIC, MP Plan stay sticky) --}}
+                    <div class="rounded-md border border-slate-300 bg-slate-50 p-3 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-800">Tambah Job (Shift, PIC &amp; MP tetap tersimpan)</span>
+                        </div>
 
-            <div class="flex justify-end">
-                <button type="button" wire:click="addItem"
-                    class="rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
-                    Simpan ke Plan
-                </button>
+                        @if ($partSelected)
+                            <div class="flex items-start justify-between gap-2 rounded-md border border-emerald-300 bg-white p-2.5">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-slate-900">{{ $partNo }}</div>
+                                    <div class="text-xs text-slate-600 truncate">{{ $partName ?: '-' }} {{ $customerName ? '· ' . $customerName : '' }}</div>
+                                </div>
+                                <button type="button" wire:click="clearPickedPart"
+                                    class="shrink-0 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100">
+                                    Ganti Part
+                                </button>
+                            </div>
+                        @elseif ($manualPartMode)
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <input type="text" wire:model="partNo" placeholder="Part No *" class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs" />
+                                <input type="text" wire:model="partName" placeholder="Part Name" class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs" />
+                                <div class="flex gap-2">
+                                    <input type="text" wire:model="customerName" placeholder="Customer" class="flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs" />
+                                    <button type="button" wire:click="clearPickedPart" class="text-[11px] underline text-slate-600 shrink-0">Katalog</button>
+                                </div>
+                            </div>
+                        @else
+                            <div class="space-y-1.5">
+                                <input type="text" x-ref="partSearchInput" wire:model.live.debounce.300ms="partSearch"
+                                    placeholder="Cari Part No / Part Name dari MasterListItem..."
+                                    class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs" />
+                                @if (! empty($partResults))
+                                    <div class="max-h-44 overflow-y-auto divide-y divide-slate-200 rounded-md border border-slate-200 bg-white">
+                                        @foreach ($partResults as $res)
+                                            <button type="button" wire:click="pickMasterItem(@js($res['item_code']))"
+                                                class="w-full px-3 py-2 text-left hover:bg-slate-50">
+                                                <div class="text-xs font-semibold text-slate-900">{{ $res['item_code'] }}</div>
+                                                <div class="text-[11px] text-slate-600 truncate">{{ $res['item_name'] }}</div>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
+                                <button type="button" wire:click="enableManualPart" class="text-[11px] font-semibold text-slate-600 underline">
+                                    Part belum terdaftar? Input manual
+                                </button>
+                            </div>
+                        @endif
+
+                        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Shift</label>
+                                <select wire:model="selectedShift" class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs">
+                                    @foreach ($shifts as $sKey => $sVal)
+                                        <option value="{{ $sKey }}">{{ $sVal['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">PIC (Editor)</label>
+                                <select wire:model="picOperatorId" class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs">
+                                    <option value="">-- PIC --</option>
+                                    @foreach ($operators as $op)
+                                        <option value="{{ $op->id }}">{{ $op->nickname }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Plan Qty *</label>
+                                <input type="number" inputmode="numeric" min="1" wire:model="planQty" placeholder="0"
+                                    class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">Target / Jam</label>
+                                <input type="number" inputmode="numeric" min="1" wire:model="targetPerHour" placeholder="pcs/jam"
+                                    class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">MP Plan</label>
+                                <input type="number" inputmode="numeric" min="1" wire:model="mpPlan" placeholder="MP"
+                                    class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-700 mb-0.5">SPK No</label>
+                                <input type="text" wire:model="spkNo" placeholder="Opsional"
+                                    class="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-xs" />
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-end gap-2">
+                            <button type="button" wire:click="addItem"
+                                class="rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">
+                                Simpan &amp; Tambah Lagi
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     @endif

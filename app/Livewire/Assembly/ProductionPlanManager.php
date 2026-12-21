@@ -16,7 +16,7 @@ class ProductionPlanManager extends Component
 {
     public string $planDate = '';
 
-    public string $viewMode = 'az'; // az, floor
+    public string $viewMode = 'floor'; // floor, az
 
     public bool $showCalendar = false;
 
@@ -139,6 +139,24 @@ class ProductionPlanManager extends Component
         $this->resetItemForm();
         $this->selectedLine = $lineCode;
         $this->selectedShift = 1;
+
+        // Pre-fill sticky PIC and MP Plan from existing items on this line if any
+        $lastItem = $this->plan->items
+            ->where('line_code', $lineCode)
+            ->last();
+
+        if ($lastItem) {
+            $this->selectedShift = (int) $lastItem->shift;
+            $this->picOperatorId = $lastItem->pic_operator_id;
+            $this->mpPlan = $lastItem->mp_plan;
+        }
+
+        $this->dispatch('focus-plan-part-search');
+    }
+
+    public function closeLineModal(): void
+    {
+        $this->resetItemForm();
     }
 
     public function updatedPartSearch(): void
@@ -242,9 +260,48 @@ class ProductionPlanManager extends Component
             'notes' => trim($validated['notes'] ?? '') ?: null,
         ]);
 
-        $this->resetItemForm();
+        // Keep modal open and Shift / PIC / MP Plan sticky for rapid multi-job entry
+        $this->resetPartAndQtyFields();
         $this->refreshPlan();
-        $this->statusMessage = 'Item plan ditambahkan.';
+        $this->statusMessage = 'Item plan ditambahkan. Siap input part berikutnya.';
+        $this->dispatch('focus-plan-part-search');
+    }
+
+    public function moveItem(int $itemId, string $direction): void
+    {
+        if ($this->plan->isReleased()) {
+            return;
+        }
+
+        $item = AssemblyProductionPlanItem::where('plan_id', $this->plan->id)->find($itemId);
+        if (! $item) {
+            return;
+        }
+
+        $siblings = AssemblyProductionPlanItem::where('plan_id', $this->plan->id)
+            ->where('line_code', $item->line_code)
+            ->where('shift', $item->shift)
+            ->orderBy('seq_no')
+            ->orderBy('id')
+            ->get()
+            ->values();
+
+        $index = $siblings->search(fn ($row) => $row->id === $item->id);
+        if ($index === false) {
+            return;
+        }
+
+        $swapIndex = $direction === 'up' ? $index - 1 : $index + 1;
+        if (! isset($siblings[$swapIndex])) {
+            return;
+        }
+
+        $target = $siblings[$swapIndex];
+        $oldSeq = $item->seq_no;
+        $item->update(['seq_no' => $target->seq_no]);
+        $target->update(['seq_no' => $oldSeq]);
+
+        $this->refreshPlan();
     }
 
     public function removeItem(int $itemId): void
@@ -299,11 +356,9 @@ class ProductionPlanManager extends Component
         $this->statusMessage = 'Kunci plan dibuka (DRAFT).';
     }
 
-    protected function resetItemForm(): void
+    protected function resetPartAndQtyFields(): void
     {
         $this->reset([
-            'selectedLine',
-            'picOperatorId',
             'partSearch',
             'partResults',
             'partSelected',
@@ -314,9 +369,18 @@ class ProductionPlanManager extends Component
             'spkNo',
             'planQty',
             'targetPerHour',
-            'mpPlan',
             'notes',
         ]);
+    }
+
+    protected function resetItemForm(): void
+    {
+        $this->reset([
+            'selectedLine',
+            'picOperatorId',
+            'mpPlan',
+        ]);
+        $this->resetPartAndQtyFields();
         $this->selectedShift = 1;
     }
 

@@ -222,17 +222,62 @@ class AssemblyProductionPlanTest extends TestCase
         $comp = Livewire::actingAs($this->user)
             ->test(ProductionPlanManager::class)
             ->set('planDate', '2026-12-21')
-            ->assertSet('viewMode', 'az')
+            ->assertSet('viewMode', 'floor')
             ->assertSee('2 job')
-            ->assertDontSee('Floor 1')
+            ->assertSee('Floor 1')
+            ->assertSee('Floor 2')
             ->call('toggleCalendar')
             ->assertSet('showCalendar', true)
             ->call('selectCalendarDate', '2026-12-22')
             ->assertSet('showCalendar', false)
             ->assertSet('planDate', '2026-12-22')
             ->assertSee('1 job')
-            ->set('viewMode', 'floor')
-            ->assertSee('Floor 1')
-            ->assertSee('Floor 2');
+            ->set('viewMode', 'az')
+            ->assertDontSee('Floor 1');
+    }
+
+    public function test_focused_line_modal_keeps_shift_pic_mp_sticky_for_multi_job_entry_and_reorders(): void
+    {
+        $pic = AssemblyLineOperator::create(['nickname' => 'IQBAL', 'full_name' => 'IQBAL FADULLOH']);
+
+        $comp = Livewire::actingAs($this->user)
+            ->test(ProductionPlanManager::class)
+            ->call('loadPlanForDate', '2026-12-21')
+            ->call('openLineAdd', 'B')
+            ->set('selectedShift', 2)
+            ->set('picOperatorId', $pic->id)
+            ->set('mpPlan', 5)
+            ->set('manualPartMode', true)
+            ->set('partNo', '76912C021P')
+            ->set('planQty', 75)
+            ->call('addItem')
+            ->assertHasNoErrors()
+            // Modal stays open and Shift / PIC / MP Plan remain sticky
+            ->assertSet('selectedLine', 'B')
+            ->assertSet('selectedShift', 2)
+            ->assertSet('picOperatorId', $pic->id)
+            ->assertSet('mpPlan', 5)
+            ->assertSet('partNo', '')
+            ->assertSet('planQty', null)
+            // Add 2nd job immediately
+            ->set('manualPartMode', true)
+            ->set('partNo', '76911C021P')
+            ->set('planQty', 80)
+            ->call('addItem')
+            ->assertHasNoErrors();
+
+        $items = AssemblyProductionPlanItem::where('line_code', 'B')->orderBy('seq_no')->get();
+        $this->assertCount(2, $items);
+        $this->assertSame('76912C021P', $items[0]->part_no);
+        $this->assertSame('76911C021P', $items[1]->part_no);
+
+        // Move 2nd item up
+        $comp->call('moveItem', $items[1]->id, 'up')
+            ->call('closeLineModal')
+            ->assertSet('selectedLine', '');
+
+        $reordered = AssemblyProductionPlanItem::where('line_code', 'B')->orderBy('seq_no')->get();
+        $this->assertSame('76911C021P', $reordered[0]->part_no);
+        $this->assertSame('76912C021P', $reordered[1]->part_no);
     }
 }
