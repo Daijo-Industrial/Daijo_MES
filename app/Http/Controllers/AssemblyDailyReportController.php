@@ -164,4 +164,15 @@ class AssemblyDailyReportController extends Controller
 
         return redirect()->route('assembly.reports.edit', $report);
     }
+
+    public function destroy(AssemblyDailyReport $report): RedirectResponse
+    {
+        if ($report->isLocked()) {
+            return back()->withErrors(['report' => 'Hanya laporan berstatus draft yang dapat dihapus.']);
+        }
+
+        $report->delete();
+
+        return back()->with('success', 'Draft laporan berhasil dihapus.');
+    }
 }

@@ -113,6 +113,14 @@
                                 @if ($row['report'])
                                     <a href="{{ route('assembly.reports.edit', $row['report']) }}" class="font-semibold text-slate-900 hover:underline">Buka</a>
                                     <a href="{{ route('assembly.reports.print', $row['report']) }}" target="_blank" class="font-semibold text-slate-600 hover:underline">Print</a>
+                                    @if ($row['status'] === 'draft' && auth()->user()?->can('assembly.reports.create'))
+                                        <form method="POST" action="{{ route('assembly.reports.destroy', $row['report']) }}" class="inline"
+                                            onsubmit="return confirm('Hapus draft laporan ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="font-semibold text-rose-700 hover:underline">Hapus</button>
+                                        </form>
+                                    @endif
                                 @else
                                     <form method="POST" action="{{ route('assembly.reports.open') }}" class="inline">
                                         @csrf
