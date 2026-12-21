@@ -223,6 +223,15 @@
                                             </option>
                                         @endforeach
                                     </select>
+                                    @if ($incoming_type === 'RETURN_PRODUCTION')
+                                        @php($selectedSlot = $positions->firstWhere('id', $row['position_id'] ?? null))
+                                        @if ($selectedSlot)
+                                            <p class="mt-1.5 text-xs font-semibold text-slate-700">
+                                                Sisa kapasitas rak {{ $selectedSlot->position_code }}
+                                                <strong>{{ number_format(max(0, (float) $selectedSlot->max_capacity - (float) $selectedSlot->occupied_kg), 2, ',', '.') }} KG</strong>
+                                            </p>
+                                        @endif
+                                    @endif
                                     @if (($row['position_id'] ?? '') === 'TEMPORARY')
                                         <div class="mt-1.5 p-2 bg-amber-50 border border-amber-200 rounded-xl flex items-center space-x-2 text-xs font-bold text-amber-900">
                                             <svg class="w-4 h-4 text-amber-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>

@@ -132,6 +132,15 @@ class MaterialIncomingCreator extends Component
         $outgoing = $this->outgoingReferenceQuery()->where('outgoing_code', $this->original_outgoing_code)->first();
         $this->items[0]['lot_no'] = $outgoing?->pallet?->lot_no ?? '';
         $this->returned_from = $outgoing?->issued_to ?? '';
+
+        $sourcePosition = $outgoing?->position()->withoutTrashed()
+            ->whereHas('rack', fn ($query) => $query->where('whse_id', $this->whse_id))
+            ->first();
+        $this->items[0]['position_id'] = match (true) {
+            $sourcePosition !== null => (string) $sourcePosition->id,
+            $outgoing !== null && $outgoing->position_id === null => 'TEMPORARY',
+            default => '',
+        };
     }
 
     public function updatedIncomingType(): void
@@ -386,11 +395,20 @@ class MaterialIncomingCreator extends Component
 
     public function render()
     {
-        $positionsQuery = MwhPosition::with('rack')
-            ->whereIn('status', ['EMPTY', 'PARTIAL']);
+        $returnSlotId = $this->incoming_type === 'RETURN_PRODUCTION' ? ($this->items[0]['position_id'] ?? '') : '';
+        $positionsQuery = MwhPosition::with('rack')->where(function ($query) use ($returnSlotId) {
+            $query->whereIn('status', ['EMPTY', 'PARTIAL']);
+            if (ctype_digit((string) $returnSlotId)) {
+                $query->orWhere('id', $returnSlotId);
+            }
+        });
 
         if ($this->whse_id) {
             $positionsQuery->whereHas('rack', fn ($q) => $q->where('whse_id', $this->whse_id));
+        }
+
+        if ($this->incoming_type === 'RETURN_PRODUCTION') {
+            $positionsQuery->withSum(['pallets as occupied_kg' => fn ($query) => $query->where('current_qty', '>', 0)], 'current_qty');
         }
 
         $positions = $positionsQuery->orderBy('position_code', 'asc')->get();
