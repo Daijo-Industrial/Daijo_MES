@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MaterialArrivalLabelController;
 use App\Http\Controllers\ProductionScanCrosscheckPrintController;
 use App\Http\Controllers\Store\SOController;
 use App\Livewire\Barcode\StoreDashboard;
@@ -116,6 +117,8 @@ Route::middleware('auth')->group(function () {
             Route::get('/mapping', MwhRackMapping::class)->name('mapping');
             Route::get('/master-list', MasterListMaterialIndex::class)->name('master-list.index');
             Route::get('/incoming/create', MaterialIncomingCreator::class)->name('incoming.create');
+            Route::get('/arrival-label', [MaterialArrivalLabelController::class, 'create'])->name('arrival-label.create');
+            Route::post('/arrival-label', [MaterialArrivalLabelController::class, 'preview'])->name('arrival-label.preview');
             Route::get('/pallets', MaterialPalletIndex::class)->name('pallets.index');
             Route::get('/daily-audit', MaterialDailyAudit::class)->name('daily-audit');
             Route::get('/requests', MaterialRequestManager::class)->name('requests');

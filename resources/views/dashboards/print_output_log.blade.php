@@ -6,7 +6,7 @@
 
     <style>
         @page {
-            size: 30mm 20mm;
+            size: 50mm 30mm;
             margin: 0;
         }
 
@@ -17,8 +17,8 @@
         }
 
         html, body {
-            width: 30mm;
-            height: 20mm;
+            width: 50mm;
+            height: 30mm;
             margin: 0;
             padding: 0;
             background: #fff;
@@ -28,9 +28,10 @@
         }
 
         .label {
-            width: 30mm;
-            height: 20mm;
-            padding: 1.5mm 1mm 1mm 1.5mm;
+            width: 50mm;
+            height: 30mm;
+            padding: 1mm;
+            gap: 1mm;
             display: flex;
             flex-direction: row;
             justify-content: space-between;
@@ -53,25 +54,23 @@
             height: 100%;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
-            padding-right: 1mm;
+            justify-content: center;
+            gap: 1mm;
             overflow: hidden;
         }
 
         .item-code {
-            font-size: 5.5pt;
+            font-size: 8pt;
             font-weight: 800;
             line-height: 1.1;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            overflow-wrap: anywhere;
             color: #000;
         }
 
         .item-name {
-            font-size: 4pt;
+            font-size: 6pt;
             line-height: 1.1;
-            max-height: 5.5mm;
+            max-height: 6mm;
             overflow: hidden;
             word-break: break-word;
             display: -webkit-box;
@@ -81,7 +80,7 @@
         }
 
         .operator {
-            font-size: 4pt;
+            font-size: 6pt;
             line-height: 1.1;
             white-space: nowrap;
             overflow: hidden;
@@ -90,15 +89,26 @@
         }
 
         .datetime {
-            font-size: 3.8pt;
+            font-size: 6pt;
             line-height: 1.1;
             white-space: nowrap;
             color: #333;
         }
 
+        .material-lot {
+            font-size: 6pt;
+            font-weight: bold;
+            line-height: 1.1;
+            overflow-wrap: anywhere;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
         .qr-container {
-            width: 13.5mm;
-            height: 13.5mm;
+            width: 22mm;
+            height: 22mm;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -122,6 +132,10 @@
 
 <div class="label">
 
+    <div class="qr-container">
+        <img src="{{ $barcode['qrCodeUri'] }}" alt="QR Code">
+    </div>
+
     <div class="info">
 
         <div class="item-code">
@@ -132,6 +146,10 @@
             {{ $log->dailyItemCode->masterItem->item_name ?? '-' }}
         </div>
 
+        <div class="material-lot">
+            Lot: {{ $materialLot === '' ? '-' : $materialLot }}
+        </div>
+
         <div class="operator">
             {{ $log->operator_name }}
         </div>
@@ -140,12 +158,6 @@
             {{ $log->logged_at->format('d/m/y H:i') }}
         </div>
 
-    </div>
-
-    <div class="qr-container">
-        <img
-            src="data:image/png;base64,{{ $barcode['qrCodeBase64'] }}"
-            alt="QR Code">
     </div>
 
 </div>

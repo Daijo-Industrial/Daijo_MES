@@ -30,6 +30,7 @@ use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\Label\Label;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
+use Endroid\QrCode\Writer\SvgWriter;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -3190,6 +3191,7 @@ class DashboardController extends Controller
 
         $masterItem = $log->dailyItemCode->masterItem;
         $temporalCavity = $log->dailyItemCode->temporal_cavity ?? 1;
+        $materialLot = trim((string) $log->dailyItemCode->material_lot);
 
         // =========================
         // BUILD ITEM CODE
@@ -3233,6 +3235,7 @@ class DashboardController extends Controller
         $qrStart = microtime(true);
 
         $barcodes = [];
+        $writer = new SvgWriter;
 
         foreach ($itemCodes as $itemCode) {
 
@@ -3242,24 +3245,21 @@ class DashboardController extends Controller
                 $itemCode,
                 $log->operator_name,
                 $log->logged_at->format('Y-m-d H:i:s'),
+                $materialLot,
             ]);
 
             $qrCode = new QrCode(
                 data: $qrData,
                 errorCorrectionLevel: ErrorCorrectionLevel::Low,
-                size: 90,
-                margin: 0
+                size: 320,
+                margin: 24
             );
-
-            $writer = new PngWriter;
 
             $result = $writer->write($qrCode);
 
             $barcodes[] = [
                 'item_code' => $itemCode,
-                'qrCodeBase64' => base64_encode(
-                    $result->getString()
-                ),
+                'qrCodeUri' => $result->getDataUri(),
             ];
 
         }
@@ -3272,7 +3272,8 @@ class DashboardController extends Controller
             'dashboards.print_output_log',
             compact(
                 'log',
-                'barcodes'
+                'barcodes',
+                'materialLot'
             )
         );
     }

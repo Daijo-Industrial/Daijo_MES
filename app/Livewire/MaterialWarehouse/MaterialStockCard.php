@@ -5,6 +5,7 @@ namespace App\Livewire\MaterialWarehouse;
 use App\Models\MasterListMaterial;
 use App\Models\MwhOutgoing;
 use App\Models\MwhPallet;
+use App\Models\MwhPalletReturn;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Livewire\Component;
@@ -229,7 +230,7 @@ class MaterialStockCard extends Component
                 'type' => $isRetur ? 'RETURN_PRODUCTION' : 'INCOMING',
                 'item_code' => $pallet->item_code,
                 'item_description' => $master?->item_description ?: 'Material ' . $pallet->item_code,
-                'ref_code' => $pallet->pallet_id,
+                'ref_code' => $isRetur ? $pallet->incomingHeader->document_no : $pallet->pallet_id,
                 'sub_ref' => $subRef,
                 'source_destination' => $sourceDest,
                 'slot_code' => $slotCode,
@@ -240,6 +241,42 @@ class MaterialStockCard extends Component
                 'remarks' => $pallet->incomingHeader?->remarks ?: $remarks,
             ];
         });
+
+        $returnsQuery = MwhPalletReturn::with(['incomingHeader', 'pallet', 'position'])
+            ->whereHas('incomingHeader', function ($query) {
+                if ($this->whse_id && $this->whse_id !== 'ALL') {
+                    $query->where('whse_id', (int) $this->whse_id);
+                }
+            });
+        if ($this->selectedItemCode) {
+            $returnsQuery->whereHas('pallet', fn ($query) => $query->where('item_code', $this->selectedItemCode));
+        }
+
+        $returns = $returnsQuery->get()->map(function (MwhPalletReturn $return) use ($masterMaterials) {
+            $pallet = $return->pallet;
+            $header = $return->incomingHeader;
+
+            return [
+                'id' => 'RET-'.$return->id,
+                'pallet_id' => $pallet->pallet_id,
+                'pallet_initial_qty' => (float) $pallet->initial_qty,
+                'timestamp' => $return->created_at,
+                'date_formatted' => $return->created_at?->copy()->timezone('Asia/Jakarta')->format('d M Y H:i') ?? '-',
+                'type' => 'RETURN_PRODUCTION',
+                'item_code' => $pallet->item_code,
+                'item_description' => $masterMaterials->get($pallet->item_code)?->item_description ?? $pallet->item_code,
+                'ref_code' => $header->document_no,
+                'sub_ref' => 'Ref Outgoing: '.$header->original_outgoing_code.' | Lot: '.($pallet->lot_no ?? '-'),
+                'source_destination' => 'Retur dari: '.($header->returned_from ?: 'Produksi'),
+                'slot_code' => $return->position?->position_code ?? 'TEMPORARY',
+                'qty_in' => (float) $return->quantity,
+                'qty_out' => 0.0,
+                'pallet_qty' => 0.0,
+                'uom' => $pallet->uom ?? 'KG',
+                'remarks' => $header->remarks ?: 'Retur Sisa Produksi ke pallet asal',
+            ];
+        });
+        $summary['total_incoming'] += $returns->sum('qty_in');
 
         // 3. Fetch Outgoing movements (MwhOutgoing records)
         $outgoingsQuery = MwhOutgoing::with(['pallet.position.rack', 'pallet.initialPosition.rack', 'position.rack']);
@@ -285,7 +322,7 @@ class MaterialStockCard extends Component
         });
 
         // 4. Merge and sort chronologically for balance calculation
-        $allMovements = $incomings->concat($outgoings)->sort(function ($a, $b) {
+        $allMovements = $incomings->concat($outgoings)->concat($returns)->sort(function ($a, $b) {
             $timeA = $a['timestamp'] ? $a['timestamp']->timestamp : 0;
             $timeB = $b['timestamp'] ? $b['timestamp']->timestamp : 0;
             if ($timeA !== $timeB) {
@@ -293,8 +330,8 @@ class MaterialStockCard extends Component
             }
             // Same timestamp: INCOMING/RETURN comes before OUTGOING
             $priority = ['INCOMING' => 1, 'RETURN_PRODUCTION' => 1, 'OUTGOING' => 2];
-            $pA = $priority[$a['type']] ?? 2;
-            $pB = $priority[$b['type']] ?? 2;
+            $pA = str_starts_with($a['id'], 'RET-') ? 3 : ($priority[$a['type']] ?? 2);
+            $pB = str_starts_with($b['id'], 'RET-') ? 3 : ($priority[$b['type']] ?? 2);
             if ($pA !== $pB) {
                 return $pA <=> $pB;
             }

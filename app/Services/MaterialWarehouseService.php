@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MwhIncomingHeader;
 use App\Models\MwhOutgoing;
 use App\Models\MwhPallet;
+use App\Models\MwhPalletReturn;
 use App\Models\MwhPosition;
 use Illuminate\Support\Facades\DB;
 
@@ -145,13 +146,29 @@ class MaterialWarehouseService
             ->get();
     }
 
+    public function returnedQuantity(MwhOutgoing $outgoing): float
+    {
+        $newPalletQty = MwhPallet::withTrashed()
+            ->where('item_code', $outgoing->item_code)
+            ->whereHas('incomingHeader', fn ($query) => $query
+                ->where('incoming_type', 'RETURN_PRODUCTION')
+                ->where('original_outgoing_code', $outgoing->outgoing_code))
+            ->sum('initial_qty');
+
+        $reusedPalletQty = MwhPalletReturn::where('outgoing_id', $outgoing->id)
+            ->whereHas('incomingHeader')
+            ->sum('quantity');
+
+        return round((float) $newPalletQty + (float) $reusedPalletQty, 2);
+    }
+
     /**
      * Process partial/full outgoing picking for a pallet.
      */
     public function processOutgoingPicking(string $palletId, float $qtyTaken, string $outgoingDate, ?string $issuedTo = null, ?string $remarks = null): MwhOutgoing
     {
         return DB::transaction(function () use ($palletId, $qtyTaken, $outgoingDate, $issuedTo, $remarks) {
-            $pallet = MwhPallet::with('position.rack')->where('pallet_id', $palletId)->firstOrFail();
+            $pallet = MwhPallet::with('position.rack')->where('pallet_id', $palletId)->lockForUpdate()->firstOrFail();
 
             if ($pallet->is_qc_hold) {
                 $reason = $pallet->qc_hold_reason ?: 'Tanpa keterangan';
@@ -201,8 +218,12 @@ class MaterialWarehouseService
     public function cancelOutgoingPicking(int $outgoingId): void
     {
         DB::transaction(function () use ($outgoingId) {
-            $outgoing = MwhOutgoing::findOrFail($outgoingId);
-            $pallet = MwhPallet::where('pallet_id', $outgoing->pallet_id)->first();
+            $outgoing = MwhOutgoing::lockForUpdate()->findOrFail($outgoingId);
+            $pallet = MwhPallet::where('pallet_id', $outgoing->pallet_id)->lockForUpdate()->first();
+
+            if ($this->returnedQuantity($outgoing) > 0) {
+                throw new \InvalidArgumentException('Outgoing sudah memiliki retur dan tidak bisa dibatalkan.');
+            }
 
             if ($pallet) {
                 $newQty = (float) $pallet->current_qty + (float) $outgoing->qty_taken;

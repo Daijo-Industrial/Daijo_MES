@@ -33,6 +33,7 @@ class MaterialWarehouseTransactionTest extends TestCase
         ]]);
 
         $this->createTestSchema();
+        (require database_path('migrations/2026_12_16_000002_create_mwh_pallet_returns_table.php'))->up();
     }
 
     private function createTestSchema(): void
@@ -210,6 +211,57 @@ class MaterialWarehouseTransactionTest extends TestCase
         $this->assertEquals(1000.00, $pallets[0]->initial_qty);
         $this->assertEquals(1000.00, $pallets[1]->initial_qty);
         $this->assertEquals(500.00, $pallets[2]->initial_qty);
+    }
+
+    public function test_returns_reuse_pallet_when_possible_and_limit_total_to_the_outgoing(): void
+    {
+        $warehouse = MwhWarehouse::create(['whse_code' => 'KBN', 'whse_name' => 'Gudang KBN']);
+        $pallet = MwhPallet::create([
+            'whse_id' => $warehouse->id, 'pallet_id' => 'MPLT-RET-1', 'item_code' => 'RESIN-A',
+            'lot_no' => '000LOT', 'initial_qty' => 950, 'current_qty' => 950, 'status' => 'STORED',
+        ]);
+        $outgoing = \App\Models\MwhOutgoing::create([
+            'whse_id' => $warehouse->id, 'outgoing_code' => 'OUT-RET-1', 'pallet_id' => $pallet->pallet_id,
+            'item_code' => 'RESIN-A', 'qty_taken' => 100, 'outgoing_date' => '2026-12-18', 'issued_to' => 'Line 1',
+        ]);
+        $data = [
+            'whse_id' => $warehouse->id, 'arrival_date' => '2026-12-18', 'original_outgoing_code' => $outgoing->outgoing_code,
+            'items' => [['item_code' => 'RESIN-A', 'lot_no' => '000LOT', 'qty' => 30, 'position_id' => 'TEMPORARY']],
+        ];
+        $service = app(\App\Services\MaterialProductionReturnService::class);
+
+        [$first, $firstPallets] = $service->receive($data);
+        $this->assertTrue($firstPallets[0]['reused']);
+        $this->assertEquals(980, $pallet->fresh()->current_qty);
+        $this->assertEquals(950, $pallet->fresh()->initial_qty);
+        $this->assertDatabaseHas('mwh_pallet_returns', ['outgoing_id' => $outgoing->id, 'pallet_id' => $pallet->id, 'quantity' => 30]);
+
+        $data['items'][0]['qty'] = 60;
+        [$second, $secondPallets] = $service->receive($data);
+        $this->assertFalse($secondPallets[0]['reused']);
+        $this->assertNotSame($first->document_no, $second->document_no);
+        $this->assertEquals(60, $second->pallets()->firstOrFail()->current_qty);
+        $this->assertEquals(980, $pallet->fresh()->current_qty);
+        $this->assertEquals(100, $outgoing->fresh()->qty_taken);
+
+        $data['items'][0]['qty'] = 11;
+        try {
+            $service->receive($data);
+            $this->fail('Retur melampaui outgoing.');
+        } catch (\Illuminate\Validation\ValidationException $error) {
+            $this->assertArrayHasKey('items.0.qty', $error->errors());
+        }
+
+        $this->assertDatabaseCount('mwh_incoming_headers', 2);
+        $this->assertDatabaseCount('mwh_pallets', 2);
+
+        Livewire::test(MaterialStockCard::class)
+            ->set('whse_id', (string) $warehouse->id)
+            ->set('selectedItemCode', 'RESIN-A')
+            ->assertSee($first->document_no)
+            ->assertSee($second->document_no)
+            ->assertSee($outgoing->outgoing_code);
+
     }
 
     public function test_partial_outgoing_picking_reduces_pallet_qty_and_updates_status()

@@ -264,6 +264,21 @@
             font-weight: 900;
         }
 
+        .detail-value.material-lot {
+            min-width: 0;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            border-bottom: 1px solid #000;
+            min-height: 1.2em;
+        }
+
+        @media screen {
+            .material-lot[contenteditable] {
+                cursor: text;
+                background-color: #f0f7ff;
+            }
+        }
+
         .shift-active {
             border: 1px solid #000000;
             border-radius: 50%;
@@ -1236,6 +1251,15 @@
                                             </span>
                                         </div>
                                     </div>
+                                    @if(($label['barcode_type'] ?? 'default') === 'default')
+                                        <div class="detail-row">
+                                            <div class="detail-label">LOT MATERIAL</div>
+                                            <div class="detail-divider">:</div>
+                                            <div class="detail-value material-lot" contenteditable="plaintext-only"
+                                                role="textbox" aria-label="Lot Material label {{ $label['label_no'] }}"
+                                                spellcheck="false" onkeydown="if (event.key === 'Enter') event.preventDefault()">{{ $materialLot ?? '' }}</div>
+                                        </div>
+                                    @endif
                                     <div class="detail-row">
                                         <div class="detail-label">CUSTOMER</div>
                                         <div class="detail-divider">:</div>

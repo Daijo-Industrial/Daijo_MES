@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -129,6 +130,71 @@ class MasterListDailyItemCodeVerificationTest extends TestCase
             $table->string('file_name')->nullable();
             $table->timestamps();
         });
+    }
+
+    public function test_authorized_user_can_add_manual_item_and_duplicate_codes_are_rejected(): void
+    {
+        Gate::define('view-admin-links', fn (User $user) => $user->is($this->user));
+
+        $data = [
+            'item_code' => ' 000-MANUAL ',
+            'item_name' => 'Item Manual',
+            'tipe_mesin' => 'INJECTION',
+            'standart_packaging_list' => '64',
+            'setup_time_minute' => '15',
+            'pair' => '2',
+            'cavity' => '1',
+            'cycle_time' => '32',
+            'customer_code' => '0001',
+            'project_code' => 'PR-1',
+            'family' => 'Cover',
+            'part_weight' => '0.125',
+            'description_in_foreign_lang' => 'Cover plate',
+            'color' => 'Hitam',
+            'half_code_1' => 'H1',
+            'half_code_2' => 'H2',
+            'position' => 'LH',
+        ];
+
+        $component = Livewire::actingAs($this->user)
+            ->test(MasterListManager::class)
+            ->call('openManualItemForm')
+            ->assertSee('Simpan Item')
+            ->set('manualItem', $data)
+            ->call('createManualItem')
+            ->assertHasNoErrors()
+            ->assertSet('search', '000-MANUAL')
+            ->assertSet('showManualItemForm', false);
+
+        $this->assertDatabaseHas('master_list_items', array_replace($data, ['item_code' => '000-MANUAL']));
+        $this->assertDatabaseHas('master_item_logs', [
+            'item_code' => '000-MANUAL',
+            'action' => 'create',
+            'user_id' => $this->user->id,
+        ]);
+
+        $component->call('openManualItemForm')
+            ->set('manualItem', $data)
+            ->call('createManualItem')
+            ->assertHasErrors('manualItem.item_code');
+
+        $this->assertDatabaseCount('master_list_items', 1);
+        $this->assertDatabaseCount('master_item_logs', 1);
+    }
+
+    public function test_manual_item_validates_required_input_and_checks_permission_on_save(): void
+    {
+        Gate::define('view-admin-links', fn (User $user) => true);
+
+        $component = Livewire::actingAs($this->user)
+            ->test(MasterListManager::class)
+            ->call('createManualItem')
+            ->assertHasErrors(['manualItem.item_code' => 'required', 'manualItem.item_name' => 'required']);
+
+        Gate::define('view-admin-links', fn (User $user) => false);
+
+        $component->call('createManualItem')->assertForbidden();
+        $this->assertDatabaseCount('master_list_items', 0);
     }
 
     public function test_master_list_manager_computes_daily_item_code_statistics(): void

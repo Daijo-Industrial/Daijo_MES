@@ -16,6 +16,14 @@ class ProductionPlanManager extends Component
 {
     public string $planDate = '';
 
+    public string $viewMode = 'floor'; // floor, az
+
+    public bool $showCalendar = false;
+
+    public int $calendarYear;
+
+    public int $calendarMonth;
+
     public AssemblyProductionPlan $plan;
 
     // Add item form
@@ -60,15 +68,64 @@ class ProductionPlanManager extends Component
         $this->loadPlanForDate($this->planDate);
     }
 
+    public function updatedPlanDate(string $value): void
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return;
+        }
+
+        try {
+            $parsed = Carbon::createFromFormat('Y-m-d', $value);
+            if ($parsed && $parsed->format('Y-m-d') === $value) {
+                $this->loadPlanForDate($value);
+            }
+        } catch (\Throwable) {
+            // Ignore incomplete intermediate date input
+        }
+    }
+
     public function loadPlanForDate(?string $date = null): void
     {
         $target = $date ?: $this->planDate;
-        $this->planDate = Carbon::parse($target)->toDateString();
+        $parsed = Carbon::parse($target);
+        $this->planDate = $parsed->toDateString();
+        $this->calendarYear = (int) $parsed->year;
+        $this->calendarMonth = (int) $parsed->month;
         $this->plan = app(AssemblyProductionPlanService::class)
             ->getOrCreatePlanForDate($this->planDate, auth()->id());
         $this->plan->load('items.picOperator');
         $this->syncStats = null;
         $this->statusMessage = '';
+    }
+
+    public function toggleCalendar(): void
+    {
+        $this->showCalendar = ! $this->showCalendar;
+        if ($this->showCalendar) {
+            $parsed = Carbon::parse($this->planDate);
+            $this->calendarYear = (int) $parsed->year;
+            $this->calendarMonth = (int) $parsed->month;
+        }
+    }
+
+    public function prevCalendarMonth(): void
+    {
+        $dt = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->subMonth();
+        $this->calendarYear = (int) $dt->year;
+        $this->calendarMonth = (int) $dt->month;
+    }
+
+    public function nextCalendarMonth(): void
+    {
+        $dt = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->addMonth();
+        $this->calendarYear = (int) $dt->year;
+        $this->calendarMonth = (int) $dt->month;
+    }
+
+    public function selectCalendarDate(string $date): void
+    {
+        $this->showCalendar = false;
+        $this->loadPlanForDate($date);
     }
 
     public function shiftDate(int $days): void
@@ -82,6 +139,24 @@ class ProductionPlanManager extends Component
         $this->resetItemForm();
         $this->selectedLine = $lineCode;
         $this->selectedShift = 1;
+
+        // Pre-fill sticky PIC and MP Plan from existing items on this line if any
+        $lastItem = $this->plan->items
+            ->where('line_code', $lineCode)
+            ->last();
+
+        if ($lastItem) {
+            $this->selectedShift = (int) $lastItem->shift;
+            $this->picOperatorId = $lastItem->pic_operator_id;
+            $this->mpPlan = $lastItem->mp_plan;
+        }
+
+        $this->dispatch('focus-plan-part-search');
+    }
+
+    public function closeLineModal(): void
+    {
+        $this->resetItemForm();
     }
 
     public function updatedPartSearch(): void
@@ -185,9 +260,48 @@ class ProductionPlanManager extends Component
             'notes' => trim($validated['notes'] ?? '') ?: null,
         ]);
 
-        $this->resetItemForm();
+        // Keep modal open and Shift / PIC / MP Plan sticky for rapid multi-job entry
+        $this->resetPartAndQtyFields();
         $this->refreshPlan();
-        $this->statusMessage = 'Item plan ditambahkan.';
+        $this->statusMessage = 'Item plan ditambahkan. Siap input part berikutnya.';
+        $this->dispatch('focus-plan-part-search');
+    }
+
+    public function moveItem(int $itemId, string $direction): void
+    {
+        if ($this->plan->isReleased()) {
+            return;
+        }
+
+        $item = AssemblyProductionPlanItem::where('plan_id', $this->plan->id)->find($itemId);
+        if (! $item) {
+            return;
+        }
+
+        $siblings = AssemblyProductionPlanItem::where('plan_id', $this->plan->id)
+            ->where('line_code', $item->line_code)
+            ->where('shift', $item->shift)
+            ->orderBy('seq_no')
+            ->orderBy('id')
+            ->get()
+            ->values();
+
+        $index = $siblings->search(fn ($row) => $row->id === $item->id);
+        if ($index === false) {
+            return;
+        }
+
+        $swapIndex = $direction === 'up' ? $index - 1 : $index + 1;
+        if (! isset($siblings[$swapIndex])) {
+            return;
+        }
+
+        $target = $siblings[$swapIndex];
+        $oldSeq = $item->seq_no;
+        $item->update(['seq_no' => $target->seq_no]);
+        $target->update(['seq_no' => $oldSeq]);
+
+        $this->refreshPlan();
     }
 
     public function removeItem(int $itemId): void
@@ -242,11 +356,9 @@ class ProductionPlanManager extends Component
         $this->statusMessage = 'Kunci plan dibuka (DRAFT).';
     }
 
-    protected function resetItemForm(): void
+    protected function resetPartAndQtyFields(): void
     {
         $this->reset([
-            'selectedLine',
-            'picOperatorId',
             'partSearch',
             'partResults',
             'partSelected',
@@ -257,9 +369,18 @@ class ProductionPlanManager extends Component
             'spkNo',
             'planQty',
             'targetPerHour',
-            'mpPlan',
             'notes',
         ]);
+    }
+
+    protected function resetItemForm(): void
+    {
+        $this->reset([
+            'selectedLine',
+            'picOperatorId',
+            'mpPlan',
+        ]);
+        $this->resetPartAndQtyFields();
         $this->selectedShift = 1;
     }
 
@@ -271,16 +392,45 @@ class ProductionPlanManager extends Component
     public function render()
     {
         $lines = config('assembly.lines', []);
+        $sortedLines = $lines;
+        uasort($sortedLines, fn ($a, $b) => strcmp($a['label'], $b['label']));
+
         $floor1 = array_filter($lines, fn ($l) => ($l['floor'] ?? 1) === 1);
         $floor2 = array_filter($lines, fn ($l) => ($l['floor'] ?? 2) === 2);
 
+        $monthStart = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+
+        $monthJobCounts = AssemblyProductionPlan::withCount('items')
+            ->whereBetween('plan_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get()
+            ->mapWithKeys(fn ($p) => [$p->plan_date->toDateString() => (int) $p->items_count])
+            ->toArray();
+
+        $calendarDays = [];
+        for ($pad = 0; $pad < $monthStart->dayOfWeek; $pad++) {
+            $calendarDays[] = null;
+        }
+        for ($day = 1; $day <= $monthEnd->day; $day++) {
+            $dateStr = $monthStart->copy()->day($day)->toDateString();
+            $calendarDays[] = [
+                'day' => $day,
+                'date' => $dateStr,
+                'count' => $monthJobCounts[$dateStr] ?? 0,
+            ];
+        }
+
         return view('livewire.assembly.production-plan-manager', [
+            'sortedLines' => $sortedLines,
             'floor1Lines' => $floor1,
             'floor2Lines' => $floor2,
             'lines' => $lines,
             'shifts' => config('assembly.shifts', []),
             'operators' => AssemblyLineOperator::active()->orderBy('nickname')->get(),
             'itemsByLine' => $this->plan->items->groupBy('line_code'),
+            'calendarMonthLabel' => $monthStart->translatedFormat('F Y'),
+            'calendarDays' => $calendarDays,
+            'totalPlanJobs' => $this->plan->items->count(),
         ]);
     }
 }
