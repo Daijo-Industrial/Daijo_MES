@@ -16,6 +16,14 @@ class ProductionPlanManager extends Component
 {
     public string $planDate = '';
 
+    public string $viewMode = 'az'; // az, floor
+
+    public bool $showCalendar = false;
+
+    public int $calendarYear;
+
+    public int $calendarMonth;
+
     public AssemblyProductionPlan $plan;
 
     // Add item form
@@ -60,15 +68,64 @@ class ProductionPlanManager extends Component
         $this->loadPlanForDate($this->planDate);
     }
 
+    public function updatedPlanDate(string $value): void
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return;
+        }
+
+        try {
+            $parsed = Carbon::createFromFormat('Y-m-d', $value);
+            if ($parsed && $parsed->format('Y-m-d') === $value) {
+                $this->loadPlanForDate($value);
+            }
+        } catch (\Throwable) {
+            // Ignore incomplete intermediate date input
+        }
+    }
+
     public function loadPlanForDate(?string $date = null): void
     {
         $target = $date ?: $this->planDate;
-        $this->planDate = Carbon::parse($target)->toDateString();
+        $parsed = Carbon::parse($target);
+        $this->planDate = $parsed->toDateString();
+        $this->calendarYear = (int) $parsed->year;
+        $this->calendarMonth = (int) $parsed->month;
         $this->plan = app(AssemblyProductionPlanService::class)
             ->getOrCreatePlanForDate($this->planDate, auth()->id());
         $this->plan->load('items.picOperator');
         $this->syncStats = null;
         $this->statusMessage = '';
+    }
+
+    public function toggleCalendar(): void
+    {
+        $this->showCalendar = ! $this->showCalendar;
+        if ($this->showCalendar) {
+            $parsed = Carbon::parse($this->planDate);
+            $this->calendarYear = (int) $parsed->year;
+            $this->calendarMonth = (int) $parsed->month;
+        }
+    }
+
+    public function prevCalendarMonth(): void
+    {
+        $dt = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->subMonth();
+        $this->calendarYear = (int) $dt->year;
+        $this->calendarMonth = (int) $dt->month;
+    }
+
+    public function nextCalendarMonth(): void
+    {
+        $dt = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->addMonth();
+        $this->calendarYear = (int) $dt->year;
+        $this->calendarMonth = (int) $dt->month;
+    }
+
+    public function selectCalendarDate(string $date): void
+    {
+        $this->showCalendar = false;
+        $this->loadPlanForDate($date);
     }
 
     public function shiftDate(int $days): void
@@ -271,16 +328,45 @@ class ProductionPlanManager extends Component
     public function render()
     {
         $lines = config('assembly.lines', []);
+        $sortedLines = $lines;
+        uasort($sortedLines, fn ($a, $b) => strcmp($a['label'], $b['label']));
+
         $floor1 = array_filter($lines, fn ($l) => ($l['floor'] ?? 1) === 1);
         $floor2 = array_filter($lines, fn ($l) => ($l['floor'] ?? 2) === 2);
 
+        $monthStart = Carbon::create($this->calendarYear, $this->calendarMonth, 1)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+
+        $monthJobCounts = AssemblyProductionPlan::withCount('items')
+            ->whereBetween('plan_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get()
+            ->mapWithKeys(fn ($p) => [$p->plan_date->toDateString() => (int) $p->items_count])
+            ->toArray();
+
+        $calendarDays = [];
+        for ($pad = 0; $pad < $monthStart->dayOfWeek; $pad++) {
+            $calendarDays[] = null;
+        }
+        for ($day = 1; $day <= $monthEnd->day; $day++) {
+            $dateStr = $monthStart->copy()->day($day)->toDateString();
+            $calendarDays[] = [
+                'day' => $day,
+                'date' => $dateStr,
+                'count' => $monthJobCounts[$dateStr] ?? 0,
+            ];
+        }
+
         return view('livewire.assembly.production-plan-manager', [
+            'sortedLines' => $sortedLines,
             'floor1Lines' => $floor1,
             'floor2Lines' => $floor2,
             'lines' => $lines,
             'shifts' => config('assembly.shifts', []),
             'operators' => AssemblyLineOperator::active()->orderBy('nickname')->get(),
             'itemsByLine' => $this->plan->items->groupBy('line_code'),
+            'calendarMonthLabel' => $monthStart->translatedFormat('F Y'),
+            'calendarDays' => $calendarDays,
+            'totalPlanJobs' => $this->plan->items->count(),
         ]);
     }
 }

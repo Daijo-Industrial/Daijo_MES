@@ -18,21 +18,66 @@
                 <p class="text-xs text-slate-600">Atur jadwal produksi harian per Floor &amp; Line agar operator langsung fokus ke parameter proses.</p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="relative flex flex-wrap items-center gap-2">
                 <button type="button" wire:click="shiftDate(-1)"
-                    class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    title="Hari Sebelumnya">
                     &lt;
                 </button>
-                <input type="date" wire:model="planDate"
-                    class="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900" />
-                <button type="button" wire:click="loadPlanForDate()"
-                    class="rounded-md border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-200">
-                    Buka
+                <button type="button" wire:click="toggleCalendar"
+                    class="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    title="Pilih Tanggal dari Kalender">
+                    <svg class="h-3.5 w-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>{{ \Carbon\Carbon::parse($planDate)->translatedFormat('d M Y') }}</span>
+                    <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">
+                        {{ $totalPlanJobs }} job
+                    </span>
                 </button>
                 <button type="button" wire:click="shiftDate(1)"
-                    class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    class="rounded-md border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    title="Hari Berikutnya">
                     &gt;
                 </button>
+
+                @if ($showCalendar)
+                    <div class="absolute right-0 top-full z-30 mt-2 w-80 rounded-lg border border-slate-300 bg-white p-3 shadow-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <button type="button" wire:click="prevCalendarMonth"
+                                class="rounded border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">&lt;</button>
+                            <span class="text-xs font-bold text-slate-900">{{ $calendarMonthLabel }}</span>
+                            <button type="button" wire:click="nextCalendarMonth"
+                                class="rounded border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">&gt;</button>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-500 mb-1">
+                            <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1">
+                            @foreach ($calendarDays as $cell)
+                                @if ($cell === null)
+                                    <div class="h-11"></div>
+                                @else
+                                    @php $isSelected = $cell['date'] === $planDate; @endphp
+                                    <button type="button" wire:click="selectCalendarDate('{{ $cell['date'] }}')"
+                                        class="flex h-11 flex-col items-center justify-center rounded border text-xs transition
+                                        {{ $isSelected
+                                            ? 'border-slate-900 bg-slate-900 text-white font-bold'
+                                            : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50' }}">
+                                        <span>{{ $cell['day'] }}</span>
+                                        @if ($cell['count'] > 0)
+                                            <span class="mt-0.5 rounded px-1 text-[9px] font-bold leading-tight
+                                                {{ $isSelected ? 'bg-emerald-500 text-white' : 'bg-emerald-100 text-emerald-800' }}">
+                                                {{ $cell['count'] }}
+                                            </span>
+                                        @endif
+                                    </button>
+                                @endif
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -55,9 +100,23 @@
                 @endif
             </div>
 
-            @if ($statusMessage)
-                <span class="text-xs font-semibold text-emerald-700">{{ $statusMessage }}</span>
-            @endif
+            <div class="flex flex-wrap items-center gap-3">
+                @if ($statusMessage)
+                    <span class="text-xs font-semibold text-emerald-700">{{ $statusMessage }}</span>
+                @endif
+                <div class="inline-flex rounded-md border border-slate-300 bg-white p-0.5">
+                    <button type="button" wire:click="$set('viewMode', 'az')"
+                        class="rounded px-2.5 py-1 text-xs font-semibold transition
+                        {{ $viewMode === 'az' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900' }}">
+                        Urut A-Z
+                    </button>
+                    <button type="button" wire:click="$set('viewMode', 'floor')"
+                        class="rounded px-2.5 py-1 text-xs font-semibold transition
+                        {{ $viewMode === 'floor' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900' }}">
+                        Per Floor
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -183,12 +242,11 @@
         </div>
     @endif
 
-    {{-- Floor 1 & Floor 2 Sections --}}
-    @foreach ([1 => $floor1Lines, 2 => $floor2Lines] as $floorNum => $floorLines)
+    {{-- Lines Grid: A-Z Default vs Floor Grouped --}}
+    @if ($viewMode === 'az')
         <section class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wide text-slate-700">Floor {{ $floorNum }}</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                @foreach ($floorLines as $code => $lineCfg)
+                @foreach ($sortedLines as $code => $lineCfg)
                     @php $lineItems = $itemsByLine->get($code, collect()); @endphp
                     <div class="rounded-lg border border-slate-200 bg-white p-3 shadow-sm space-y-2">
                         <div class="flex items-center justify-between gap-2">
@@ -237,5 +295,60 @@
                 @endforeach
             </div>
         </section>
-    @endforeach
+    @else
+        @foreach ([1 => $floor1Lines, 2 => $floor2Lines] as $floorNum => $floorLines)
+            <section class="space-y-3">
+                <h2 class="text-sm font-bold uppercase tracking-wide text-slate-700">Floor {{ $floorNum }}</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    @foreach ($floorLines as $code => $lineCfg)
+                        @php $lineItems = $itemsByLine->get($code, collect()); @endphp
+                        <div class="rounded-lg border border-slate-200 bg-white p-3 shadow-sm space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="text-sm font-bold text-slate-900">
+                                    {{ $lineCfg['label'] }}
+                                    <span class="ml-1 text-xs font-normal text-slate-500">({{ $lineItems->count() }} job)</span>
+                                </div>
+                                @if (! $plan->isReleased())
+                                    <button type="button" wire:click="openLineAdd('{{ $code }}')"
+                                        class="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                        Tambah Job
+                                    </button>
+                                @endif
+                            </div>
+
+                            @if ($lineItems->isNotEmpty())
+                                <div class="divide-y divide-slate-200 rounded border border-slate-200">
+                                    @foreach ($lineItems as $item)
+                                        <div class="flex items-center justify-between gap-2 px-2.5 py-2 text-xs">
+                                            <div class="min-w-0">
+                                                <div class="font-semibold text-slate-900 truncate">
+                                                    S{{ $item->shift }} #{{ $item->seq_no }} · {{ $item->part_no }}
+                                                </div>
+                                                <div class="text-[11px] text-slate-600 truncate">
+                                                    Plan: <strong>{{ $item->plan_qty }}</strong>
+                                                    @if ($item->target_per_hour) · Target: {{ $item->target_per_hour }}/jam @endif
+                                                    @if ($item->mp_plan) · MP: {{ $item->mp_plan }} @endif
+                                                    @if ($item->picOperator) · PIC: {{ $item->picOperator->nickname }} @endif
+                                                </div>
+                                            </div>
+                                            @if (! $plan->isReleased())
+                                                <button type="button" wire:click="removeItem({{ $item->id }})"
+                                                    class="shrink-0 text-[11px] font-semibold text-rose-700 hover:underline">
+                                                    Hapus
+                                                </button>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                <div class="rounded border border-dashed border-slate-200 px-3 py-3 text-center text-xs text-slate-400">
+                                    Belum ada plan untuk {{ $lineCfg['label'] }}.
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endforeach
+    @endif
 </div>

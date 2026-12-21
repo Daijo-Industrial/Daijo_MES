@@ -188,4 +188,51 @@ class AssemblyProductionPlanTest extends TestCase
             'is_unplanned' => true,
         ]);
     }
+
+    public function test_plan_manager_defaults_to_az_view_and_calendar_shows_per_date_job_badges(): void
+    {
+        $plan1 = AssemblyProductionPlan::create(['plan_date' => '2026-12-21']);
+        AssemblyProductionPlanItem::create([
+            'plan_id' => $plan1->id,
+            'line_code' => 'A',
+            'shift' => 1,
+            'seq_no' => 1,
+            'part_no' => 'D0B33200',
+            'plan_qty' => 100,
+        ]);
+        AssemblyProductionPlanItem::create([
+            'plan_id' => $plan1->id,
+            'line_code' => 'B',
+            'shift' => 1,
+            'seq_no' => 1,
+            'part_no' => '76912C021P',
+            'plan_qty' => 75,
+        ]);
+
+        $plan2 = AssemblyProductionPlan::create(['plan_date' => '2026-12-22']);
+        AssemblyProductionPlanItem::create([
+            'plan_id' => $plan2->id,
+            'line_code' => 'C',
+            'shift' => 1,
+            'seq_no' => 1,
+            'part_no' => '62040B000P',
+            'plan_qty' => 50,
+        ]);
+
+        $comp = Livewire::actingAs($this->user)
+            ->test(ProductionPlanManager::class)
+            ->set('planDate', '2026-12-21')
+            ->assertSet('viewMode', 'az')
+            ->assertSee('2 job')
+            ->assertDontSee('Floor 1')
+            ->call('toggleCalendar')
+            ->assertSet('showCalendar', true)
+            ->call('selectCalendarDate', '2026-12-22')
+            ->assertSet('showCalendar', false)
+            ->assertSet('planDate', '2026-12-22')
+            ->assertSee('1 job')
+            ->set('viewMode', 'floor')
+            ->assertSee('Floor 1')
+            ->assertSee('Floor 2');
+    }
 }
