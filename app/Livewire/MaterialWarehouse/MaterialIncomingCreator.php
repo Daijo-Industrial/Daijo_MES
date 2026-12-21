@@ -4,10 +4,12 @@ namespace App\Livewire\MaterialWarehouse;
 
 use App\Models\MasterListMaterial;
 use App\Models\MwhIncomingHeader;
+use App\Models\MwhOutgoing;
 use App\Models\MwhPallet;
 use App\Models\MwhPosition;
 use App\Services\MaterialWarehouseService;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 class MaterialIncomingCreator extends Component
@@ -93,10 +95,59 @@ class MaterialIncomingCreator extends Component
                 $this->items[0]['item_description'] = $mat->item_description ?? '';
             }
         }
+        if ($this->is_prefilled_from_outgoing) {
+            $this->updatedOriginalOutgoingCode();
+        }
+    }
+
+    private function outgoingReferenceQuery()
+    {
+        return MwhOutgoing::with('pallet')
+            ->where('whse_id', $this->whse_id)
+            ->where('item_code', $this->items[0]['item_code'] ?? '')
+            ->latest('outgoing_date')
+            ->latest('id');
+    }
+
+    #[Computed]
+    public function outgoingReferences()
+    {
+        $references = $this->outgoingReferenceQuery()->limit(25)->get();
+        if ($this->original_outgoing_code !== '' && ! $references->contains('outgoing_code', $this->original_outgoing_code)) {
+            $selected = $this->outgoingReferenceQuery()->where('outgoing_code', $this->original_outgoing_code)->first();
+            if ($selected) {
+                $references->push($selected);
+            }
+        }
+
+        return $references;
+    }
+
+    public function updatedOriginalOutgoingCode(): void
+    {
+        if ($this->incoming_type !== 'RETURN_PRODUCTION') {
+            return;
+        }
+
+        $outgoing = $this->outgoingReferenceQuery()->where('outgoing_code', $this->original_outgoing_code)->first();
+        $this->items[0]['lot_no'] = $outgoing?->pallet?->lot_no ?? '';
+        $this->returned_from = $outgoing?->issued_to ?? '';
+    }
+
+    public function updatedIncomingType(): void
+    {
+        $this->original_outgoing_code = '';
+        $this->is_prefilled_from_outgoing = false;
     }
 
     public function updatedWhseId(): void
     {
+        if ($this->incoming_type === 'RETURN_PRODUCTION') {
+            $this->original_outgoing_code = '';
+            $this->is_prefilled_from_outgoing = false;
+            $this->updatedOriginalOutgoingCode();
+        }
+
         // Reset selected position_id in all item rows when branch changes
         foreach ($this->items as &$item) {
             $item['position_id'] = '';
@@ -129,6 +180,11 @@ class MaterialIncomingCreator extends Component
         $parts = explode('.', $key);
         if (count($parts) === 2 && $parts[1] === 'item_code') {
             $index = (int) $parts[0];
+            if ($index === 0 && $this->incoming_type === 'RETURN_PRODUCTION') {
+                $this->original_outgoing_code = '';
+                $this->updatedOriginalOutgoingCode();
+            }
+
             $query = trim($value);
 
             if (strlen($query) >= 2) {
@@ -149,6 +205,11 @@ class MaterialIncomingCreator extends Component
         $this->items[$index]['item_code'] = $itemCode;
         $this->items[$index]['item_description'] = $itemDesc;
         $this->items[$index]['searchResults'] = [];
+
+        if ($index === 0 && $this->incoming_type === 'RETURN_PRODUCTION') {
+            $this->original_outgoing_code = $this->outgoingReferenceQuery()->value('outgoing_code') ?? '';
+            $this->updatedOriginalOutgoingCode();
+        }
     }
 
     public function setRowToTemporary(int $index): void

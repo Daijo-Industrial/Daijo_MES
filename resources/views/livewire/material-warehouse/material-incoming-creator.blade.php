@@ -100,18 +100,19 @@
                         </div>
 
                         <div>
-                            <label class="block text-[10px] font-black text-amber-700 uppercase tracking-widest mb-1">
-                                No. Outgoing Ref
-                                @if($is_prefilled_from_outgoing)
-                                    <span class="text-[9px] text-amber-900 bg-amber-200 px-1.5 py-0.5 rounded font-black ml-1">🔒 TERKUNCI (AUTO)</span>
-                                @else
-                                    (Opsional)
-                                @endif
-                            </label>
-                            <input type="text" wire:model="original_outgoing_code"
-                                   {{ $is_prefilled_from_outgoing ? 'readonly' : '' }}
-                                   placeholder="Misal: OUT-20260803-0001"
-                                   class="w-full px-3 py-2 bg-amber-50 border border-amber-300 rounded-xl text-xs font-mono font-bold text-amber-900 focus:ring-2 focus:ring-amber-500 {{ $is_prefilled_from_outgoing ? 'bg-amber-100/90 cursor-not-allowed border-amber-400 shadow-inner' : '' }}">
+                            <label for="outgoing-ref" class="block text-[10px] font-black text-amber-700 uppercase tracking-widest mb-1">No. Outgoing Ref</label>
+                            <select id="outgoing-ref" wire:model.live="original_outgoing_code"
+                                class="w-full px-3 py-2 bg-amber-50 border border-amber-300 rounded-xl text-xs font-mono font-bold text-amber-900 focus:ring-2 focus:ring-amber-500">
+                                <option value="">{{ empty($items[0]['item_code']) ? 'Pilih material dulu' : 'Pilih Outgoing' }}</option>
+                                @foreach ($this->outgoingReferences as $outgoing)
+                                    <option value="{{ $outgoing->outgoing_code }}">
+                                        {{ $outgoing->outgoing_code }} · {{ $outgoing->outgoing_date?->format('d/m/Y') }} · {{ $outgoing->pallet_id }} · Lot {{ $outgoing->pallet?->lot_no ?? '-' }} · {{ $outgoing->qty_taken }} kg
+                                    </option>
+                                @endforeach
+                            </select>
+                            @if (!empty($items[0]['item_code']) && $this->outgoingReferences->isEmpty())
+                                <p class="mt-1 text-xs text-amber-800">Belum ada Outgoing untuk material ini di gudang yang dipilih.</p>
+                            @endif
                         </div>
                     @endif
                 </div>
