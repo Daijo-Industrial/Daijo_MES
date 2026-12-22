@@ -195,11 +195,12 @@
             </div>
 
             <div class="text-[11px] text-slate-500">
+                @php $mesTz = config('mes.timezone', 'Asia/Jakarta'); @endphp
                 @if ($report->submitted_at)
-                    Submitted: {{ $report->submitted_at->format('d M Y H:i') }}
+                    Submitted: {{ $report->submitted_at->copy()->setTimezone($mesTz)->format('d M Y H:i') }}
                 @endif
                 @if ($report->approved_at)
-                    · Approved: {{ $report->approved_at->format('d M Y H:i') }}
+                    · Approved: {{ $report->approved_at->copy()->setTimezone($mesTz)->format('d M Y H:i') }}
                 @endif
             </div>
         </div>
@@ -619,9 +620,23 @@
                                         <div class="w-20 shrink-0 text-right text-xs font-semibold text-slate-600">
                                             Acc: <span class="text-slate-900 font-bold">{{ $row['acc_qty'] }}</span>
                                         </div>
+                                        @if (! $report->isLocked() && $row['hour_no'] > 8)
+                                            <button type="button" wire:click="removeHourlyRow({{ $row['hour_no'] }})"
+                                                class="shrink-0 rounded border border-rose-300 bg-white px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
+                                                title="Hapus Jam {{ $row['hour_no'] }}">
+                                                Hapus
+                                            </button>
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>
+
+                            @if (! $report->isLocked() && $hourlyRowCount < 24)
+                                <button type="button" wire:click="addHourlyRow"
+                                    class="w-full rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                                    Tambah Jam ({{ $hourlyRowCount + 1 }})
+                                </button>
+                            @endif
                         </div>
                     @elseif ($activeTab === 'manpower')
                         <div class="space-y-4">

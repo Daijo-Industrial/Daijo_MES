@@ -98,6 +98,8 @@ class DailyReportForm extends Component
     // Hourly inputs: [hour_no => prod_qty]
     public array $hourlyInputs = [];
 
+    public int $hourlyRowCount = 8;
+
     // Manpower picker
     public string $selectedStation = 'input';
 
@@ -199,7 +201,7 @@ class DailyReportForm extends Component
             'notes' => trim($this->reportNotes) !== '' ? trim($this->reportNotes) : null,
         ]);
 
-        $this->saveStatus = 'Draft tersimpan ' . now()->format('H:i');
+        $this->saveStatus = 'Draft tersimpan ' . now(config('mes.timezone', 'Asia/Jakarta'))->format('H:i');
     }
 
     public function updatedPartSearch(): void
@@ -344,7 +346,9 @@ class DailyReportForm extends Component
         $this->ovenTemp = (string) ($paint['oven_temp'] ?? '');
 
         $this->hourlyInputs = [];
-        for ($h = 1; $h <= 14; $h++) {
+        $maxHour = (int) ($job->hourlyOutputs->max('hour_no') ?? 0);
+        $this->hourlyRowCount = max(8, $maxHour);
+        for ($h = 1; $h <= $this->hourlyRowCount; $h++) {
             $this->hourlyInputs[$h] = 0;
         }
         foreach ($job->hourlyOutputs as $row) {
@@ -408,7 +412,7 @@ class DailyReportForm extends Component
         $job->update($payload);
 
         $this->refreshReport();
-        $this->saveStatus = 'Perubahan job tersimpan ' . now()->format('H:i');
+        $this->saveStatus = 'Perubahan job tersimpan ' . now(config('mes.timezone', 'Asia/Jakarta'))->format('H:i');
     }
 
     public function deleteJob(int $jobId): void
@@ -426,6 +430,38 @@ class DailyReportForm extends Component
             $this->selectJob($next->id);
         }
         $this->saveStatus = 'Job dihapus';
+    }
+
+    public function addHourlyRow(): void
+    {
+        if ($this->report->isLocked() || $this->hourlyRowCount >= 24) {
+            return;
+        }
+
+        $this->hourlyRowCount++;
+        $this->hourlyInputs[$this->hourlyRowCount] = 0;
+    }
+
+    public function removeHourlyRow(int $hourNo): void
+    {
+        $job = $this->getActiveJob();
+        if (! $job || $this->report->isLocked() || $hourNo <= 8) {
+            return;
+        }
+
+        AssemblyJobHourlyOutput::where('job_id', $job->id)
+            ->where('hour_no', $hourNo)
+            ->delete();
+
+        unset($this->hourlyInputs[$hourNo]);
+
+        if ($hourNo === $this->hourlyRowCount) {
+            $this->hourlyRowCount = max(8, $this->hourlyRowCount - 1);
+        }
+
+        $this->recalculateJobTotals($job);
+        $this->refreshReport();
+        $this->saveStatus = "Jam {$hourNo} dihapus";
     }
 
     public function bumpHour(int $hourNo, int $delta): void
@@ -472,7 +508,7 @@ class DailyReportForm extends Component
 
         $this->recalculateJobTotals($job);
         $this->refreshReport();
-        $this->saveStatus = 'Output jam tersimpan ' . now()->format('H:i');
+        $this->saveStatus = 'Output jam tersimpan ' . now(config('mes.timezone', 'Asia/Jakarta'))->format('H:i');
     }
 
     public function addManpower(): void
@@ -753,7 +789,7 @@ class DailyReportForm extends Component
 
         $this->refreshReport();
         $this->loadMaterialEdits($this->getActiveJob());
-        $this->saveStatus = 'Ten-by-Ten tersimpan ' . now()->format('H:i');
+        $this->saveStatus = 'Ten-by-Ten tersimpan ' . now(config('mes.timezone', 'Asia/Jakarta'))->format('H:i');
     }
 
     public function removeMaterial(int $materialId): void
@@ -824,7 +860,7 @@ class DailyReportForm extends Component
         );
 
         $this->refreshReport();
-        $this->saveStatus = 'Job Setup tersimpan ' . now()->format('H:i');
+        $this->saveStatus = 'Job Setup tersimpan ' . now(config('mes.timezone', 'Asia/Jakarta'))->format('H:i');
     }
 
     public function setAllSetupOk(): void
@@ -900,7 +936,7 @@ class DailyReportForm extends Component
         });
 
         $this->refreshReport();
-        $this->saveStatus = 'Job Setup tersimpan ' . now()->format('H:i');
+        $this->saveStatus = 'Job Setup tersimpan ' . now(config('mes.timezone', 'Asia/Jakarta'))->format('H:i');
     }
 
     protected function loadSetupInputs(?AssemblyReportJob $job): void
@@ -1142,7 +1178,8 @@ class DailyReportForm extends Component
         $activeJob = $this->getActiveJob();
 
         $hourlyRows = [];
-        for ($h = 1; $h <= 14; $h++) {
+        $rowCount = max(8, $this->hourlyRowCount);
+        for ($h = 1; $h <= $rowCount; $h++) {
             $hourlyRows[] = [
                 'hour_no' => $h,
                 'prod_qty' => (int) ($this->hourlyInputs[$h] ?? 0),

@@ -107,15 +107,27 @@ class AssemblyDailyReportCoreTest extends TestCase
 
         Livewire::actingAs($this->user)
             ->test(DailyReportForm::class, ['report' => $report])
+            ->assertSet('hourlyRowCount', 8)
+            ->call('addHourlyRow')
+            ->assertSet('hourlyRowCount', 9)
             ->set('hourlyInputs.1', 88)
             ->call('bumpHour', 2, 10)
             ->call('bumpHour', 2, 50)
+            ->call('bumpHour', 9, 20)
             ->assertHasNoErrors();
 
         $fresh = $job->fresh();
-        $this->assertSame(148, $fresh->output_qty);
-        $this->assertSame(148, $fresh->ok_qty);
+        $this->assertSame(168, $fresh->output_qty);
+        $this->assertSame(168, $fresh->ok_qty);
         $this->assertSame(0, $fresh->ng_qty);
+
+        Livewire::actingAs($this->user)
+            ->test(DailyReportForm::class, ['report' => $report])
+            ->call('removeHourlyRow', 9)
+            ->assertSet('hourlyRowCount', 8)
+            ->assertHasNoErrors();
+
+        $this->assertSame(148, $job->fresh()->output_qty);
     }
 
     public function test_manpower_copy_team_and_downtime_integration(): void
