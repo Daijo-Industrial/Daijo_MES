@@ -585,7 +585,12 @@ class SecondProcessReportAnalyticsTest extends TestCase
             ]);
         }
 
-        $response = $this->actingAs($this->user)->get(route('second-process.report-analytics', [
+        $superuser = User::factory()->create([
+            'role_id' => $this->adminRole->id,
+            'is_superuser' => true,
+        ]);
+
+        $response = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
             'date_from' => $today,
             'date_to' => $today,
             'export' => 'csv',
@@ -599,9 +604,94 @@ class SecondProcessReportAnalyticsTest extends TestCase
         $this->assertStringContainsString('Part Number', $content);
         $this->assertStringContainsString('Shift Target', $content);
         $this->assertStringContainsString('WIP Variance', $content);
+        $this->assertStringContainsString('Remark', $content);
         $this->assertStringContainsString('EXPORT-001', $content);
         $this->assertStringContainsString('Export Part', $content);
         $this->assertStringContainsString('Customer CSV', $content);
+    }
+
+    public function test_analytics_csv_export_formats_and_sanitizes_remark_from_production_notes(): void
+    {
+        $today = now()->format('Y-m-d');
+
+        SecondProcessReport::create([
+            'date' => $today,
+            'unit_line' => 'Line 1',
+            'shift' => 1,
+            'process_prod' => 'Painting',
+            'status' => 'submitted',
+            'part_number' => 'REM-MULTI',
+            'part_name' => 'Multiline Part',
+            'customer' => 'Customer A',
+            'jml_input_wip' => 100,
+            'jumlah_output' => 100,
+            'jumlah_ok' => 100,
+            'jumlah_ng' => 0,
+            'production_notes' => "Line one\r\nLine two\nLine three",
+        ]);
+
+        SecondProcessReport::create([
+            'date' => $today,
+            'unit_line' => 'Line 2',
+            'shift' => 1,
+            'process_prod' => 'Painting',
+            'status' => 'submitted',
+            'part_number' => 'REM-FORMULA',
+            'part_name' => 'Formula Part',
+            'customer' => 'Customer B',
+            'jml_input_wip' => 100,
+            'jumlah_output' => 100,
+            'jumlah_ok' => 100,
+            'jumlah_ng' => 0,
+            'production_notes' => '=SUM(A1:A2)',
+        ]);
+
+        SecondProcessReport::create([
+            'date' => $today,
+            'unit_line' => 'Line 3',
+            'shift' => 1,
+            'process_prod' => 'Painting',
+            'status' => 'submitted',
+            'part_number' => 'REM-NULL',
+            'part_name' => 'Null Part',
+            'customer' => 'Customer C',
+            'jml_input_wip' => 100,
+            'jumlah_output' => 100,
+            'jumlah_ok' => 100,
+            'jumlah_ng' => 0,
+            'production_notes' => null,
+        ]);
+
+        $superuser = User::factory()->create([
+            'role_id' => $this->adminRole->id,
+            'is_superuser' => true,
+        ]);
+
+        $response = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
+            'date_from' => $today,
+            'date_to' => $today,
+            'export' => 'csv',
+        ]));
+
+        $response->assertOk();
+
+        $content = preg_replace('/^\xEF\xBB\xBF/', '', $response->streamedContent());
+        $lines = array_values(array_filter(explode("\n", trim($content)), fn ($line) => $line !== ''));
+        $rows = array_map('str_getcsv', $lines);
+
+        $header = $rows[0];
+        $this->assertSame('Remark', end($header));
+
+        $partNumberIdx = array_search('Part Number', $header, true);
+        $remarkIdx = array_search('Remark', $header, true);
+        $remarksByPart = [];
+        foreach (array_slice($rows, 1) as $row) {
+            $remarksByPart[$row[$partNumberIdx]] = $row[$remarkIdx];
+        }
+
+        $this->assertSame('Line one Line two Line three', $remarksByPart['REM-MULTI']);
+        $this->assertSame("'=SUM(A1:A2)", $remarksByPart['REM-FORMULA']);
+        $this->assertSame('', $remarksByPart['REM-NULL']);
     }
 
     public function test_analytics_can_export_materials_csv_all(): void
