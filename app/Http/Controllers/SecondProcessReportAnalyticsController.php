@@ -547,6 +547,7 @@ class SecondProcessReportAnalyticsController extends Controller
                 'NG Rate (%)',
                 'Scrap (Lebur)',
                 'WIP Variance',
+                'Remark',
             ]);
 
             (clone $query)->withCount(['hourlyProductions' => function ($q) {
@@ -563,6 +564,7 @@ class SecondProcessReportAnalyticsController extends Controller
                         $wipVar = $totIn - ($totOut + $totScrap);
                         $yield = $totOut > 0 ? round(($r->jumlah_ok / $totOut) * 100, 2) : 0;
                         $ngRate = $totOut > 0 ? round(($r->jumlah_ng / $totOut) * 100, 2) : 0;
+                        $remark = trim((string) preg_replace('/\r\n|\r|\n/', ' ', (string) ($r->production_notes ?? '')));
 
                         fputcsv($handle, [
                             $r->id,
@@ -587,6 +589,7 @@ class SecondProcessReportAnalyticsController extends Controller
                             $ngRate . '%',
                             $totScrap,
                             $wipVar,
+                            $this->sanitizeCsvCell($remark),
                         ]);
                     }
                 });
