@@ -28,6 +28,7 @@ Enterprise role-based access control (RBAC), permission matrix, and plant access
 - `permission_group_permissions`: pivot `[permission_group_id, permission_id]`
 - `roles`: `[id, name]`
 - `users.is_superuser`: boolean flag for global root bypass in `Gate::before`, `User::hasPermission()`, and `User::canSign()`.
+- `users.allow_auto_login`: boolean flag (default `false`) controlling `/auto-login/{user_id}`. Only `isSuperuser()` users may toggle it via `UserRoleManager::toggleAutoLogin()`, and superuser target accounts are always blocked from auto-login even if the flag is set. Successful auto-login attempts are audited via `activity('auth')` and `Log::info`; denied attempts redirect to `/login` with a generic error message to prevent account enumeration.
 
 ---
 
