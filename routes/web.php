@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,17 +30,32 @@ Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
 
-// Auto-login route (development helper, must not interfere with other routes)
-Route::get('/auto-login/{user_id}', function ($user_id) {
+// Auto-login route (strictly gated by superuser-granted allow_auto_login flag)
+Route::get('/auto-login/{user_id}', function (Request $request, $user_id) {
     $user = User::where('name', $user_id)->first();
 
-    if ($user && $user->is_active) {
+    if ($user && $user->canAutoLogin()) {
         Auth::login($user);
+
+        activity('auth')
+            ->causedBy($user)
+            ->performedOn($user)
+            ->withProperties([
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ])
+            ->log('User logged in via auto-login route');
+
+        Log::info('Auto-login succeeded', [
+            'user_id' => $user->id,
+            'name' => $user->name,
+            'ip' => $request->ip(),
+        ]);
 
         return redirect()->route('dashboard');
     }
 
-    return redirect('/login')->withErrors(['error' => 'User not found or account is deactivated.']);
+    return redirect('/login')->withErrors(['error' => 'Auto-login is not available for this account.']);
 })->where('user_id', '[0-9A-Za-z]+');
 
 // ============================================

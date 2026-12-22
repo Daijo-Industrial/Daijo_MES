@@ -2132,23 +2132,6 @@ class DashboardController extends Controller
         return response()->json(['success' => true, 'message' => 'Repair Machine Log updated successfully']);
     }
 
-    //function untuk auto-login semua user dengan link/auto-login/{user}
-    public function autoLogin($user, Request $request)
-    {
-        // Find the user in the database
-        $userData = User::where('name', $user)->first();
-
-        if (! $userData) {
-            return redirect('/login')->with('error', 'User not found.');
-        }
-
-        // Log in the user
-        Auth::login($userData);
-
-        // Redirect to dashboard
-        return redirect()->route('dashboard');
-    }
-
     public function updateScanData(Request $request, int $scan)
     {
         abort_unless($request->user()->hasRole('OPERATOR'), 403);

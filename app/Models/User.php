@@ -32,6 +32,7 @@ class User extends Authenticatable
         'permission_group_id',
         'is_active',
         'is_superuser',
+        'allow_auto_login',
         'last_activity_at',
     ];
 
@@ -54,13 +55,14 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
         'is_superuser' => 'boolean',
+        'allow_auto_login' => 'boolean',
         'last_activity_at' => 'datetime',
     ];
 
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['username', 'name', 'email', 'role_id', 'permission_group_id', 'branch_id', 'zone_id', 'is_active', 'is_superuser'])
+            ->logOnly(['username', 'name', 'email', 'role_id', 'permission_group_id', 'branch_id', 'zone_id', 'is_active', 'is_superuser', 'allow_auto_login'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('user');
@@ -79,6 +81,11 @@ class User extends Authenticatable
     public function isSuperuser(): bool
     {
         return (bool) $this->is_superuser;
+    }
+
+    public function canAutoLogin(): bool
+    {
+        return (bool) $this->is_active && (bool) $this->allow_auto_login && ! $this->isSuperuser();
     }
 
     public function branch()

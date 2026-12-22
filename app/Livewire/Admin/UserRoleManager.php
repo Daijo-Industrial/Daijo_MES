@@ -115,6 +115,24 @@ class UserRoleManager extends Component
         session()->flash('message', 'User status updated to ' . ($user->is_active ? 'Active' : 'Inactive') . '.');
     }
 
+    public function toggleAutoLogin($userId)
+    {
+        abort_unless(auth()->user()?->isSuperuser(), 403, 'Unauthorized Action.');
+
+        $user = User::findOrFail($userId);
+
+        if ($user->isSuperuser()) {
+            session()->flash('error', 'Auto-login cannot be enabled for superuser accounts.');
+
+            return;
+        }
+
+        $user->allow_auto_login = ! $user->allow_auto_login;
+        $user->save();
+
+        session()->flash('message', "Auto-login for {$user->name} has been " . ($user->allow_auto_login ? 'enabled' : 'disabled') . '.');
+    }
+
     public function changeRole($userId, $roleId)
     {
         $user = User::withTrashed()->findOrFail($userId);

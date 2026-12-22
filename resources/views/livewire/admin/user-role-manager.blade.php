@@ -156,23 +156,39 @@
                                 </div>
                             </td>
                             <td class="px-5 py-3.5 text-center align-middle">
-                                @if ($user->id === auth()->id())
-                                    <span class="inline-block text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
-                                        Active (You)
-                                    </span>
-                                @else
-                                    <button wire:click="toggleActivation({{ $user->id }})" class="focus:outline-none group" title="Toggle active status">
-                                        @if ($user->is_active)
-                                            <span class="inline-block text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded border border-emerald-300 transition shadow-2xs">
-                                                Active
-                                            </span>
-                                        @else
-                                            <span class="inline-block text-xs font-semibold text-zinc-600 bg-zinc-100 hover:bg-zinc-200 px-2.5 py-1 rounded border border-zinc-300 transition shadow-2xs">
-                                                Inactive
-                                            </span>
-                                        @endif
-                                    </button>
-                                @endif
+                                <div class="flex flex-col items-center gap-1.5">
+                                    @if ($user->id === auth()->id())
+                                        <span class="inline-block text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
+                                            Active (You)
+                                        </span>
+                                    @else
+                                        <button wire:click="toggleActivation({{ $user->id }})" class="focus:outline-none group" title="Toggle active status">
+                                            @if ($user->is_active)
+                                                <span class="inline-block text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded border border-emerald-300 transition shadow-2xs">
+                                                    Active
+                                                </span>
+                                            @else
+                                                <span class="inline-block text-xs font-semibold text-zinc-600 bg-zinc-100 hover:bg-zinc-200 px-2.5 py-1 rounded border border-zinc-300 transition shadow-2xs">
+                                                    Inactive
+                                                </span>
+                                            @endif
+                                        </button>
+                                    @endif
+
+                                    @if (auth()->user()?->isSuperuser() && ! $showDeprecated && ! $user->isSuperuser())
+                                        <button wire:click="toggleAutoLogin({{ $user->id }})" class="focus:outline-none" title="Toggle auto-login access">
+                                            @if ($user->allow_auto_login)
+                                                <span class="inline-block text-[10px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 transition">
+                                                    Auto-Login: On
+                                                </span>
+                                            @else
+                                                <span class="inline-block text-[10px] font-semibold text-zinc-600 bg-zinc-100 hover:bg-zinc-200 px-2 py-0.5 rounded border border-zinc-300 transition">
+                                                    Auto-Login: Off
+                                                </span>
+                                            @endif
+                                        </button>
+                                    @endif
+                                </div>
                             </td>
                             <td class="px-5 py-3.5 text-right align-middle">
                                 <div class="flex items-center justify-end gap-1.5">

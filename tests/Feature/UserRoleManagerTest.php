@@ -3,11 +3,15 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\UserRoleManager;
+use App\Models\Permission;
+use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Spatie\Activitylog\ActivityLogStatus;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 class UserRoleManagerTest extends TestCase
@@ -148,5 +152,80 @@ class UserRoleManagerTest extends TestCase
 
         $component->call('selectUserForPasswordChange', $this->targetUser->id)
             ->assertStatus(403);
+    }
+
+    public function test_superadmin_can_toggle_auto_login_for_non_superuser_and_is_audited(): void
+    {
+        app(ActivityLogStatus::class)->enable();
+        $this->actingAs($this->superAdmin);
+
+        $this->assertFalse($this->targetUser->refresh()->allow_auto_login);
+
+        Livewire::test(UserRoleManager::class)
+            ->call('toggleAutoLogin', $this->targetUser->id)
+            ->assertSee('Auto-Login: On');
+
+        $this->assertTrue($this->targetUser->refresh()->allow_auto_login);
+
+        $this->assertTrue(
+            Activity::where('log_name', 'user')
+                ->where('subject_type', User::class)
+                ->where('subject_id', $this->targetUser->id)
+                ->where('description', 'updated')
+                ->get()
+                ->contains(fn (Activity $activity) => ($activity->properties['attributes']['allow_auto_login'] ?? null) === true)
+        );
+
+        Livewire::test(UserRoleManager::class)
+            ->call('toggleAutoLogin', $this->targetUser->id)
+            ->assertSee('Auto-Login: Off');
+
+        $this->assertFalse($this->targetUser->refresh()->allow_auto_login);
+    }
+
+    public function test_superadmin_cannot_enable_auto_login_for_superuser_account(): void
+    {
+        $otherSuperAdmin = User::create([
+            'name' => 'Other Super Admin',
+            'email' => 'othersuper@test.com',
+            'username' => 'othersuper',
+            'password' => Hash::make('password123'),
+            'role_id' => $this->superAdminRole->id,
+            'is_active' => true,
+            'is_superuser' => true,
+        ]);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(UserRoleManager::class)
+            ->call('toggleAutoLogin', $otherSuperAdmin->id)
+            ->assertSee('Auto-login cannot be enabled for superuser accounts.');
+
+        $this->assertFalse($otherSuperAdmin->refresh()->allow_auto_login);
+    }
+
+    public function test_non_superuser_with_manage_users_roles_cannot_toggle_auto_login(): void
+    {
+        $permission = Permission::firstOrCreate(
+            ['name' => 'manage-users-roles'],
+            ['label' => 'Manage Users & Roles', 'group' => 'admin']
+        );
+        $group = PermissionGroup::create([
+            'name' => 'Delegated Admin',
+            'is_active' => true,
+        ]);
+        $group->permissions()->attach($permission->id);
+
+        $this->admin->update(['permission_group_id' => $group->id]);
+        $this->actingAs($this->admin);
+
+        Livewire::test(UserRoleManager::class)
+            ->assertStatus(200)
+            ->assertDontSee('Auto-Login: Off')
+            ->assertDontSee('Auto-Login: On')
+            ->call('toggleAutoLogin', $this->targetUser->id)
+            ->assertStatus(403);
+
+        $this->assertFalse($this->targetUser->refresh()->allow_auto_login);
     }
 }
