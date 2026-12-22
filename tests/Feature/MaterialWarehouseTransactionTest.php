@@ -213,6 +213,61 @@ class MaterialWarehouseTransactionTest extends TestCase
         $this->assertEquals(500.00, $pallets[2]->initial_qty);
     }
 
+    public function test_return_form_lists_outgoing_references_and_prefills_the_selected_lot(): void
+    {
+        $kbn = MwhWarehouse::create(['whse_code' => 'KBN', 'whse_name' => 'KBN']);
+        $krw = MwhWarehouse::create(['whse_code' => 'KRW', 'whse_name' => 'Karawang']);
+        MasterListMaterial::create(['item_code' => 'RESIN-A', 'item_description' => 'Resin A', 'purchasing_uom' => 'KG']);
+        $rack = MwhRack::create(['whse_id' => $kbn->id, 'rack_code' => 'RET-RACK']);
+        $origin = MwhPosition::create(['rack_id' => $rack->id, 'level_no' => 1, 'slot_no' => 1, 'position_code' => 'RET-A1', 'status' => 'FULL', 'max_capacity' => 50]);
+        $alternate = MwhPosition::create(['rack_id' => $rack->id, 'level_no' => 1, 'slot_no' => 2, 'position_code' => 'RET-A2', 'status' => 'EMPTY', 'max_capacity' => 200]);
+        foreach ([
+            [$kbn, 'OUT-OLDER', 'LOT-001', 'Line A', '2026-12-17'],
+            [$kbn, 'OUT-LATEST', 'LOT-002', 'Line B', '2026-12-18'],
+            [$krw, 'OUT-OTHER-WH', 'LOT-003', 'Line C', '2026-12-19'],
+        ] as [$warehouse, $code, $lot, $line, $date]) {
+            $originId = $code === 'OUT-LATEST' ? $origin->id : null;
+            $pallet = MwhPallet::create([
+                'whse_id' => $warehouse->id, 'pallet_id' => 'P-'.$code, 'item_code' => 'RESIN-A',
+                'lot_no' => $lot, 'position_id' => $originId, 'initial_qty' => 100, 'current_qty' => 50, 'status' => 'PARTIAL',
+            ]);
+            \App\Models\MwhOutgoing::create([
+                'whse_id' => $warehouse->id, 'outgoing_code' => $code, 'pallet_id' => $pallet->pallet_id, 'position_id' => $originId,
+                'item_code' => 'RESIN-A', 'qty_taken' => 50, 'issued_to' => $line, 'outgoing_date' => $date,
+            ]);
+        }
+
+        Livewire::test(MaterialIncomingCreator::class)
+            ->set('incoming_type', 'RETURN_PRODUCTION')
+            ->set('whse_id', $kbn->id)
+            ->call('selectMaterial', 0, 'RESIN-A', 'Resin A')
+            ->assertSeeInOrder(['OUT-LATEST', 'OUT-OLDER'])
+            ->assertDontSee('OUT-OTHER-WH')
+            ->assertSet('original_outgoing_code', 'OUT-LATEST')
+            ->assertSet('items.0.lot_no', 'LOT-002')
+            ->assertSet('items.0.position_id', (string) $origin->id)
+            ->assertSee('Sisa kapasitas rak RET-A1')
+            ->assertSee('0,00 KG')
+            ->set('items.0.position_id', (string) $alternate->id)
+            ->assertSee('Sisa kapasitas rak RET-A2')
+            ->assertSee('200,00 KG')
+            ->set('original_outgoing_code', 'OUT-OLDER')
+            ->assertSet('items.0.lot_no', 'LOT-001')
+            ->assertSet('items.0.position_id', 'TEMPORARY')
+            ->assertSet('returned_from', 'Line A');
+
+        Livewire::withQueryParams([
+            'type' => 'RETURN_PRODUCTION', 'outgoing_code' => 'OUT-OTHER-WH',
+            'item_code' => 'RESIN-A', 'whse_id' => $krw->id,
+        ])->test(MaterialIncomingCreator::class)
+            ->assertSet('original_outgoing_code', 'OUT-OTHER-WH')
+            ->assertSet('items.0.lot_no', 'LOT-003')
+            ->assertSet('returned_from', 'Line C')
+            ->assertDontSee('OUT-LATEST');
+
+        $this->assertDatabaseCount('mwh_incoming_headers', 0);
+    }
+
     public function test_returns_reuse_pallet_when_possible_and_limit_total_to_the_outgoing(): void
     {
         $warehouse = MwhWarehouse::create(['whse_code' => 'KBN', 'whse_name' => 'Gudang KBN']);
