@@ -585,7 +585,12 @@ class SecondProcessReportAnalyticsTest extends TestCase
             ]);
         }
 
-        $response = $this->actingAs($this->user)->get(route('second-process.report-analytics', [
+        $superuser = User::factory()->create([
+            'role_id' => $this->adminRole->id,
+            'is_superuser' => true,
+        ]);
+
+        $response = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
             'date_from' => $today,
             'date_to' => $today,
             'export' => 'csv',
@@ -657,7 +662,12 @@ class SecondProcessReportAnalyticsTest extends TestCase
             'production_notes' => null,
         ]);
 
-        $response = $this->actingAs($this->user)->get(route('second-process.report-analytics', [
+        $superuser = User::factory()->create([
+            'role_id' => $this->adminRole->id,
+            'is_superuser' => true,
+        ]);
+
+        $response = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
             'date_from' => $today,
             'date_to' => $today,
             'export' => 'csv',
