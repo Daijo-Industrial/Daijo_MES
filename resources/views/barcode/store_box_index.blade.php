@@ -27,6 +27,12 @@
                 </div>
             @endif
 
+            @if ($errors->any())
+                <div role="alert" class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    {{ $errors->first() }}
+                </div>
+            @endif
+
             {{-- Tabs --}}
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mb-6">
                 <div class="border-b border-gray-200 px-6">
@@ -67,6 +73,7 @@
                                     <th class="px-6 py-3.5 text-left">Part No Box</th>
                                     <th class="px-6 py-3.5 text-left">Nama / Deskripsi Box</th>
                                     <th class="px-6 py-3.5 text-center">Unit Fisik Terdaftar</th>
+                                    <th class="px-6 py-3.5 text-center">Masa Pakai</th>
                                     <th class="px-6 py-3.5 text-center w-36">Aksi</th>
                                 </tr>
                             </thead>
@@ -82,6 +89,8 @@
                                                 <span x-text="box.details_count || 0"></span> pcs &rarr;
                                             </a>
                                         </td>
+                                        <td class="px-6 py-3.5 text-center text-xs font-semibold text-gray-700"
+                                            x-text="box.usage_limit == null ? 'Belum diatur' : box.usage_limit + ' kali'"></td>
                                         <td class="px-6 py-3.5 text-center whitespace-nowrap">
                                             <div class="flex items-center justify-center gap-2">
                                                 <button type="button" @click="editBox(box)"
@@ -102,7 +111,7 @@
                                     </tr>
                                 </template>
                                 <tr x-show="filteredBoxes.length === 0">
-                                    <td colspan="4" class="px-6 py-12 text-center text-gray-400">
+                                    <td colspan="5" class="px-6 py-12 text-center text-gray-400">
                                         Tidak ada tipe box yang cocok dengan pencarian.
                                     </td>
                                 </tr>
@@ -134,6 +143,12 @@
                                 <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Nama / Spesifikasi Box</label>
                                 <input type="text" name="part_name" placeholder="Misal: BOX 5mm COVER ASSY..."
                                     class="w-full border-gray-300 rounded-lg text-sm p-2.5 focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div class="mb-6">
+                                <label for="add-usage-limit" class="block text-xs font-bold uppercase text-gray-700 mb-1">Masa Pakai Maksimal (kali)</label>
+                                <input id="add-usage-limit" type="number" name="usage_limit" min="1" max="2147483647" step="1"
+                                    class="w-full border-gray-300 rounded-lg text-sm p-2.5 focus:ring-2 focus:ring-blue-500">
+                                <p class="mt-1 text-xs text-gray-600">Kosongkan jika batasnya belum ditentukan.</p>
                             </div>
                             <div class="flex justify-end gap-2">
                                 <button type="button" @click="openAddModal = false" class="px-4 py-2 bg-gray-100 text-gray-700 text-xs font-bold rounded-lg hover:bg-gray-200">Batal</button>
@@ -167,6 +182,12 @@
                                 <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Nama / Spesifikasi Box</label>
                                 <input type="text" name="part_name" x-model="currentBox.part_name"
                                     class="w-full border-gray-300 rounded-lg text-sm p-2.5 focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div class="mb-6">
+                                <label for="edit-usage-limit" class="block text-xs font-bold uppercase text-gray-700 mb-1">Masa Pakai Maksimal (kali)</label>
+                                <input id="edit-usage-limit" type="number" name="usage_limit" x-model="currentBox.usage_limit" min="1" max="2147483647" step="1"
+                                    class="w-full border-gray-300 rounded-lg text-sm p-2.5 focus:ring-2 focus:ring-blue-500">
+                                <p class="mt-1 text-xs text-gray-600">Kosongkan jika batasnya belum ditentukan.</p>
                             </div>
                             <div class="flex justify-end gap-2">
                                 <button type="button" @click="openEditModal = false" class="px-4 py-2 bg-gray-100 text-gray-700 text-xs font-bold rounded-lg hover:bg-gray-200">Batal</button>

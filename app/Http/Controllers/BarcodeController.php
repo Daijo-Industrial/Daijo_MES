@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\MasterDataRogPartName;
 use App\Models\StoreBoxData;
 use App\Models\StoreBoxDetail;
+use App\Services\PackagingUsageService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -774,11 +775,12 @@ class BarcodeController extends Controller
     }
 
     // function untuk summary dashboard barcode store in and out
-    public function summaryDashboard()
+    public function summaryDashboard(PackagingUsageService $usageService)
     {
         // 1. Ambil master box data
         $storeBoxes = StoreBoxData::orderBy('part_no')->get();
         $boxNames = $storeBoxes->pluck('part_name', 'part_no')->toArray();
+        $usageLimits = $storeBoxes->pluck('usage_limit', 'part_no');
 
         // 2. Query snapshot posisi TERAKHIR tiap box via Subquery DB (Zero PHP memory bottleneck)
         $latestPositions = DB::table('barcode_packaging_details as d')
@@ -793,7 +795,9 @@ class BarcodeController extends Controller
                 'latest.max_id'
             )
             ->leftJoin('barcode_packaging_master as m', 'd.masterId', '=', 'm.id')
-            ->select('d.partNo', 'd.label', 'd.position', 'd.scantime', 'd.noDokumen', 'm.customer')
+            ->leftJoinSub($usageService->completedCycles(), 'usage', fn ($join) => $join
+                ->on('usage.partNo', '=', 'd.partNo')->on('usage.label', '=', 'd.label'))
+            ->select('d.partNo', 'd.label', 'd.position', 'd.scantime', 'd.noDokumen', 'm.customer', 'usage.usage_count')
             ->get();
 
         $summaryByPart = [];
@@ -805,6 +809,15 @@ class BarcodeController extends Controller
         foreach ($latestPositions as $row) {
             $pos = strtolower(trim($row->position ?? ''));
             $part = $row->partNo;
+            $row->part_name = $boxNames[$part] ?? null;
+            $row->usage_count = (int) $row->usage_count;
+            $row->usage_limit = $usageLimits->get($part);
+            $row->usage_status = match (true) {
+                $row->usage_limit === null => 'unset',
+                $row->usage_count > $row->usage_limit => 'over',
+                $row->usage_count === $row->usage_limit => 'at_limit',
+                default => 'within_limit',
+            };
 
             if (! isset($summaryByPart[$part])) {
                 $summaryByPart[$part] = [
@@ -852,6 +865,9 @@ class BarcodeController extends Controller
                 'quantity' => 1,
                 'customer' => $row->customer,
                 'no_dokumen' => $row->noDokumen,
+                'usage_count' => $row->usage_count,
+                'usage_limit' => $row->usage_limit,
+                'usage_status' => $row->usage_status,
             ];
         }
 
@@ -891,6 +907,8 @@ class BarcodeController extends Controller
             'customerBalances' => array_values($customerBalances),
             'kpi' => $kpi,
             'latestPositions' => $latestPositions,
+            'overLimitCount' => $latestPositions->where('usage_status', 'over')->count(),
+            'atLimitCount' => $latestPositions->where('usage_status', 'at_limit')->count(),
         ]);
     }
 
@@ -1382,25 +1400,27 @@ class BarcodeController extends Controller
 
     public function storeStoreBoxData(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'part_no' => 'required|string|unique:store_box_data,part_no',
             'part_name' => 'nullable|string',
+            'usage_limit' => 'nullable|integer|min:1|max:2147483647',
         ]);
 
-        StoreBoxData::create($request->all());
+        StoreBoxData::create($data);
 
         return redirect()->back()->with('success', 'Master Box berhasil ditambahkan!');
     }
 
     public function updateStoreBoxData(Request $request, $id)
     {
-        $request->validate([
+        $data = $request->validate([
             'part_no' => 'required|string|unique:store_box_data,part_no,' . $id,
             'part_name' => 'nullable|string',
+            'usage_limit' => 'nullable|integer|min:1|max:2147483647',
         ]);
 
         $box = StoreBoxData::findOrFail($id);
-        $box->update($request->all());
+        $box->update($data);
 
         return redirect()->back()->with('success', 'Master Box berhasil diperbarui!');
     }
