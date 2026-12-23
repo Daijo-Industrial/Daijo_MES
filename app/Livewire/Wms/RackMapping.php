@@ -1233,10 +1233,16 @@ class RackMapping extends Component
             default => $item->branch->name,
         })->sortKeys();
 
+        $positions = $racks->flatMap(fn ($rack) => $rack->positions);
+        $emptyPositions = $positions->filter(fn ($position) => $position->status === 'EMPTY'
+            && ! $position->palletForms->contains(fn ($pallet) => $pallet->status === 'STORED' && $pallet->total_pallet_qty > 0));
+
         return view('livewire.wms.rack-mapping', [
             'warehouse' => $warehouse,
             'warehouseGroups' => $warehouseGroups,
             'racks' => $racks,
+            'totalPositions' => $positions->count(),
+            'emptyPositions' => $emptyPositions,
             'selectedPosData' => $selectedPosData,
             'customers' => $customers,
             'unassignedPallets' => $unassignedPallets,
