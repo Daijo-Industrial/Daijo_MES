@@ -27,11 +27,7 @@ class RackMapping extends Component
 
     public $searchItem = '';
 
-    public $viewMode = 'layout'; // 'layout' (denah 2D) or 'grid' (card list)
-
-    public $activeLevel = 1;    // Level filter for 2D layout (1, 2, 3)
-
-    protected $queryString = ['filterCustomer', 'searchItem', 'whseId', 'viewMode', 'activeLevel'];
+    protected $queryString = ['filterCustomer', 'searchItem', 'whseId'];
 
     // UI State
     public $showDetail = false;
@@ -63,6 +59,8 @@ class RackMapping extends Component
     public $whseName = '';
 
     public $whseCode = '';
+
+    public ?string $editWhseBranch = null;
 
     public $whseExitLocation = 'BOTTOM_RIGHT';
 
@@ -470,7 +468,6 @@ class RackMapping extends Component
         $this->reset(['newWhseCode', 'newWhseName', 'newWhseBranch']);
 
         if ($this->isKarawangWarehouse($newWarehouse)) {
-            $this->viewMode = 'layout';
             $this->openEditWarehouseModal();
         }
 
@@ -511,6 +508,9 @@ class RackMapping extends Component
     public function openEditWarehouseModal()
     {
         $warehouse = \App\Models\WmsWarehouse::find($this->whseId) ?? \App\Models\WmsWarehouse::first();
+        $branchCode = $warehouse?->branch?->code ?? 'JKT';
+        $this->editWhseBranch = in_array($branchCode, ['JKT', 'KRW'], true) ? $branchCode : null;
+
         if ($warehouse) {
             $this->whseId = $warehouse->id;
             $this->whseName = $warehouse->whse_name;
@@ -543,12 +543,16 @@ class RackMapping extends Component
                 'max:50',
                 Rule::unique('wms_warehouses', 'whse_code')->ignore($this->whseId)->whereNull('deleted_at'),
             ],
+            'editWhseBranch' => 'nullable|in:JKT,KRW|exists:branches,code',
             'whseExitLocation' => 'required|in:BOTTOM_LEFT,BOTTOM_RIGHT,TOP_LEFT,TOP_RIGHT',
             'uploadBlueprint' => 'nullable|image|max:5120',
         ]);
 
         $warehouse = \App\Models\WmsWarehouse::find($this->whseId) ?? \App\Models\WmsWarehouse::first();
 
+        $branchId = $this->editWhseBranch
+            ? Branch::where('code', $this->editWhseBranch)->firstOrFail()->id
+            : $warehouse?->branch_id;
         $imagePath = $warehouse?->layout_image;
         if ($this->uploadBlueprint) {
             $imagePath = $this->uploadBlueprint->store('wms/layouts', 'public');
@@ -560,6 +564,7 @@ class RackMapping extends Component
                 'whse_name' => trim($this->whseName),
                 'exit_location' => $this->whseExitLocation,
                 'layout_image' => $imagePath,
+                'branch_id' => $branchId,
             ]);
         } else {
             $warehouse->update([
@@ -567,6 +572,7 @@ class RackMapping extends Component
                 'whse_code' => strtoupper(trim($this->whseCode)),
                 'exit_location' => $this->whseExitLocation,
                 'layout_image' => $imagePath,
+                'branch_id' => $branchId,
             ]);
         }
 
@@ -574,9 +580,9 @@ class RackMapping extends Component
         $this->whseName = $warehouse->whse_name;
         $this->whseCode = $warehouse->whse_code;
         $this->currentLayoutImage = $warehouse->layout_image;
-        $this->uploadBlueprint = null;
+        $this->reset(['uploadBlueprint', 'editWhseBranch']);
 
-        session()->flash('success', 'Informasi Gudang & Denah Layout berhasil disimpan.');
+        session()->flash('success', 'Informasi gudang berhasil disimpan.');
         $this->showEditWarehouseModal = false;
     }
 
@@ -1227,185 +1233,10 @@ class RackMapping extends Component
             default => $item->branch->name,
         })->sortKeys();
 
-        $racksByCode = $racks->keyBy('rack_code');
-        $racksSortedByDistance = $racks->sortBy('distance_score')->values();
-        $rackRanks = [];
-        foreach ($racksSortedByDistance as $idx => $r) {
-            $rackRanks[$r->rack_code] = $idx + 1;
-        }
-
-        // Dynamic rack segregation for 2D layout
-        $horizontalRacks = $racks->filter(fn ($r) => $r->orientation === 'HORIZONTAL')
-            ->sortBy(fn ($r) => ($r->y_pos * 1000) + ($r->sort_order ?: 0))
-            ->values();
-
-        $verticalRacks = $racks->filter(fn ($r) => $r->orientation !== 'HORIZONTAL')
-            ->sortBy(fn ($r) => ($r->y_pos * 100000) + ($r->x_pos * 1000) + ($r->sort_order ?: 0))
-            ->values();
-
-        // Horizontal Wings & Pairs Clustering (Dual Wing layout like GUB)
-        $horizontalWings = [];
-        if ($horizontalRacks->isNotEmpty()) {
-            $hasWings = $horizontalRacks->contains(fn ($r) => $r->x_pos >= 450) && $horizontalRacks->contains(fn ($r) => $r->x_pos < 450);
-
-            if ($hasWings) {
-                $leftRacks = $horizontalRacks->filter(fn ($r) => $r->x_pos < 450)->sortBy('y_pos')->values();
-                $rightRacks = $horizontalRacks->filter(fn ($r) => $r->x_pos >= 450)->sortBy('y_pos')->values();
-
-                $horizontalWings = [
-                    'left' => [
-                        'label' => 'Sayap Kiri (Left Wing)',
-                        'pairs' => $this->clusterHorizontalPairs($leftRacks),
-                    ],
-                    'right' => [
-                        'label' => 'Sayap Kanan (Right Wing)',
-                        'pairs' => $this->clusterHorizontalPairs($rightRacks),
-                    ],
-                ];
-            } else {
-                $horizontalWings = [
-                    'main' => [
-                        'label' => 'Deretan Rak Horizontal',
-                        'pairs' => $this->clusterHorizontalPairs($horizontalRacks),
-                    ],
-                ];
-            }
-        }
-
-        // Multi-Row Blocks & Pairs Clustering for Vertical Racks
-        $distinctYPositions = $verticalRacks->pluck('y_pos')->unique()->sort()->values();
-        $clusteredRows = [];
-
-        if ($distinctYPositions->isEmpty()) {
-            $rowBlocks = [];
-        } else {
-            foreach ($distinctYPositions as $y) {
-                $found = false;
-                foreach ($clusteredRows as &$cluster) {
-                    if (abs($cluster['center_y'] - $y) < 140) {
-                        $cluster['y_values'][] = $y;
-                        $found = true;
-                        break;
-                    }
-                }
-                if (! $found) {
-                    $clusteredRows[] = [
-                        'center_y' => $y,
-                        'y_values' => [$y],
-                    ];
-                }
-            }
-
-            $rowBlocks = [];
-            foreach ($clusteredRows as $idx => $cluster) {
-                $matchingRacks = $verticalRacks->filter(fn ($r) => in_array($r->y_pos, $cluster['y_values']))->sortBy('x_pos')->values();
-
-                $rowLabel = count($clusteredRows) === 2
-                    ? ($idx === 0 ? 'Blok Baris Atas (Upper Aisle)' : 'Blok Baris Bawah (Lower Aisle)')
-                    : 'Blok Baris ' . ($idx + 1);
-
-                // Inside this row block, group into pairs or singles based on x_pos adjacency
-                $pairs = [];
-                $usedIds = [];
-
-                for ($i = 0; $i < $matchingRacks->count(); $i++) {
-                    $r1 = $matchingRacks[$i];
-                    if (in_array($r1->id, $usedIds)) {
-                        continue;
-                    }
-
-                    $r2 = null;
-                    if ($i + 1 < $matchingRacks->count()) {
-                        $candidate = $matchingRacks[$i + 1];
-                        if (! in_array($candidate->id, $usedIds) && abs($candidate->x_pos - $r1->x_pos) <= 60) {
-                            $r2 = $candidate;
-                        }
-                    }
-
-                    if ($r2) {
-                        $pairs[] = [
-                            'type' => 'pair',
-                            'rack1' => $r1,
-                            'rack2' => $r2,
-                            'col_label' => 'Kolom ' . (count($pairs) + 1),
-                        ];
-                        $usedIds[] = $r1->id;
-                        $usedIds[] = $r2->id;
-                    } else {
-                        $pairs[] = [
-                            'type' => 'single',
-                            'rack1' => $r1,
-                            'rack2' => null,
-                            'col_label' => 'Kolom ' . (count($pairs) + 1),
-                        ];
-                        $usedIds[] = $r1->id;
-                    }
-                }
-
-                $rowBlocks[] = [
-                    'label' => $rowLabel,
-                    'y_pos' => $cluster['center_y'],
-                    'racks' => $matchingRacks,
-                    'pairs' => $pairs,
-                ];
-            }
-        }
-
-        // Calculate dynamic summary per zone (like the summary table in the diagram)
-        $zoneSummaries = [];
-        $groupedByZone = $racks->groupBy(fn ($r) => $r->effective_zone);
-
-        foreach ($groupedByZone as $zoneName => $zoneRacks) {
-            $rackCodes = $zoneRacks->pluck('rack_code')->sort()->values();
-            $firstCode = $rackCodes->first() ?? '-';
-            $lastCode = $rackCodes->last() ?? '-';
-            $codeRange = $rackCodes->count() > 1 ? "{$firstCode} - {$lastCode}" : $firstCode;
-
-            $totalSlots = 0;
-            $totalCapacity = 0;
-            $maxLevels = 0;
-            $maxSlotsPerLevel = 0;
-
-            foreach ($zoneRacks as $r) {
-                $positions = $r->positions;
-                $totalSlots += $positions->count();
-                $totalCapacity += $positions->sum('max_capacity');
-                $maxLevels = max($maxLevels, $positions->max('level_no') ?? 0);
-                $maxSlotsPerLevel = max($maxSlotsPerLevel, $positions->max('slot_no') ?? 0);
-            }
-
-            $colorMeta = match ($zoneName) {
-                'LOGISTIC' => ['border' => 'border-emerald-500', 'badge' => 'bg-emerald-600 text-white', 'bg' => 'bg-emerald-50', 'text' => 'text-emerald-800'],
-                'STORE' => ['border' => 'border-blue-500',    'badge' => 'bg-blue-600 text-white',    'bg' => 'bg-blue-50',    'text' => 'text-blue-800'],
-                'WIP' => ['border' => 'border-amber-500',   'badge' => 'bg-amber-600 text-white',   'bg' => 'bg-amber-50',   'text' => 'text-amber-800'],
-                'FG' => ['border' => 'border-purple-500',  'badge' => 'bg-purple-600 text-white',  'bg' => 'bg-purple-50',  'text' => 'text-purple-800'],
-                default => ['border' => 'border-slate-500',   'badge' => 'bg-slate-700 text-white',   'bg' => 'bg-slate-50',   'text' => 'text-slate-800'],
-            };
-
-            $zoneSummaries[] = [
-                'zone_name' => $zoneName,
-                'code_range' => $codeRange,
-                'rack_count' => $zoneRacks->count(),
-                'level_count' => $maxLevels,
-                'slot_count' => $maxSlotsPerLevel,
-                'total_slots' => $totalSlots,
-                'total_capacity' => $totalCapacity,
-                'color' => $colorMeta,
-            ];
-        }
-
         return view('livewire.wms.rack-mapping', [
             'warehouse' => $warehouse,
             'warehouseGroups' => $warehouseGroups,
-            'isKarawangLayout' => $warehouse && $this->isKarawangWarehouse($warehouse),
             'racks' => $racks,
-            'racksByCode' => $racksByCode,
-            'rackRanks' => $rackRanks,
-            'horizontalRacks' => $horizontalRacks,
-            'horizontalWings' => $horizontalWings,
-            'verticalRacks' => $verticalRacks,
-            'rowBlocks' => $rowBlocks,
-            'zoneSummaries' => $zoneSummaries,
             'selectedPosData' => $selectedPosData,
             'customers' => $customers,
             'unassignedPallets' => $unassignedPallets,
@@ -1417,48 +1248,6 @@ class RackMapping extends Component
     private function isKarawangWarehouse(\App\Models\WmsWarehouse $warehouse): bool
     {
         return $warehouse->branch?->code === 'KRW';
-    }
-
-    protected function clusterHorizontalPairs($racks)
-    {
-        $pairs = [];
-        $usedIds = [];
-
-        for ($i = 0; $i < $racks->count(); $i++) {
-            $r1 = $racks[$i];
-            if (in_array($r1->id, $usedIds)) {
-                continue;
-            }
-
-            $r2 = null;
-            if ($i + 1 < $racks->count()) {
-                $candidate = $racks[$i + 1];
-                if (! in_array($candidate->id, $usedIds) && abs($candidate->y_pos - $r1->y_pos) <= 65) {
-                    $r2 = $candidate;
-                }
-            }
-
-            if ($r2) {
-                $pairs[] = [
-                    'type' => 'pair',
-                    'rack1' => $r1,
-                    'rack2' => $r2,
-                    'label' => "Pasangan {$r1->rack_code} & {$r2->rack_code}",
-                ];
-                $usedIds[] = $r1->id;
-                $usedIds[] = $r2->id;
-            } else {
-                $pairs[] = [
-                    'type' => 'single',
-                    'rack1' => $r1,
-                    'rack2' => null,
-                    'label' => "Rak {$r1->rack_code}",
-                ];
-                $usedIds[] = $r1->id;
-            }
-        }
-
-        return $pairs;
     }
 
     public function selectSearchSuggestion($itemCode)

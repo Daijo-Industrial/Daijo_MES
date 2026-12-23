@@ -24,9 +24,9 @@
                     <div class="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200 shadow-2xs">
                         <span class="text-[10px] font-black text-gray-400 uppercase tracking-wider pl-2">Pilih Gudang:</span>
                         <select wire:model.live="whseId" class="bg-white border-0 rounded-lg text-xs font-black text-blue-700 px-3 py-1.5 shadow-xs focus:ring-2 focus:ring-blue-500 cursor-pointer">
-                            @foreach ($warehouseGroups as $branchLabel => $warehouses)
+                            @foreach ($warehouseGroups as $branchLabel => $branchWarehouses)
                                 <optgroup label="{{ $branchLabel }}">
-                                    @foreach ($warehouses as $w)
+                                    @foreach ($branchWarehouses as $w)
                                         <option value="{{ $w->id }}">{{ $w->whse_code }} — {{ $w->whse_name }}</option>
                                     @endforeach
                                 </optgroup>
@@ -36,9 +36,9 @@
 
                     <!-- Action Buttons for Warehouse -->
                     <div class="flex items-center gap-1.5">
-                        <button wire:click="openEditWarehouseModal" class="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-black transition border border-blue-200 shadow-2xs flex items-center gap-1.5 cursor-pointer" title="Upload Gambar Layout & Edit Pengaturan Gudang">
+                        <button wire:click="openEditWarehouseModal" class="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-black transition border border-blue-200 shadow-2xs flex items-center gap-1.5 cursor-pointer" title="Edit informasi dan branch gudang">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                            <span>📷 UPLOAD LAYOUT / EDIT GUDANG</span>
+                            <span>EDIT GUDANG</span>
                         </button>
                         
                         <button wire:click="openCreateWarehouseModal" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-all shadow-sm flex items-center gap-1.5 cursor-pointer">
@@ -118,20 +118,6 @@
                     </select>
                 </div>
 
-                <!-- View Mode Switcher -->
-                <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200 shadow-2xs">
-                    <button wire:click="$set('viewMode', 'layout')" 
-                            class="px-3 py-1.5 rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer {{ $viewMode === 'layout' ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:text-blue-600' }}"
-                            title="Tampilkan Denah Fisik 2D Sesuai Layout Gudang Asli">
-                        <span>🗺️ Denah 2D ({{ $warehouse->whse_code ?? 'Gudang' }})</span>
-                    </button>
-                    <button wire:click="$set('viewMode', 'grid')" 
-                            class="px-3 py-1.5 rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer {{ $viewMode === 'grid' ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:text-blue-600' }}"
-                            title="Tampilkan Kartu Rak Standar">
-                        <span>📋 Grid Kartu</span>
-                    </button>
-                </div>
-
                 <div class="flex items-center gap-4 bg-gray-50 p-2 rounded-xl border border-gray-200">
                     <div class="flex items-center px-3 py-1 bg-white rounded-lg border border-gray-200 text-[10px] font-bold text-gray-400">
                         <span class="w-2 h-2 bg-gray-300 rounded-full mr-2"></span> EMPTY
@@ -181,19 +167,8 @@
         @endif
 
         <div class="flex flex-col lg:flex-row gap-6">
-            <!-- Main Mapping View (2D Layout or Card Grid) -->
+            <!-- Rack cards -->
             <div class="flex-grow min-w-0">
-                @if($viewMode === 'layout')
-                    @if($isKarawangLayout)
-                        @include('livewire.wms.partials.karawang-layout')
-                    @elseif(str_contains(strtoupper($warehouse->whse_code ?? ''), 'GUB') || str_contains(strtoupper($warehouse->whse_name ?? ''), 'UTAMA B'))
-                        @include('livewire.wms.partials.gub-layout')
-                    @elseif(str_contains(strtoupper($warehouse->whse_code ?? ''), 'GUA') || str_contains(strtoupper($warehouse->whse_name ?? ''), 'UTAMA A'))
-                        @include('livewire.wms.partials.gua-layout')
-                    @else
-                        @include('livewire.wms.partials.j06-layout')
-                    @endif
-                @else
                     <!-- Grid Container -->
                     <div class="flex flex-wrap gap-6 items-start" id="mapping-grid">
                         @forelse($racks as $rack)
@@ -311,11 +286,10 @@
                     </div>
                 @endforelse
                     </div>
-                @endif
             </div>
 
             <!-- Detail Sidebar -->
-            <div class="{{ ($showDetail && $selectedPosData) ? 'w-full lg:w-96 flex-shrink-0 block' : ($viewMode === 'grid' ? 'w-full lg:w-96 flex-shrink-0 hidden lg:block' : 'hidden') }}">
+            <div class="{{ ($showDetail && $selectedPosData) ? 'w-full lg:w-96 flex-shrink-0 block' : 'w-full lg:w-96 flex-shrink-0 hidden lg:block' }}">
                 @if($showDetail && $selectedPosData)
                     <div class="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden sticky top-6 animate-in slide-in-from-right duration-300">
                         <div class="bg-blue-600 p-8 text-white relative">
@@ -516,7 +490,7 @@
                             @endif
                         </div>
                     </div>
-                @elseif($viewMode === 'grid')
+                @else
                     <div class="h-full flex items-center justify-center border-4 border-dashed border-gray-100 rounded-[3rem] p-12 grayscale opacity-40">
                         <div class="text-center space-y-4">
                             <svg class="w-20 h-20 mx-auto text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
@@ -601,6 +575,17 @@
                         @error('whseName') <span class="text-[10px] text-red-500 font-bold uppercase mt-1">{{ $message }}</span> @enderror
                     </div>
 
+                    <div>
+                        <label for="edit-warehouse-branch" class="block text-[10px] font-black uppercase text-gray-400 tracking-widest mb-1">Branch</label>
+                        <select id="edit-warehouse-branch" wire:model.defer="editWhseBranch"
+                            class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-bold">
+                            <option value="">Pilih branch</option>
+                            <option value="JKT">KBN</option>
+                            <option value="KRW">Karawang</option>
+                        </select>
+                        @error('editWhseBranch') <span class="mt-1 block text-xs font-bold text-red-600">{{ $message }}</span> @enderror
+                    </div>
+
                     <!-- Exit Location Dropdown -->
                     <div>
                         <label class="block text-[10px] font-black uppercase text-gray-400 tracking-widest mb-1">
@@ -644,7 +629,7 @@
                         @endif
                     </div>
 
-                    @if($racks->isEmpty() && count($warehouses) > 1)
+                    @if($racks->isEmpty() && $warehouseGroups->sum(fn ($group) => $group->count()) > 1)
                         <div class="pt-2 border-t border-gray-100 flex justify-between items-center">
                             <span class="text-[10px] text-gray-400 italic">Gudang belum memiliki rak</span>
                             <button type="button" wire:click="deleteWarehouse({{ $whseId }})" onclick="return confirm('Apakah Anda yakin ingin menghapus gudang {{ $whseCode }}? Tindakan ini tidak dapat dibatalkan.')" class="text-red-500 hover:text-red-700 text-xs font-bold underline cursor-pointer">
