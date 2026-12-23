@@ -252,17 +252,34 @@
 
                 {{-- TAB 3: POSISI DETAIL PER LABEL BOX --}}
                 <div x-show="activeTab === 'realtime'" class="p-4 sm:p-6" style="display: none;">
+                    <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+                        <button type="button" @click="realtimeUsageFilter = 'over'; realtimePage = 1" class="font-semibold text-red-800 hover:underline">
+                            {{ number_format($overLimitCount) }} melewati batas
+                        </button>
+                        <button type="button" @click="realtimeUsageFilter = 'at_limit'; realtimePage = 1" class="font-semibold text-amber-800 hover:underline">
+                            {{ number_format($atLimitCount) }} tepat di batas
+                        </button>
+                        <span class="text-xs text-slate-600">1 pemakaian dihitung saat box kembali dari customer ke Daijo.</span>
+                    </div>
+
                     {{-- Filter Form --}}
                     <div class="mb-4 flex flex-wrap items-center gap-3">
                         <div class="flex-1 min-w-[200px]">
-                            <input type="text" x-model="realtimeSearch" placeholder="Cari Part No, Label, Customer, Dokumen..."
+                            <input type="text" x-model="realtimeSearch" @input="realtimePage = 1" placeholder="Cari part, nama box, label, customer, atau dokumen"
                                 class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
                         </div>
-                        <select x-model="realtimePosFilter" class="px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                        <select aria-label="Filter posisi" x-model="realtimePosFilter" @change="realtimePage = 1" class="px-3 py-2 border border-gray-300 rounded-lg text-sm">
                             <option value="">Semua Posisi</option>
                             <option value="Jakarta">Jakarta</option>
                             <option value="Karawang">Karawang</option>
                             <option value="Customer">Customer</option>
+                        </select>
+                        <select aria-label="Filter masa pakai" x-model="realtimeUsageFilter" @change="realtimePage = 1" class="px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                            <option value="">Semua Status Pemakaian</option>
+                            <option value="over">Melewati Batas</option>
+                            <option value="at_limit">Tepat di Batas</option>
+                            <option value="within_limit">Dalam Batas</option>
+                            <option value="unset">Batas Belum Diatur</option>
                         </select>
                     </div>
 
@@ -271,10 +288,11 @@
                         <table class="min-w-full divide-y divide-gray-200 text-sm">
                             <thead class="bg-gray-50 text-gray-700 font-semibold text-xs uppercase tracking-wider">
                                 <tr>
-                                    <th class="px-4 py-3 text-left">Part No</th>
+                                    <th class="px-4 py-3 text-left">Box / Part No</th>
                                     <th class="px-4 py-3 text-center">No Label</th>
                                     <th class="px-4 py-3 text-left">Posisi Terakhir</th>
                                     <th class="px-4 py-3 text-left">Customer Terkait</th>
+                                    <th class="px-4 py-3 text-left">Masa Pakai</th>
                                     <th class="px-4 py-3 text-left">Waktu Scan</th>
                                     <th class="px-4 py-3 text-left">No Dokumen</th>
                                     <th class="px-4 py-3 text-center">Riwayat</th>
@@ -282,8 +300,11 @@
                             </thead>
                             <tbody class="divide-y divide-gray-200 bg-white">
                                 <template x-for="row in paginatedRealtime" :key="row.partNo + '-' + row.label">
-                                    <tr class="hover:bg-gray-50 transition">
-                                        <td class="px-4 py-2.5 font-semibold text-gray-900" x-text="row.partNo"></td>
+                                    <tr class="hover:bg-gray-50 transition" :class="row.usage_status === 'over' ? 'bg-red-50' : ''">
+                                        <td class="px-4 py-2.5">
+                                            <div class="font-semibold text-gray-900" x-text="row.partNo"></div>
+                                            <div class="max-w-52 truncate text-xs text-slate-600" :title="row.part_name" x-text="row.part_name || '—'"></div>
+                                        </td>
                                         <td class="px-4 py-2.5 text-center font-mono font-bold text-blue-600" x-text="'#' + row.label"></td>
                                         <td class="px-4 py-2.5">
                                             <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold"
@@ -294,10 +315,13 @@
                                                 }" x-text="row.position"></span>
                                         </td>
                                         <td class="px-4 py-2.5 text-gray-700 text-xs" x-text="row.customer || '-'"></td>
+                                        <td class="px-4 py-2.5 whitespace-nowrap">
+                                            @include('barcode.partials.packaging-usage', ['box' => 'row'])
+                                        </td>
                                         <td class="px-4 py-2.5 text-gray-600 text-xs font-mono" x-text="row.scantime"></td>
                                         <td class="px-4 py-2.5 text-gray-500 text-xs font-mono" x-text="row.noDokumen || '-'"></td>
                                         <td class="px-4 py-2.5 text-center">
-                                            <button type="button" @click="fetchHistory(row.partNo, row.label)"
+                                            <button type="button" @click="fetchHistory(row.partNo, row.label, row)"
                                                 class="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs transition">
                                                 Riwayat
                                             </button>
@@ -305,7 +329,7 @@
                                     </tr>
                                 </template>
                                 <tr x-show="filteredRealtime.length === 0">
-                                    <td colspan="7" class="px-4 py-8 text-center text-gray-500">
+                                    <td colspan="8" class="px-4 py-8 text-center text-gray-500">
                                         Tidak ada catatan posisi box yang cocok dengan filter.
                                     </td>
                                 </tr>
@@ -383,6 +407,7 @@
                                         <th class="px-3 py-2 text-center">Label</th>
                                         <th class="px-3 py-2 text-left">Posisi Saat Ini</th>
                                         <th class="px-3 py-2 text-left">Customer</th>
+                                        <th class="px-3 py-2 text-left">Masa Pakai</th>
                                         <th class="px-3 py-2 text-left">Transaksi Terakhir</th>
                                         <th class="px-3 py-2 text-center">Riwayat</th>
                                     </tr>
@@ -400,9 +425,12 @@
                                                     }" x-text="det.position"></span>
                                             </td>
                                             <td class="px-3 py-2 text-gray-700" x-text="det.customer || '-'"></td>
+                                            <td class="px-3 py-2 whitespace-nowrap">
+                                                @include('barcode.partials.packaging-usage', ['box' => 'det'])
+                                            </td>
                                             <td class="px-3 py-2 text-gray-500 font-mono" x-text="det.last_transaction"></td>
                                             <td class="px-3 py-2 text-center">
-                                                <button type="button" @click="fetchHistory(selectedPart.part_no, det.label)"
+                                                <button type="button" @click="fetchHistory(selectedPart.part_no, det.label, det)"
                                                     class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded font-semibold transition">
                                                     Lihat
                                                 </button>
@@ -410,7 +438,7 @@
                                         </tr>
                                     </template>
                                     <tr x-show="!selectedPart || selectedPart.details.length === 0">
-                                        <td colspan="5" class="px-3 py-6 text-center text-gray-400">
+                                        <td colspan="6" class="px-3 py-6 text-center text-gray-400">
                                             Belum ada log scan tercatat untuk tipe box ini.
                                         </td>
                                     </tr>
@@ -446,6 +474,11 @@
                     </div>
 
                     <div class="p-6">
+                        <template x-if="historyUsage">
+                            <div class="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+                                @include('barcode.partials.packaging-usage', ['box' => 'historyUsage'])
+                            </div>
+                        </template>
                         <div x-show="historyLoading" class="py-12 text-center text-gray-500">
                             <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
                             <p class="text-xs">Memuat riwayat scan...</p>
@@ -504,6 +537,7 @@
                 latestPositions: @json($latestPositions),
                 realtimeSearch: '',
                 realtimePosFilter: '',
+                realtimeUsageFilter: '',
                 realtimePage: 1,
                 realtimePerPage: 20,
 
@@ -517,6 +551,8 @@
                 historyPartNo: '',
                 historyLabelNo: '',
                 historyData: [],
+                historyUsage: null,
+                usageLabels: { over: 'Melewati batas', at_limit: 'Tepat di batas', within_limit: 'Dalam batas', unset: 'Belum diatur' },
 
                 get filteredSummary() {
                     return this.summaryData.filter(item => {
@@ -555,7 +591,8 @@
                 get filteredRealtime() {
                     return this.latestPositions.filter(row => {
                         const q = this.realtimeSearch.toLowerCase();
-                        const matchQ = (row.partNo && row.partNo.toLowerCase().includes(q)) ||
+                        if (this.realtimeUsageFilter && row.usage_status !== this.realtimeUsageFilter) return false;
+                        const matchQ = (row.part_name && row.part_name.toLowerCase().includes(q)) || (row.partNo && row.partNo.toLowerCase().includes(q)) ||
                                        (String(row.label).toLowerCase().includes(q)) ||
                                        (row.customer && row.customer.toLowerCase().includes(q)) ||
                                        (row.noDokumen && row.noDokumen.toLowerCase().includes(q));
@@ -584,7 +621,8 @@
                     return this.filteredRealtime.slice(start, start + this.realtimePerPage);
                 },
 
-                async fetchHistory(partNo, label) {
+                async fetchHistory(partNo, label, usage) {
+                    this.historyUsage = usage;
                     this.historyPartNo = partNo;
                     this.historyLabelNo = label;
                     this.historyModalOpen = true;

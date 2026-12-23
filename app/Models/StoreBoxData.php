@@ -14,7 +14,10 @@ class StoreBoxData extends Model
     protected $fillable = [
         'part_no',
         'part_name',
+        'usage_limit',
     ];
+
+    protected $casts = ['usage_limit' => 'integer'];
 
     public function details()
     {
