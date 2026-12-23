@@ -24,10 +24,12 @@
                     <div class="flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200 shadow-2xs">
                         <span class="text-[10px] font-black text-gray-400 uppercase tracking-wider pl-2">Pilih Gudang:</span>
                         <select wire:model.live="whseId" class="bg-white border-0 rounded-lg text-xs font-black text-blue-700 px-3 py-1.5 shadow-xs focus:ring-2 focus:ring-blue-500 cursor-pointer">
-                            @foreach($warehouses as $w)
-                                <option value="{{ $w->id }}">
-                                    {{ $w->whse_code }} — {{ $w->whse_name }}
-                                </option>
+                            @foreach ($warehouseGroups as $branchLabel => $warehouses)
+                                <optgroup label="{{ $branchLabel }}">
+                                    @foreach ($warehouses as $w)
+                                        <option value="{{ $w->id }}">{{ $w->whse_code }} — {{ $w->whse_name }}</option>
+                                    @endforeach
+                                </optgroup>
                             @endforeach
                         </select>
                     </div>
@@ -182,7 +184,9 @@
             <!-- Main Mapping View (2D Layout or Card Grid) -->
             <div class="flex-grow min-w-0">
                 @if($viewMode === 'layout')
-                    @if(str_contains(strtoupper($warehouse->whse_code ?? ''), 'GUB') || str_contains(strtoupper($warehouse->whse_name ?? ''), 'UTAMA B'))
+                    @if($isKarawangLayout)
+                        @include('livewire.wms.partials.karawang-layout')
+                    @elseif(str_contains(strtoupper($warehouse->whse_code ?? ''), 'GUB') || str_contains(strtoupper($warehouse->whse_name ?? ''), 'UTAMA B'))
                         @include('livewire.wms.partials.gub-layout')
                     @elseif(str_contains(strtoupper($warehouse->whse_code ?? ''), 'GUA') || str_contains(strtoupper($warehouse->whse_name ?? ''), 'UTAMA A'))
                         @include('livewire.wms.partials.gua-layout')
@@ -536,6 +540,16 @@
                 </div>
                 
                 <div class="p-6 space-y-5">
+                    <div>
+                        <label for="new-warehouse-branch" class="block text-[10px] font-black uppercase text-gray-400 tracking-widest mb-1">Branch</label>
+                        <select id="new-warehouse-branch" wire:model.defer="newWhseBranch"
+                            class="w-full rounded-xl border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-bold">
+                            <option value="JKT">KBN</option>
+                            <option value="KRW">Karawang</option>
+                        </select>
+                        @error('newWhseBranch') <span class="mt-1 block text-xs font-bold text-red-600">{{ $message }}</span> @enderror
+                    </div>
+
                     <div>
                         <label class="block text-[10px] font-black uppercase text-gray-400 tracking-widest mb-1">Kode Gudang <span class="text-red-500">*</span></label>
                         <input type="text" wire:model.defer="newWhseCode" placeholder="Ex: WH-02 / J07" 

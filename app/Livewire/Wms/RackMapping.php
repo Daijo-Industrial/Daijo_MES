@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Models\Branch;
 use App\Models\WmsPosition;
 use App\Models\WmsRack;
 use App\Services\WmsService;
@@ -77,6 +78,8 @@ class RackMapping extends Component
     public $newWhseCode = '';
 
     public $newWhseName = '';
+
+    public string $newWhseBranch = 'JKT';
 
     // Edit Rack & Dimension State
     public $editingRackId = null;
@@ -440,6 +443,7 @@ class RackMapping extends Component
     {
         $this->newWhseCode = '';
         $this->newWhseName = '';
+        $this->newWhseBranch = \App\Models\WmsWarehouse::find($this->whseId)?->branch?->code === 'KRW' ? 'KRW' : 'JKT';
         $this->showCreateWarehouseModal = true;
     }
 
@@ -448,9 +452,11 @@ class RackMapping extends Component
         $this->validate([
             'newWhseCode' => 'required|string|max:50|unique:wms_warehouses,whse_code',
             'newWhseName' => 'required|string|max:255',
+            'newWhseBranch' => 'required|in:JKT,KRW|exists:branches,code',
         ]);
 
         $newWarehouse = \App\Models\WmsWarehouse::create([
+            'branch_id' => Branch::where('code', $this->newWhseBranch)->firstOrFail()->id,
             'whse_code' => strtoupper(trim($this->newWhseCode)),
             'whse_name' => trim($this->newWhseName),
         ]);
@@ -461,7 +467,12 @@ class RackMapping extends Component
         $this->selectedPositionId = null;
         $this->showDetail = false;
         $this->showCreateWarehouseModal = false;
-        $this->reset(['newWhseCode', 'newWhseName']);
+        $this->reset(['newWhseCode', 'newWhseName', 'newWhseBranch']);
+
+        if ($this->isKarawangWarehouse($newWarehouse)) {
+            $this->viewMode = 'layout';
+            $this->openEditWarehouseModal();
+        }
 
         session()->flash('success', "Gudang baru {$newWarehouse->whse_code} ({$newWarehouse->whse_name}) berhasil dibuat dan langsung dipilih. Anda bisa langsung menambahkan rak (+ ADD RACK).");
     }
@@ -1209,7 +1220,12 @@ class RackMapping extends Component
             ->get();
 
         $warehouse = \App\Models\WmsWarehouse::find($this->whseId) ?? \App\Models\WmsWarehouse::first();
-        $warehouses = \Illuminate\Support\Facades\Cache::remember('wms_warehouses_list', 300, fn () => \App\Models\WmsWarehouse::orderBy('whse_code')->get());
+        $warehouses = \App\Models\WmsWarehouse::with('branch')->orderBy('whse_code')->get();
+        $warehouseGroups = $warehouses->groupBy(fn ($item) => match ($item->branch?->code) {
+            'KRW' => 'Karawang',
+            'JKT', null => 'KBN',
+            default => $item->branch->name,
+        })->sortKeys();
 
         $racksByCode = $racks->keyBy('rack_code');
         $racksSortedByDistance = $racks->sortBy('distance_score')->values();
@@ -1380,7 +1396,8 @@ class RackMapping extends Component
 
         return view('livewire.wms.rack-mapping', [
             'warehouse' => $warehouse,
-            'warehouses' => $warehouses,
+            'warehouseGroups' => $warehouseGroups,
+            'isKarawangLayout' => $warehouse && $this->isKarawangWarehouse($warehouse),
             'racks' => $racks,
             'racksByCode' => $racksByCode,
             'rackRanks' => $rackRanks,
@@ -1395,6 +1412,11 @@ class RackMapping extends Component
             'matchingPositionIds' => $matchingPositionIds,
             'searchSuggestions' => $searchSuggestions,
         ]);
+    }
+
+    private function isKarawangWarehouse(\App\Models\WmsWarehouse $warehouse): bool
+    {
+        return $warehouse->branch?->code === 'KRW';
     }
 
     protected function clusterHorizontalPairs($racks)

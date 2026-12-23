@@ -10,7 +10,12 @@ class WmsWarehouse extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['whse_code', 'whse_name', 'layout_image', 'exit_location'];
+    protected $fillable = ['whse_code', 'whse_name', 'layout_image', 'exit_location', 'branch_id'];
+
+    public function branch()
+    {
+        return $this->belongsTo(Branch::class);
+    }
 
     public function racks()
     {
