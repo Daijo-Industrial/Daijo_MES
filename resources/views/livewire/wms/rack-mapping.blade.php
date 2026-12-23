@@ -166,6 +166,32 @@
             </div>
         @endif
 
+        <details wire:key="empty-positions-{{ $whseId }}" class="rounded-2xl border border-slate-200 bg-white">
+            <summary class="cursor-pointer px-5 py-4 text-sm font-semibold text-slate-700">
+                <span id="empty-slot-summary"><strong class="text-emerald-700">{{ $emptyPositions->count() }} slot kosong</strong> dari {{ $totalPositions }} slot</span>
+                <span class="ml-2 text-xs font-medium text-slate-500">{{ $warehouse?->whse_name }}</span>
+            </summary>
+            <div id="empty-slot-locations" class="border-t border-slate-100 px-5 py-4">
+                @if ($emptyPositions->isEmpty())
+                    <p class="text-sm text-slate-600">Belum ada slot kosong di gudang ini.</p>
+                @else
+                    <ul class="flex max-h-52 flex-wrap gap-2 overflow-y-auto">
+                        @foreach ($emptyPositions as $position)
+                            <li wire:key="empty-position-{{ $position->id }}">
+                                <button type="button" wire:click="selectPosition({{ $position->id }})"
+                                    class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100">
+                                    {{ $position->position_code }}
+                                    @if ($position->customer_code)
+                                        <span class="ml-1 font-medium">({{ $position->customer_code }})</span>
+                                    @endif
+                                </button>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        </details>
+
         <div class="flex flex-col lg:flex-row gap-6">
             <!-- Rack cards -->
             <div class="flex-grow min-w-0">

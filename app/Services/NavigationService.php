@@ -350,7 +350,6 @@ class NavigationService
                 'label' => 'SAP Monitor',
                 'can' => ['view-production-links', 'view-ppic-links', 'view-store-links', 'view-quality-links'],
                 'children' => [
-                    ['name' => 'sap.verification', 'label' => 'Verifikasi Data SAP vs MES', 'can' => ['view-admin-links']],
                     ['name' => 'receipt-production-logs', 'label' => 'Cek Data Masuk ke SAP', 'can' => ['view-production-links', 'view-ppic-links', 'view-store-links']],
                     ['name' => 'production-summary-monitor', 'label' => 'Cek Stock Program ke SAP', 'can' => ['view-production-links', 'view-store-links']],
                     ['name' => 'wms.sap-sync-monitor-delivery', 'label' => 'SAP Sync Monitor', 'can' => ['view-production-links', 'view-store-links']],
