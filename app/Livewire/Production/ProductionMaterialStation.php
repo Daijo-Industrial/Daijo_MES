@@ -508,7 +508,7 @@ class ProductionMaterialStation extends Component
         )->paginate(15, ['*'], 'req_page');
 
         // Master List Material untuk selector request
-        $materialsList = MasterListMaterial::query()
+        $materialsList = MasterListMaterial::selectable()
             ->orderBy('item_code')
             ->get(['item_code', 'item_description'])
             ->toArray();

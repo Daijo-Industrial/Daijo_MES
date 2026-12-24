@@ -666,10 +666,8 @@ class SpkBomChangesView extends Component
         }
 
         // 1. Ambil dari MasterListMaterial
-        $list = MasterListMaterial::where(function ($q) use ($term) {
-            $q->where('item_code', 'like', "%{$term}%")
-                ->orWhere('item_description', 'like', "%{$term}%");
-        })
+        $list = MasterListMaterial::selectable()
+            ->matchingCodeOrDescription($term)
             ->limit(15)
             ->get(['item_code', 'item_description', 'purchasing_uom'])
             ->map(function ($item) {
@@ -686,7 +684,7 @@ class SpkBomChangesView extends Component
             $list = MasterListItem::where(function ($q) use ($term) {
                 $q->where('item_code', 'like', "%{$term}%")
                     ->orWhere('item_name', 'like', "%{$term}%");
-            })
+            })->whereNotIn('item_code', MasterListMaterial::where('is_hidden', true)->select('item_code'))
                 ->limit(15)
                 ->get(['item_code', 'item_name'])
                 ->map(function ($item) {
@@ -889,10 +887,8 @@ class SpkBomChangesView extends Component
         }
 
         // 1. Ambil dari MasterListMaterial
-        $list = MasterListMaterial::where(function ($q) use ($term) {
-            $q->where('item_code', 'like', "%{$term}%")
-                ->orWhere('item_description', 'like', "%{$term}%");
-        })
+        $list = MasterListMaterial::selectable()
+            ->matchingCodeOrDescription($term)
             ->limit(15)
             ->get(['item_code', 'item_description', 'purchasing_uom'])
             ->map(function ($item) {
@@ -909,7 +905,7 @@ class SpkBomChangesView extends Component
             $list = MasterListItem::where(function ($q) use ($term) {
                 $q->where('item_code', 'like', "%{$term}%")
                     ->orWhere('item_name', 'like', "%{$term}%");
-            })
+            })->whereNotIn('item_code', MasterListMaterial::where('is_hidden', true)->select('item_code'))
                 ->limit(15)
                 ->get(['item_code', 'item_name'])
                 ->map(function ($item) {

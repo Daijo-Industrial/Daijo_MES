@@ -103,6 +103,18 @@
                 </div>
             </div>
 
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select aria-label="Filter stok" wire:model.live="stockFilter" class="rounded-xl border-gray-200 bg-gray-50 text-xs">
+                    <option value="all">Semua Stok</option>
+                    <option value="in_stock">Ada Stok</option>
+                    <option value="out_of_stock">Stok Kosong</option>
+                </select>
+                <select aria-label="Filter visibilitas" wire:model.live="visibilityFilter" class="rounded-xl border-gray-200 bg-gray-50 text-xs">
+                    <option value="all">Semua Visibilitas</option>
+                    <option value="visible">Tampil</option>
+                    <option value="hidden">Disembunyikan</option>
+                </select>
+            </div>
             <div class="flex items-center space-x-2 text-xs font-semibold text-gray-500 w-full md:w-auto justify-end">
                 <span>Tampilkan:</span>
                 <select wire:model.live="perPage" class="bg-gray-50 border border-gray-200 rounded-xl text-xs px-3 py-1.5 focus:ring-2 focus:ring-emerald-500">
@@ -113,23 +125,47 @@
             </div>
         </div>
 
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" wire:click="selectCurrentPage" @disabled($materials->isEmpty())
+                class="rounded-lg border border-gray-200 bg-white px-3 py-2 font-semibold text-slate-700 disabled:opacity-50">
+                Pilih Semua di Halaman Ini
+            </button>
+            @if ($selectedMaterialIds)
+                <span class="px-1 font-semibold text-slate-700">{{ count($selectedMaterialIds) }} dipilih</span>
+                <button type="button" wire:click="setSelectedVisibility(true)" wire:loading.attr="disabled"
+                    class="rounded-lg bg-slate-800 px-3 py-2 font-semibold text-white disabled:opacity-50">Sembunyikan Pilihan</button>
+                <button type="button" wire:click="setSelectedVisibility(false)" wire:loading.attr="disabled"
+                    class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 font-semibold text-emerald-800 disabled:opacity-50">Tampilkan Kembali</button>
+                <button type="button" wire:click="clearSelection" class="px-2 py-2 font-semibold text-slate-600 hover:underline">Hapus Pilihan</button>
+            @endif
+            @error('selectedMaterialIds') <span class="text-rose-700">{{ $message }}</span> @enderror
+            @error('selectedMaterialIds.*') <span class="text-rose-700">{{ $message }}</span> @enderror
+        </div>
+
         <!-- Data Table -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                     <thead>
                         <tr class="bg-gray-50 border-b border-gray-100 text-gray-400 font-extrabold uppercase tracking-wider">
+                            <th class="w-10"><span class="sr-only">Pilih Material</span></th>
                             <th class="py-3.5 px-4 w-12 text-center">#</th>
                             <th class="py-3.5 px-4">Item No.</th>
                             <th class="py-3.5 px-4">Item Description</th>
                             <th class="py-3.5 px-4">Preferred Supplier</th>
                             <th class="py-3.5 px-4">Purchasing UoM</th>
+                            <th class="py-3.5 px-4 text-right">Stok Gudang (KG)</th>
+                            <th class="py-3.5 px-4">Visibilitas</th>
                             <th class="py-3.5 px-4 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-50 font-medium text-gray-700">
                         @forelse ($materials as $index => $mat)
-                            <tr class="hover:bg-emerald-50/40 transition">
+                            <tr wire:key="master-material-{{ $mat->id }}" class="hover:bg-emerald-50/40 transition">
+                                <td class="pl-4">
+                                    <input type="checkbox" value="{{ $mat->id }}" wire:model.live="selectedMaterialIds"
+                                        aria-label="Pilih {{ $mat->item_code }}" class="rounded border-slate-300 text-emerald-700">
+                                </td>
                                 <td class="py-3.5 px-4 text-center font-bold text-gray-400">
                                     {{ $materials->firstItem() + $index }}
                                 </td>
@@ -161,6 +197,14 @@
                                         <span class="text-gray-300 italic font-mono text-[10px]">NULL</span>
                                     @endif
                                 </td>
+                                <td class="whitespace-nowrap px-4 py-3.5 text-right font-semibold tabular-nums">
+                                    {{ number_format((float) $mat->current_stock, 2, ',', '.') }}
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-3.5">
+                                    <span @class(['rounded-full px-2 py-1 font-semibold', 'bg-slate-100 text-slate-700' => $mat->is_hidden, 'bg-emerald-50 text-emerald-800' => ! $mat->is_hidden])>
+                                        {{ $mat->is_hidden ? 'Disembunyikan' : 'Tampil' }}
+                                    </span>
+                                </td>
                                 <td class="py-3.5 px-4 text-right space-x-2">
                                     <button wire:click="editItem({{ $mat->id }})" class="p-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition" title="Edit">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 210.3H3v-3.572L16.732 3.732z"/></svg>
@@ -172,10 +216,10 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-12 text-center text-gray-400">
+                                <td colspan="9" class="py-12 text-center text-gray-400">
                                     <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
-                                    <p class="font-bold">Belum ada data material</p>
-                                    <p class="text-xs text-gray-400 mt-1">Klik tombol "Upload Excel / CSV" untuk mengunggah master data material.</p>
+                                    <p class="font-bold">Tidak ada material yang cocok</p>
+                                    <p class="text-xs text-gray-400 mt-1">Coba ubah filter atau kata pencarian.</p>
                                 </td>
                             </tr>
                         @endforelse

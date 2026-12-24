@@ -16,7 +16,9 @@ class MasterListMaterialImportTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutVite();
         $this->createTestSchema();
+        (require database_path('migrations/2026_12_22_000003_add_is_hidden_to_master_list_materials.php'))->up();
     }
 
     private function createTestSchema(): void
@@ -31,6 +33,15 @@ class MasterListMaterialImportTest extends TestCase
             $table->timestamps();
             $table->softDeletes();
         });
+
+        if (! Schema::hasTable('mwh_pallets')) {
+            Schema::create('mwh_pallets', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->id();
+                $table->string('item_code');
+                $table->decimal('current_qty', 12, 2);
+                $table->softDeletes();
+            });
+        }
 
         if (! Schema::hasTable('roles')) {
             Schema::create('roles', function (\Illuminate\Database\Schema\Blueprint $table) {
@@ -86,8 +97,12 @@ class MasterListMaterialImportTest extends TestCase
             ],
         ]);
 
+        $hidden = MasterListMaterial::create(['item_code' => '180-CN890-FL', 'item_description' => 'Lama']);
+        $hidden->forceFill(['is_hidden' => true])->save();
+
         $import = new MasterListMaterialImport('test_batch_123');
         $import->collection($rows);
+        $this->assertTrue($hidden->fresh()->is_hidden);
 
         $this->assertDatabaseHas('master_list_materials', [
             'item_code' => '180-CN890-FL',

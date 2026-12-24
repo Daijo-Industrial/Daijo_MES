@@ -4,6 +4,8 @@ namespace App\Livewire\MaterialWarehouse;
 
 use App\Imports\MasterListMaterialImport;
 use App\Models\MasterListMaterial;
+use App\Models\MwhPallet;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -17,6 +19,12 @@ class MasterListMaterialIndex extends Component
     public string $search = '';
 
     public int $perPage = 25;
+
+    public string $stockFilter = 'all';
+
+    public string $visibilityFilter = 'all';
+
+    public array $selectedMaterialIds = [];
 
     // File Upload State
     public $file;
@@ -40,10 +48,23 @@ class MasterListMaterialIndex extends Component
 
     public string $purchasing_uom = '';
 
-    protected $queryString = ['search'];
+    protected $queryString = ['search', 'stockFilter' => ['except' => 'all'], 'visibilityFilter' => ['except' => 'all']];
 
     public function updatingSearch(): void
     {
+        $this->clearSelection();
+        $this->resetPage();
+    }
+
+    public function updatingStockFilter(): void
+    {
+        $this->clearSelection();
+        $this->resetPage();
+    }
+
+    public function updatingVisibilityFilter(): void
+    {
+        $this->clearSelection();
         $this->resetPage();
     }
 
@@ -184,24 +205,68 @@ class MasterListMaterialIndex extends Component
         }
     }
 
+    private function materialsWithStock(): Builder
+    {
+        $stockByMaterial = MwhPallet::query()
+            ->selectRaw('item_code AS stock_item_code, SUM(current_qty) AS stock_qty')
+            ->where('current_qty', '>', 0)
+            ->groupBy('item_code');
+
+        return MasterListMaterial::query()
+            ->leftJoinSub($stockByMaterial, 'stock', 'stock.stock_item_code', '=', 'master_list_materials.item_code')
+            ->select('master_list_materials.*')
+            ->selectRaw('COALESCE(stock.stock_qty, 0) AS current_stock')
+            ->when(trim($this->search) !== '', function (Builder $query) {
+                $term = '%'.trim($this->search).'%';
+                $query->where(fn (Builder $match) => $match
+                    ->where('item_code', 'like', $term)
+                    ->orWhere('item_description', 'like', $term)
+                    ->orWhere('preferred_supplier', 'like', $term)
+                    ->orWhere('purchasing_uom', 'like', $term));
+            })
+            ->when($this->stockFilter === 'in_stock', fn (Builder $query) => $query->where('stock.stock_qty', '>', 0))
+            ->when($this->stockFilter === 'out_of_stock', fn (Builder $query) => $query->whereNull('stock.stock_qty'))
+            ->when($this->visibilityFilter === 'visible', fn (Builder $query) => $query->selectable())
+            ->when($this->visibilityFilter === 'hidden', fn (Builder $query) => $query->where('master_list_materials.is_hidden', true))
+            ->orderBy('master_list_materials.item_code');
+    }
+
+    public function selectCurrentPage(): void
+    {
+        $ids = $this->materialsWithStock()->forPage($this->getPage(), $this->perPage)->get()
+            ->map(fn (MasterListMaterial $material) => (string) $material->id)
+            ->all();
+
+        $this->selectedMaterialIds = array_values(array_unique([...$this->selectedMaterialIds, ...$ids]));
+    }
+
+    public function clearSelection(): void
+    {
+        $this->selectedMaterialIds = [];
+    }
+
+    public function setSelectedVisibility(bool $hidden): void
+    {
+        $this->validate([
+            'selectedMaterialIds' => 'required|array|min:1',
+            'selectedMaterialIds.*' => 'required|integer|min:1|distinct',
+        ]);
+
+        $updated = MasterListMaterial::whereKey($this->selectedMaterialIds)
+            ->where('is_hidden', ! $hidden)
+            ->update(['is_hidden' => $hidden]);
+
+        $this->clearSelection();
+        $this->resetPage();
+        $status = $hidden ? 'disembunyikan' : 'ditampilkan kembali';
+        session()->flash('success', "{$updated} material {$status}.");
+    }
+
     public function render()
     {
-        $materials = MasterListMaterial::query()
-            ->when($this->search, function ($query) {
-                $s = '%' . trim($this->search) . '%';
-                $query->where('item_code', 'like', $s)
-                    ->orWhere('item_description', 'like', $s)
-                    ->orWhere('preferred_supplier', 'like', $s)
-                    ->orWhere('purchasing_uom', 'like', $s);
-            })
-            ->orderBy('item_code', 'asc')
-            ->paginate($this->perPage);
-
-        $totalCount = MasterListMaterial::count();
-
         return view('livewire.material-warehouse.master-list-material-index', [
-            'materials' => $materials,
-            'totalCount' => $totalCount,
+            'materials' => $this->materialsWithStock()->paginate($this->perPage),
+            'totalCount' => MasterListMaterial::count(),
         ]);
     }
 }
