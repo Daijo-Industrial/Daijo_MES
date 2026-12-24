@@ -131,10 +131,9 @@ class RackMapping extends Component
     {
         $query = trim($value);
         if (strlen($query) >= 2) {
-            $this->newMaterialSearchResults = MasterListMaterial::query()
-                ->where('item_code', 'like', '%' . $query . '%')
-                ->orWhere('item_description', 'like', '%' . $query . '%')
-                ->limit(10)
+            $this->newMaterialSearchResults = MasterListMaterial::selectable()
+    ->matchingCodeOrDescription($query)
+    ->limit(10)
                 ->get(['item_code', 'item_description', 'purchasing_uom'])
                 ->toArray();
         } else {

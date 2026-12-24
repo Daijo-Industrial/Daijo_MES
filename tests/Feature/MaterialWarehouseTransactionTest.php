@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\MaterialWarehouse\MasterListMaterialIndex;
 use App\Livewire\MaterialWarehouse\MaterialIncomingCreator;
 use App\Livewire\MaterialWarehouse\MaterialOutgoingCreator;
 use App\Livewire\MaterialWarehouse\MaterialPalletIndex;
@@ -33,6 +34,7 @@ class MaterialWarehouseTransactionTest extends TestCase
         ]]);
 
         $this->createTestSchema();
+        (require database_path('migrations/2026_12_22_000003_add_is_hidden_to_master_list_materials.php'))->up();
         (require database_path('migrations/2026_12_16_000002_create_mwh_pallet_returns_table.php'))->up();
     }
 
@@ -164,6 +166,59 @@ class MaterialWarehouseTransactionTest extends TestCase
                 $table->timestamps();
             });
         }
+    }
+
+    public function test_master_list_shows_live_stock_and_bulk_hides_selected_materials(): void
+    {
+        $stocked = MasterListMaterial::create(['item_code' => 'MAT-STOCK', 'item_description' => 'Common Resin']);
+        $emptyA = MasterListMaterial::create(['item_code' => 'MAT-EMPTY-A', 'item_description' => 'Common Resin']);
+        $emptyB = MasterListMaterial::create(['item_code' => 'MAT-EMPTY-B', 'item_description' => 'Common Resin']);
+        $kbn = MwhWarehouse::create(['whse_code' => 'KBN', 'whse_name' => 'KBN']);
+        $krw = MwhWarehouse::create(['whse_code' => 'KRW', 'whse_name' => 'Karawang']);
+
+        foreach ([[$kbn->id, 11.25], [$krw->id, 15.75]] as $i => [$warehouseId, $quantity]) {
+            MwhPallet::create([
+                'whse_id' => $warehouseId, 'pallet_id' => 'MAT-PAL-'.$i, 'item_code' => $stocked->item_code,
+                'initial_qty' => $quantity, 'current_qty' => $quantity, 'status' => 'STORED',
+            ]);
+        }
+        MwhPallet::create([
+            'pallet_id' => 'ZERO-PAL', 'item_code' => $emptyB->item_code,
+            'initial_qty' => 10, 'current_qty' => 0, 'status' => 'EMPTY',
+        ]);
+        MwhPallet::create([
+            'pallet_id' => 'DELETED-PAL', 'item_code' => $emptyA->item_code,
+            'initial_qty' => 25, 'current_qty' => 25, 'status' => 'STORED',
+        ])->delete();
+
+        $component = Livewire::test(MasterListMaterialIndex::class)
+            ->set('search', 'Common Resin')
+            ->set('stockFilter', 'in_stock')
+            ->assertSee($stocked->item_code)->assertSee('27,00')->assertDontSee($emptyA->item_code)
+            ->set('stockFilter', 'out_of_stock')
+            ->assertSee($emptyA->item_code)->assertSee($emptyB->item_code)->assertDontSee($stocked->item_code)
+            ->call('selectCurrentPage')
+            ->assertSet('selectedMaterialIds', [(string) $emptyA->id, (string) $emptyB->id])
+            ->call('setSelectedVisibility', true)
+            ->set('visibilityFilter', 'hidden')
+            ->assertSee($emptyA->item_code)->assertSee($emptyB->item_code);
+
+        $this->assertTrue($emptyA->fresh()->is_hidden);
+        $this->assertTrue($emptyB->fresh()->is_hidden);
+        $this->assertFalse($stocked->fresh()->is_hidden);
+
+        Livewire::test(MaterialIncomingCreator::class)
+            ->set('items.0.item_code', 'Common')
+            ->assertSee($stocked->item_code)->assertDontSee($emptyA->item_code)->assertDontSee($emptyB->item_code);
+        Livewire::test(MaterialOutgoingCreator::class)
+            ->set('selected_item_code', 'Common')
+            ->assertSee($stocked->item_code)->assertDontSee($emptyA->item_code)->assertDontSee($emptyB->item_code);
+
+        $component->set('selectedMaterialIds', [(string) $emptyA->id])->call('setSelectedVisibility', false)
+            ->assertDontSee($emptyA->item_code)->assertSee($emptyB->item_code);
+        $this->assertFalse($emptyA->fresh()->is_hidden);
+        $this->assertTrue($emptyB->fresh()->is_hidden);
+        $this->assertDatabaseCount('mwh_pallets', 4);
     }
 
     public function test_incoming_splits_qty_over_1000kg_into_multiple_pallets()

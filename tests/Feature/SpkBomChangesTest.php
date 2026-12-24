@@ -79,6 +79,8 @@ class SpkBomChangesTest extends TestCase
             $table->softDeletes();
         });
 
+        (require database_path('migrations/2026_12_22_000003_add_is_hidden_to_master_list_materials.php'))->up();
+
         Schema::create('spk_masters', function ($table) {
             $table->id();
             $table->string('spk_number')->unique();
@@ -981,6 +983,13 @@ class SpkBomChangesTest extends TestCase
             'purchasing_uom' => 'LT',
         ]);
 
+        $hidden = MasterListMaterial::create([
+            'item_code' => 'RAW-HIDDEN-01',
+            'item_description' => 'Hidden resin',
+        ]);
+        $hidden->forceFill(['is_hidden' => true])->save();
+        \App\Models\MasterListItem::create(['item_code' => $hidden->item_code, 'item_name' => 'Hidden fallback']);
+
         SpkMaster::create([
             'spk_number' => 'SPK-SUGGEST-001',
             'item_code' => 'FG-SUGGEST-01',
@@ -1014,6 +1023,9 @@ class SpkBomChangesTest extends TestCase
         $this->assertEquals('RAW-PAINT-RED-02', $replaceSuggestions[0]['item_code']);
         $this->assertEquals('CAT MERAH GLOSS AUTOMOTIVE', $replaceSuggestions[0]['item_name']);
         $this->assertEquals('LT', $replaceSuggestions[0]['uom']);
+
+        $this->assertSame([], $component->set('addItemCode', 'RAW-HIDDEN')->get('addItemSuggestions'));
+        $this->assertSame([], $replaceComp->set('replaceNewItemCode', 'RAW-HIDDEN')->get('replaceItemSuggestions'));
     }
 
     public function test_preview_payload_page_renders_json(): void
