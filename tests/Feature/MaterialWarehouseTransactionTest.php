@@ -168,6 +168,68 @@ class MaterialWarehouseTransactionTest extends TestCase
         }
     }
 
+    public function test_master_list_export_includes_all_filtered_rows_regardless_of_page(): void
+    {
+        config(['excel.temporary_files.local_path' => sys_get_temp_dir()]);
+
+        foreach (range(1, 125) as $index) {
+            $code = str_pad((string) $index, 5, '0', STR_PAD_LEFT);
+            MasterListMaterial::create([
+                'item_code' => $code, 'item_description' => 'Resin Alpha',
+                'preferred_supplier' => '=SUPPLIER', 'purchasing_uom' => 'KG',
+            ]);
+            MwhPallet::create([
+                'pallet_id' => 'EXPORT-'.$code, 'item_code' => $code, 'initial_qty' => 2.75,
+                'current_qty' => 2.75, 'status' => 'STORED',
+            ]);
+        }
+
+        $hidden = MasterListMaterial::create(['item_code' => 'HIDDEN-RESIN', 'item_description' => 'Resin Alpha']);
+        $hidden->forceFill(['is_hidden' => true])->save();
+        MasterListMaterial::create(['item_code' => 'OTHER-STOCK', 'item_description' => 'Other Material']);
+        MasterListMaterial::create(['item_code' => 'NO-STOCK', 'item_description' => 'Resin Alpha']);
+        foreach (['HIDDEN-RESIN', 'OTHER-STOCK'] as $code) {
+            MwhPallet::create([
+                'pallet_id' => 'EXPORT-'.$code, 'item_code' => $code, 'initial_qty' => 3,
+                'current_qty' => 3, 'status' => 'STORED',
+            ]);
+        }
+
+        $component = Livewire::test(MasterListMaterialIndex::class)
+            ->set('search', 'Resin Alpha')
+            ->set('stockFilter', 'in_stock')
+            ->set('visibilityFilter', 'visible')
+            ->call('setPage', 5)
+            ->set('selectedMaterialIds', ['125'])
+            ->assertSee('Export Excel (125)')
+            ->call('exportExcel')
+            ->assertFileDownloaded('Master_List_Material_'.now()->format('Ymd').'.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'material_export_');
+        try {
+            file_put_contents($path, base64_decode($component->effects['download']['content'], true));
+            $workbook = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx)->load($path);
+            $sheet = $workbook->getActiveSheet();
+
+            $this->assertSame(126, $sheet->getHighestDataRow());
+            $this->assertSame('00001', $sheet->getCell('A2')->getValue());
+            $this->assertSame('00125', $sheet->getCell('A126')->getValue());
+            $this->assertSame('=SUPPLIER', $sheet->getCell('C2')->getValue());
+            $this->assertSame('s', $sheet->getCell('C2')->getDataType());
+            $this->assertEquals(2.75, $sheet->getCell('E2')->getValue());
+
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($path));
+            $sheetXml = simplexml_load_string($zip->getFromName('xl/worksheets/sheet1.xml'));
+            $zip->close();
+            $stockCell = $sheetXml->xpath('//*[local-name()="c" and @r="E2"]')[0];
+            $this->assertContains((string) $stockCell['t'], ['', 'n']);
+            $this->assertSame('Tampil', $sheet->getCell('F126')->getValue());
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function test_master_list_shows_live_stock_and_bulk_hides_selected_materials(): void
     {
         $stocked = MasterListMaterial::create(['item_code' => 'MAT-STOCK', 'item_description' => 'Common Resin']);

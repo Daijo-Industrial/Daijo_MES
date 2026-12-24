@@ -2,6 +2,7 @@
 
 namespace App\Livewire\MaterialWarehouse;
 
+use App\Exports\MasterListMaterialExport;
 use App\Imports\MasterListMaterialImport;
 use App\Models\MasterListMaterial;
 use App\Models\MwhPallet;
@@ -11,6 +12,7 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class MasterListMaterialIndex extends Component
 {
@@ -229,6 +231,16 @@ class MasterListMaterialIndex extends Component
             ->when($this->visibilityFilter === 'visible', fn (Builder $query) => $query->selectable())
             ->when($this->visibilityFilter === 'hidden', fn (Builder $query) => $query->where('master_list_materials.is_hidden', true))
             ->orderBy('master_list_materials.item_code');
+    }
+
+    public function exportExcel(): BinaryFileResponse
+    {
+        ini_set('memory_limit', '512M');
+
+        return Excel::download(
+            new MasterListMaterialExport($this->materialsWithStock()),
+            'Master_List_Material_'.now()->format('Ymd').'.xlsx',
+        );
     }
 
     public function selectCurrentPage(): void

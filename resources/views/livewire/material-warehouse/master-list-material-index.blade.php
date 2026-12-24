@@ -126,6 +126,11 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" wire:click="exportExcel" wire:loading.attr="disabled" wire:target="exportExcel" @disabled($materials->total() === 0)
+                class="rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+                <span wire:loading.remove wire:target="exportExcel">Export Excel ({{ number_format($materials->total()) }})</span>
+                <span wire:loading wire:target="exportExcel">Menyiapkan Excel…</span>
+            </button>
             <button type="button" wire:click="selectCurrentPage" @disabled($materials->isEmpty())
                 class="rounded-lg border border-gray-200 bg-white px-3 py-2 font-semibold text-slate-700 disabled:opacity-50">
                 Pilih Semua di Halaman Ini
