@@ -4,6 +4,7 @@ namespace App\Livewire\Wms;
 
 use App\Models\WmsPalletForm;
 use App\Models\WmsPrepareDocument;
+use App\Models\WmsPosition;
 use App\Services\WmsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -131,6 +132,7 @@ class PrepareShipment extends Component
                     'pallet' => $id,
                     'mode' => $selection['mode'],
                     'slot' => $pallet->position?->position_code,
+                    'slot_id' => $pallet->position_id,
                     'items' => $this->describeBoxes($selected),
                 ];
             }
@@ -215,11 +217,104 @@ class PrepareShipment extends Component
         session()->flash('success', 'Prepare selesai. Pallet tanpa slot tersedia untuk di-assign kembali.');
     }
 
+    public function cancelPrepare(string $palletId, WmsService $service): void
+    {
+        $this->cancelSelection($service, $palletId, null);
+    }
+
+    public function cancelPrepareDocument(int $documentId, WmsService $service): void
+    {
+        $this->cancelSelection($service, null, $documentId);
+    }
+
+    private function cancelSelection(WmsService $service, ?string $palletId, ?int $documentId): void
+    {
+        $result = DB::transaction(function () use ($service, $palletId, $documentId) {
+            $pallets = WmsPalletForm::whereNotNull('prepare_mode')
+                ->where('total_pallet_qty', '>', 0)->where('status', '!=', 'OUT')
+                ->when($palletId !== null, fn ($query) => $query->whereKey($palletId),
+                    fn ($query) => $query->where('prepare_document_id', $documentId))
+                ->orderBy('pallet_id')->lockForUpdate()->get();
+
+            if ($pallets->isEmpty()) {
+                return null;
+            }
+
+            $document = WmsPrepareDocument::lockForUpdate()->find($pallets->first()->prepare_document_id);
+            $lines = collect($document?->picking_lines ?? [])->keyBy('pallet');
+            $temporary = [];
+            foreach ($pallets as $pallet) {
+                $line = $lines->get($pallet->pallet_id);
+                if ($pallet->prepare_mode === 'FULL' && ! $pallet->position_id) {
+                    $position = $this->availableOrigin($line);
+                    if ($position) {
+                        $pallet->position_id = $position->id;
+                        $pallet->assigned_at = now();
+                    } else {
+                        $temporary[] = $pallet->pallet_id;
+                    }
+                }
+
+                $pallet->prepare_mode = null;
+                $pallet->prepared_box_ids = null;
+                $pallet->prepare_document_id = null;
+                $pallet->save();
+                if ($pallet->position_id) {
+                    $service->updatePositionStatus($pallet->position_id);
+                }
+                $service->logTransaction($pallet->pallet_id, 'CANCEL_PREPARE', $pallet->position_id, 'Prepare dibatalkan');
+
+                if ($line) {
+                    $line['cancelled_at'] = now()->toDateTimeString();
+                    $lines->put($pallet->pallet_id, $line);
+                }
+            }
+
+            if ($document) {
+                $document->update(['picking_lines' => $lines->values()->all()]);
+            }
+
+            return $temporary;
+        }, 3);
+
+        if ($result === null) {
+            session()->flash('error', 'Tidak ada pallet aktif untuk dibatalkan.');
+            return;
+        }
+
+        $this->resetPage();
+        session()->flash('success', $result
+            ? 'Prepare dibatalkan. Assign ulang pallet di Temporary: '.implode(', ', $result).'.'
+            : 'Prepare dibatalkan. Pallet tersedia kembali di slot.');
+    }
+
+    private function availableOrigin(?array $line): ?WmsPosition
+    {
+        if (empty($line['slot_id']) && empty($line['slot'])) {
+            return null;
+        }
+
+        $positions = WmsPosition::when(isset($line['slot_id']),
+            fn ($query) => $query->whereKey($line['slot_id']),
+            fn ($query) => $query->where('position_code', $line['slot']))
+            ->limit(2)->lockForUpdate()->get();
+
+        if ($positions->count() !== 1 || $positions->first()->status !== 'EMPTY') {
+            return null;
+        }
+
+        $position = $positions->first();
+        return WmsPalletForm::where('position_id', $position->id)
+            ->where('total_pallet_qty', '>', 0)->where('status', '!=', 'OUT')->exists()
+            ? null
+            : $position;
+    }
+
     public function render()
     {
         $item = trim($this->item);
         $pallet = trim($this->pallet);
-        $pallets = WmsPalletForm::with(['position.rack.warehouse', 'details'])
+        $pallets = WmsPalletForm::with(['position.rack.warehouse', 'details', 'prepareDocument'])
             ->where('total_pallet_qty', '>', 0)
             ->where('status', '!=', 'OUT')
             ->when($this->stage === 'preparing',
@@ -233,6 +328,7 @@ class PrepareShipment extends Component
                     ->where('qty', '>', 0)
                     ->when($item !== '', fn ($match) => $match->where('part_no', 'like', "%{$item}%"))], 'part_no')
                 ->orderBy('fifo_item_code'))
+            ->when($this->stage === 'preparing', fn ($query) => $query->orderByDesc('prepare_document_id'))
             ->orderByRaw("COALESCE(NULLIF(prod_date, ''), DATE(created_at)) ASC")
             ->orderBy('created_at')
             ->orderBy('pallet_id')
