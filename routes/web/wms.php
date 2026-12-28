@@ -99,6 +99,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/pallet-logs', PalletLogIndex::class)->name('logs');
             Route::get('/pallet-form/lookup', PalletFormLookup::class)->name('pallet-form.lookup');
             Route::get('/pallet-form/history', PalletFormIndex::class)->name('pallet-form.index');
+            Route::get('/prepare-pengiriman', \App\Livewire\Wms\PrepareShipment::class)->name('prepare-shipment');
             Route::get('/pallet-form/create-delivery', PalletFormCreator::class)->name('pallet-form.create-delivery');
             Route::get('/pallet-form/daily-recap', DailyDeliveryRecap::class)->name('pallet-form.daily-recap');
             Route::get('/store-handover', ProductionStoreHandoverIndex::class)->name('store-handover');

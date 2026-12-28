@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Wms\PalletFormIndex;
+use App\Livewire\Wms\PrepareShipment;
 use App\Livewire\Wms\SapSyncMonitor;
 use App\Models\WmsPalletForm;
 use App\Models\WmsPalletFormDetail;
@@ -30,6 +31,7 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
 
         $this->createTestSchema();
         (require database_path('migrations/2026_12_22_000004_add_prepare_mode_to_wms_pallet_forms.php'))->up();
+        (require database_path('migrations/2026_12_22_000005_add_prepared_box_ids_to_wms_pallet_forms.php'))->up();
     }
 
     private function createTestSchema(): void
@@ -349,7 +351,29 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
             ->set('filterRackId', (string) $secondRack->id);
         $this->assertSame(['R2-EMPTY'], $component->viewData('assignSlots')->pluck('position_code')->all());
 
-        $component->call('preparePallet', $pallet->pallet_id, 'PARTIAL');
+        $component->assertDontSee('Prepare Penuh');
+        $olderSlot = WmsPosition::where('position_code', 'R2-EMPTY')->firstOrFail();
+        $older = WmsPalletForm::create([
+            'pallet_id' => 'FIFO-OLDER', 'position_id' => $olderSlot->id, 'part_no' => 'ITEM-Y',
+            'prod_date' => '2020-01-01', 'status' => 'STORED', 'total_pallet_qty' => 25,
+        ]);
+        WmsPalletFormDetail::create(['pallet_form_id' => $older->pallet_id, 'part_no' => 'ITEM-Y', 'qty' => 25]);
+
+        $preparedBox = $pallet->details()->where('part_no', 'ITEM-X')->firstOrFail();
+        $remainingBox = $pallet->details()->where('part_no', 'ITEM-Y')->firstOrFail();
+        $component = Livewire::test(PrepareShipment::class)
+            ->set('item', 'ITEM-Y')->set('sort', 'item')
+            ->assertSeeInOrder(['FIFO-OLDER', 'PLT-PREPARE'])
+            ->set('item', 'ITEM-X')->assertSee('PLT-PREPARE')->assertDontSee('FIFO-OLDER')
+            ->call('openPartialPrepare', $pallet->pallet_id)
+            ->set('partialBoxCounts', [$preparedBox->id => 2])
+            ->call('savePartialPrepare')->assertHasErrors('partialBoxCounts.'.$preparedBox->id)
+            ->set('partialBoxCounts', [$preparedBox->id => 1, $remainingBox->id => 1])
+            ->call('savePartialPrepare')->assertHasErrors('partialBoxCounts')
+            ->set('partialBoxCounts', [$preparedBox->id => 1])
+            ->call('savePartialPrepare')->assertHasNoErrors()
+            ->assertSee('1 box disiapkan')->assertSee('1 box di slot asal')->assertSee('BOX-1');
+        $this->assertSame([$preparedBox->id], $pallet->fresh()->prepared_box_ids);
         $this->assertSame('PARTIAL', $pallet->fresh()->prepare_mode);
         $this->assertEquals($origin->id, $pallet->fresh()->position_id);
         $this->assertEquals(100, $pallet->fresh()->total_pallet_qty);
@@ -366,10 +390,11 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $this->assertEquals(1, $pallet->fresh()->box_qty);
         $this->assertEquals($origin->id, $pallet->fresh()->position_id);
         $this->assertSame(['ITEM-Y'], $pallet->details()->pluck('part_no')->all());
+        $component->set('item', 'ITEM-Y')->call('$refresh')->assertSee('0 box disiapkan')->assertSee('1 box di slot asal');
 
         $component->call('finishPrepare', $pallet->pallet_id)
             ->call('preparePallet', $pallet->pallet_id, 'FULL')
-            ->set('filterSlot', 'PREPARE')->assertSee('Prepare Penuh');
+            ->set('item', 'ITEM-Y')->set('stage', 'preparing')->assertSee('Prepare Penuh');
         $this->assertNull($pallet->fresh()->position_id);
         $this->assertSame('EMPTY', $origin->fresh()->status);
         $this->assertEquals(50, $pallet->fresh()->total_pallet_qty);

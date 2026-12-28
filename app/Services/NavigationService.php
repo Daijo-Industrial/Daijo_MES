@@ -276,6 +276,7 @@ class NavigationService
                     ['name' => 'wms.pallet-form.create-delivery', 'label' => 'Scan Delivery FG (Program Warehouse)'],
                     ['name' => 'wms.pallet-form.daily-recap', 'label' => 'Rekap Harian Delivery FG'],
                     ['name' => 'wms.pallet-form.index', 'label' => 'Assign Slot & Riwayat Pallet'],
+                    ['name' => 'wms.prepare-shipment', 'label' => 'Prepare Pengiriman'],
                     ['name' => 'wms.pallet-form.lookup', 'label' => 'Pallet Detail Check'],
                     ['name' => 'wms.pallet-form.sorting', 'label' => 'Pallet Sorting and Consolidation'],
                     ['name' => 'wms.pallet-form.picking-guide', 'label' => 'Delivery Picking Guide (FIFO)'],

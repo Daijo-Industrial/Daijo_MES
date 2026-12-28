@@ -353,51 +353,6 @@ class PalletFormIndex extends Component
         $this->reset(['assignPositionId', 'selectedPositionId']);
     }
 
-    public function preparePallet(string $palletId, string $mode, WmsService $service): void
-    {
-        abort_unless(in_array($mode, ['FULL', 'PARTIAL'], true), 422);
-
-        $prepared = DB::transaction(function () use ($palletId, $mode, $service) {
-            $pallet = WmsPalletForm::lockForUpdate()->findOrFail($palletId);
-            if (! $pallet->position_id || $pallet->prepare_mode || $pallet->status === 'OUT' || $pallet->total_pallet_qty <= 0) {
-                return false;
-            }
-
-            $origin = $pallet->position_id;
-            $pallet->prepare_mode = $mode;
-            if ($mode === 'FULL') {
-                $pallet->position_id = null;
-                $pallet->assigned_at = null;
-            }
-            $pallet->save();
-
-            if ($mode === 'FULL') {
-                $service->updatePositionStatus($origin);
-            }
-            $service->logTransaction($palletId, 'PREPARE', $origin, $mode === 'FULL' ? 'Prepare satu pallet' : 'Prepare sebagian pallet');
-
-            return true;
-        }, 3);
-
-        session()->flash($prepared ? 'success' : 'error', $prepared
-            ? 'Pallet masuk area Prepare.'
-            : 'Pilih pallet aktif yang sudah punya slot dan belum masuk Prepare.');
-    }
-
-    public function finishPrepare(string $palletId, WmsService $service): void
-    {
-        DB::transaction(function () use ($palletId, $service) {
-            $pallet = WmsPalletForm::lockForUpdate()->findOrFail($palletId);
-            if ($pallet->prepare_mode) {
-                $pallet->prepare_mode = null;
-                $pallet->save();
-                $service->logTransaction($palletId, 'FINISH_PREPARE', $pallet->position_id, 'Persiapan selesai');
-            }
-        }, 3);
-
-        session()->flash('success', 'Prepare selesai. Pallet tanpa slot tersedia untuk di-assign kembali.');
-    }
-
     /**
      * Quick Barcode Scanner for Rack / Slot Position
      */
@@ -999,9 +954,7 @@ class PalletFormIndex extends Component
                     ->orWhere('delivery_name', 'like', '%' . $this->search . '%');
             })
             ->when($this->filterSlot !== 'ALL', function ($query) {
-                if ($this->filterSlot === 'PREPARE') {
-                    $query->whereNotNull('prepare_mode')->where('total_pallet_qty', '>', 0)->where('status', '!=', 'OUT');
-                } elseif ($this->filterSlot === 'UNASSIGNED') {
+                if ($this->filterSlot === 'UNASSIGNED') {
                     $query->whereNull('position_id')
                         ->where('total_pallet_qty', '>', 0)
                         ->where('status', '!=', 'OUT');
