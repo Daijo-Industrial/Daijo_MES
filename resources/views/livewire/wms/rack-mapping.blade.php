@@ -129,6 +129,15 @@
                         <span class="w-2 h-2 bg-red-500 rounded-full mr-2"></span> FULL
                     </div>
                 </div>
+                @if ($warehouse && $racks->isNotEmpty())
+                    <button type="button" wire:click="deleteAllRacks({{ $warehouse->id }})"
+                        wire:confirm.prompt="Hapus semua rak beserta slot di gudang {{ $warehouse->whse_code }}? Pallet yang ada akan dilepas dari slot. Ketik HAPUS untuk melanjutkan.|HAPUS"
+                        wire:loading.attr="disabled" wire:target="deleteAllRacks"
+                        class="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+                        <span wire:loading.remove wire:target="deleteAllRacks">Hapus Semua Rak</span>
+                        <span wire:loading wire:target="deleteAllRacks">Menghapus rak…</span>
+                    </button>
+                @endif
                 <button wire:click="$set('showAddRackModal', true)" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md">
                     + ADD RACK
                 </button>
@@ -196,18 +205,18 @@
             <!-- Rack cards -->
             <div class="flex-grow min-w-0">
                     <!-- Grid Container -->
-                    <div class="flex flex-wrap gap-6 items-start" id="mapping-grid">
+                    <div class="grid items-start gap-4" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));" id="mapping-grid">
                         @forelse($racks as $rack)
-                    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4 w-full md:w-[calc(50%-12px)] xl:w-[calc(33.333%-16px)]">
-                        <div class="flex justify-between items-center border-b border-gray-50 pb-3">
-                            <div class="flex items-center gap-2">
-                                <h3 class="text-lg font-black text-blue-600 italic tracking-tighter uppercase">Rack {{ $rack->rack_code }}</h3>
+                    <div wire:key="warehouse-rack-{{ $rack->id }}" class="min-w-0 space-y-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-100 pb-3">
+                            <div class="flex min-w-0 flex-wrap items-center gap-2">
+                                <h3 class="break-all text-base font-bold text-slate-900">Rak {{ $rack->rack_code }}</h3>
                                 <button wire:click="openEditRackModal({{ $rack->id }})" class="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Edit Dimensi & Nama Rak">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
                                 </button>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <span class="text-[10px] font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-full">{{ count($rack->positions) }} Slots</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="whitespace-nowrap rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">{{ count($rack->positions) }} slot</span>
                                 
                                 {{-- Quick Add / Remove Level/Slot Controls --}}
                                 <div class="flex items-center gap-1 bg-gray-50 p-0.5 rounded-lg border border-gray-200">
@@ -231,14 +240,11 @@
                             </div>
                         </div>
 
-                        <!-- Vertical Level Columns -->
-                        <div class="flex flex-row gap-4 overflow-x-auto pb-2">
+                        <div class="space-y-2">
                             @foreach($rack->positions->groupBy('level_no')->sortKeys() as $level => $positions)
-                                <div class="flex flex-col gap-2 flex-1 min-w-[60px]">
-                                    <div class="text-[9px] font-black text-blue-500 text-center uppercase tracking-tighter border-b border-blue-50 mb-1 pb-1">
-                                        LVL {{ $level }}
-                                    </div>
-                                    <div class="space-y-2">
+                                <div class="flex min-w-0 items-start gap-2 rounded-lg bg-slate-50 p-2">
+                                    <div class="w-12 shrink-0 pt-2 text-xs font-semibold text-slate-600">Lv {{ $level }}</div>
+                                    <div class="grid min-w-0 flex-1 gap-1.5" style="grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));">
                                         @foreach($positions as $pos)
                                             @php
                                                 $statusColor = 'bg-gray-100 hover:bg-gray-200 border-gray-200';
@@ -256,22 +262,14 @@
                                                 }
 
                                                 $opacityClass = $isHighlighted ? 'opacity-100' : 'opacity-20 grayscale';
-                                                $searchGlowClass = $isMatchedBySearch ? 'ring-4 ring-blue-500 scale-105 border-blue-600 bg-blue-100 shadow-lg z-10' : '';
+                                                $searchGlowClass = $isMatchedBySearch ? 'ring-2 ring-blue-500' : '';
                                             @endphp
-                                            <button wire:click="selectPosition({{ $pos->id }})" 
-                                                    class="w-full aspect-square border-2 {{ $statusColor }} {{ $opacityClass }} {{ $searchGlowClass }} rounded-lg p-1 transition-all group relative overflow-hidden flex flex-col justify-between items-center"
+                                            <button type="button" wire:click="selectPosition({{ $pos->id }})"
+                                                    aria-label="{{ $pos->position_code }} ({{ $pos->status }})"
+                                                    class="min-h-9 w-full border {{ $statusColor }} {{ $opacityClass }} {{ $searchGlowClass }} rounded-lg px-1 py-1.5 transition relative flex flex-col justify-center items-center"
                                                     title="{{ $pos->position_code }} @if($pos->customer_code) (Customer: {{ $pos->customer_code }}) @endif">
                                                 
-                                                @if($isMatchedBySearch)
-                                                    <div class="absolute inset-0 bg-blue-400/20 animate-pulse pointer-events-none rounded-lg"></div>
-                                                    <div class="absolute top-0.5 left-0.5 bg-blue-600 text-white rounded-full px-1 text-[7px] font-black shadow-sm z-20">
-                                                        MATCH
-                                                    </div>
-                                                @endif
-
-                                                <div class="text-[8px] font-black text-gray-400 group-hover:text-gray-600 text-center uppercase leading-none">
-                                                    S{{ $pos->slot_no }}
-                                                </div>
+                                                <span class="text-xs font-semibold text-slate-800">S{{ $pos->slot_no }}</span>
 
                                                 @if($pos->customer_code)
                                                     <div class="text-[7px] font-extrabold text-blue-600 group-hover:text-blue-800 bg-blue-50 px-1 py-0.5 rounded leading-none w-full truncate text-center">
@@ -279,14 +277,6 @@
                                                     </div>
                                                 @endif
  
-                                                @if($pos->pallet_forms_count > 0)
-                                                    <div class="absolute top-1 right-1 z-20">
-                                                        <span class="flex h-1.5 w-1.5">
-                                                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 {{ $pos->status == 'FULL' ? 'bg-red-400' : 'bg-yellow-400' }}"></span>
-                                                            <span class="relative inline-flex rounded-full h-1.5 w-1.5 {{ $pos->status == 'FULL' ? 'bg-red-500' : 'bg-yellow-500' }}"></span>
-                                                        </span>
-                                                    </div>
-                                                @endif
                                             </button>
                                         @endforeach
                                     </div>
@@ -295,7 +285,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="w-full bg-white rounded-3xl p-12 border-2 border-dashed border-gray-200 text-center space-y-4">
+                    <div class="col-span-full w-full bg-white rounded-3xl p-12 border-2 border-dashed border-gray-200 text-center space-y-4">
                         <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-3xl">
                             📦
                         </div>
@@ -314,14 +304,15 @@
                     </div>
             </div>
 
-            <!-- Detail Sidebar -->
-            <div class="{{ ($showDetail && $selectedPosData) ? 'w-full lg:w-96 flex-shrink-0 block' : 'w-full lg:w-96 flex-shrink-0 hidden lg:block' }}">
-                @if($showDetail && $selectedPosData)
+            @if($showDetail && $selectedPosData)
+                <div class="w-full shrink-0 lg:w-96">
                     <div class="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden sticky top-6 animate-in slide-in-from-right duration-300">
                         <div class="bg-blue-600 p-8 text-white relative">
                             <div class="absolute top-0 right-0 p-4 opacity-10">
                                 <svg class="w-24 h-24" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
                             </div>
+                            <button type="button" wire:click="$set('showDetail', false)" aria-label="Tutup detail slot"
+                                class="absolute right-4 top-3 z-20 rounded px-2 text-2xl text-white hover:bg-white/20">&times;</button>
                             <div class="relative z-10">
                                 <h3 class="text-3xl font-black italic uppercase tracking-tighter">{{ $selectedPosData->position_code }}</h3>
                                 <p class="text-blue-100 text-xs font-bold uppercase tracking-widest mt-1">Slot Identification Detail</p>
@@ -516,16 +507,8 @@
                             @endif
                         </div>
                     </div>
-                @else
-                    <div class="h-full flex items-center justify-center border-4 border-dashed border-gray-100 rounded-[3rem] p-12 grayscale opacity-40">
-                        <div class="text-center space-y-4">
-                            <svg class="w-20 h-20 mx-auto text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
-                            <p class="text-gray-400 font-bold text-xs uppercase tracking-[0.3em]">No Selection</p>
-                            <p class="text-gray-300 text-[10px] italic">Pilih salah satu slot rak <br> untuk melihat detail isi inventory</p>
-                        </div>
-                    </div>
-                @endif
-            </div>
+                </div>
+            @endif
         </div>
 
     </div>

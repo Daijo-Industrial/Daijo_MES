@@ -5,6 +5,7 @@ namespace App\Livewire\Wms;
 use App\Models\Branch;
 use App\Models\WmsPosition;
 use App\Models\WmsRack;
+use App\Models\WmsWarehouse;
 use App\Services\WmsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -168,6 +169,27 @@ class RackMapping extends Component
                 session()->flash('error', 'Gagal me-reset slot: ' . $e->getMessage());
             }
         }
+    }
+
+    public function deleteAllRacks(int $warehouseId, WmsService $wmsService): void
+    {
+        $user = auth()->user();
+        abort_unless($user && ($user->hasRole('WAREHOUSE') || $user->hasRoleAccess('STORE') || $user->can('view-store-links') || $user->hasRole('STORE')), 403);
+        abort_unless((int) $this->whseId === $warehouseId, 422);
+
+        $warehouse = WmsWarehouse::findOrFail($warehouseId);
+
+        try {
+            [$deleted, $released] = $wmsService->deleteWarehouseRacks($warehouse->id);
+        } catch (\Exception $error) {
+            report($error);
+            session()->flash('error', 'Penghapusan rak gagal. Rak dan pallet belum diubah.');
+
+            return;
+        }
+
+        $this->reset(['selectedPositionId', 'showDetail']);
+        session()->flash('success', "{$deleted} rak di {$warehouse->whse_code} beserta slotnya dihapus. {$released} pallet dilepas dari slot.");
     }
 
     public function deletePallet($palletId, ?WmsService $wmsService = null)
