@@ -362,9 +362,20 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
 
         $preparedBox = $pallet->details()->where('part_no', 'ITEM-X')->firstOrFail();
         $remainingBox = $pallet->details()->where('part_no', 'ITEM-Y')->firstOrFail();
+        $otherWarehouse = WmsWarehouse::create(['whse_code' => 'KBN', 'whse_name' => 'Jakarta']);
+        $otherRack = WmsRack::create(['whse_id' => $otherWarehouse->id, 'rack_code' => 'J1']);
+        $otherSlot = WmsPosition::create(['rack_id' => $otherRack->id, 'level_no' => 1, 'slot_no' => 1, 'position_code' => 'J1-01']);
+        $otherPallet = WmsPalletForm::create([
+            'pallet_id' => 'JAKARTA-PALLET', 'position_id' => $otherSlot->id, 'part_no' => 'ITEM-Y',
+            'status' => 'STORED', 'total_pallet_qty' => 25, 'box_qty' => 1,
+        ]);
+        WmsPalletFormDetail::create(['pallet_form_id' => $otherPallet->pallet_id, 'part_no' => 'ITEM-Y', 'qty' => 25]);
+
         $component = Livewire::test(PrepareShipment::class)
             ->set('item', 'ITEM-Y')->set('sort', 'item')
-            ->assertSeeInOrder(['FIFO-OLDER', 'PLT-PREPARE'])
+            ->assertSeeInOrder(['FIFO-OLDER', 'PLT-PREPARE'])->assertDontSee('JAKARTA-PALLET')
+            ->set('warehouseId', $otherWarehouse->id)->assertSee('JAKARTA-PALLET')->assertDontSee('FIFO-OLDER')
+            ->set('warehouseId', $warehouse->id)
             ->set('item', 'ITEM-X')->assertSee('PLT-PREPARE')->assertDontSee('FIFO-OLDER')
             ->call('openPartialPrepare', $pallet->pallet_id)
             ->call('savePartialPrepare')->assertHasErrors('checkedGroups')
@@ -377,7 +388,11 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
             ->set('checkedGroups', [(string) $preparedBox->id])
             ->set('partialBoxCounts', [$preparedBox->id => 1])
             ->call('savePartialPrepare')->assertHasNoErrors()
-            ->call('queueFullPrepare', $older->pallet_id)->assertSee('Checklist Prepare');
+            ->call('queueFullPrepare', $older->pallet_id)->assertSee('Checklist Prepare')
+            ->set('warehouseId', $otherWarehouse->id)
+            ->call('queueFullPrepare', $otherPallet->pallet_id)->assertHasErrors('draft')
+            ->call('savePrepareDocument')->assertHasErrors('draft')
+            ->set('warehouseId', $warehouse->id);
         $this->assertNull($pallet->fresh()->prepare_mode);
         $this->assertEquals($olderSlot->id, $older->fresh()->position_id);
         $component->call('savePrepareDocument')->assertHasNoErrors()
@@ -385,6 +400,10 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $document = \App\Models\WmsPrepareDocument::sole();
         $this->assertNull($document->do_reference);
         $this->assertCount(2, $document->picking_lines);
+        $component->set('warehouseId', $otherWarehouse->id)->assertDontSee('FIFO-OLDER')
+            ->set('stage', 'history')->assertDontSee('PREP-'.$document->id)
+            ->set('warehouseId', $warehouse->id)->assertSee('PREP-'.$document->id)
+            ->set('stage', 'preparing');
         $component->call('cancelPrepare', $older->pallet_id)->assertHasNoErrors();
         $this->assertEquals($olderSlot->id, $older->fresh()->position_id);
         $this->assertNull($older->fresh()->prepare_mode);
@@ -414,6 +433,7 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
             ->call('finishPrepare', $older->pallet_id);
         Livewire::test(PalletFormIndex::class)
             ->call('openAssignModal', $older->pallet_id)
+            ->set('filterWarehouseId', $warehouse->id)
             ->set('assignPositionId', $olderSlot->id)
             ->call('saveAssignSlot')->assertHasNoErrors();
         $component->set('stage', 'history')->assertSee('PREP-'.$document->id)->assertSee('BOX-1')->assertSee('Selesai')
@@ -431,6 +451,7 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         ]);
         Livewire::test(PalletFormIndex::class)
             ->call('openAssignModal', $replacement->pallet_id)
+            ->set('filterWarehouseId', $warehouse->id)
             ->set('assignPositionId', $origin->id)
             ->call('saveAssignSlot')->assertHasNoErrors();
         $this->assertEquals($origin->id, $replacement->fresh()->position_id);
