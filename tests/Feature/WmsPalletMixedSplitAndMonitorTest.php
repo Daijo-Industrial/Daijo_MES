@@ -385,6 +385,12 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $document = \App\Models\WmsPrepareDocument::sole();
         $this->assertNull($document->do_reference);
         $this->assertCount(2, $document->picking_lines);
+        $component->call('cancelPrepare', $older->pallet_id)->assertHasNoErrors();
+        $this->assertEquals($olderSlot->id, $older->fresh()->position_id);
+        $this->assertNull($older->fresh()->prepare_mode);
+        $this->assertEquals(25, $older->fresh()->total_pallet_qty);
+        $component->set('stage', 'ready')->call('queueFullPrepare', $older->pallet_id)
+            ->call('savePrepareDocument')->assertHasNoErrors();
         $this->assertSame([$preparedBox->id], $pallet->fresh()->prepared_box_ids);
         $this->assertSame('PARTIAL', $pallet->fresh()->prepare_mode);
         $this->assertEquals($origin->id, $pallet->fresh()->position_id);
@@ -405,9 +411,14 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $component->set('item', 'ITEM-Y')->call('$refresh')->assertSee('0 box disiapkan')->assertSee('1 box di slot asal');
 
         $component->call('finishPrepare', $pallet->pallet_id)
-            ->call('finishPrepare', $older->pallet_id)
-            ->set('stage', 'history')->assertSee('PREP-'.$document->id)->assertSee('BOX-1')->assertSee('Selesai')
+            ->call('finishPrepare', $older->pallet_id);
+        Livewire::test(PalletFormIndex::class)
+            ->call('openAssignModal', $older->pallet_id)
+            ->set('assignPositionId', $olderSlot->id)
+            ->call('saveAssignSlot')->assertHasNoErrors();
+        $component->set('stage', 'history')->assertSee('PREP-'.$document->id)->assertSee('BOX-1')->assertSee('Selesai')
             ->set('stage', 'ready')->call('queueFullPrepare', $pallet->pallet_id)
+            ->call('queueFullPrepare', $older->pallet_id)
             ->set('doReference', 'DO-123')->call('savePrepareDocument')->assertHasNoErrors()
             ->set('item', 'ITEM-Y')->set('stage', 'preparing')->assertSee('Prepare Penuh');
         $this->assertNull($pallet->fresh()->position_id);
@@ -424,6 +435,17 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
             ->call('saveAssignSlot')->assertHasNoErrors();
         $this->assertEquals($origin->id, $replacement->fresh()->position_id);
         $this->assertNotSame('EMPTY', $origin->fresh()->status);
+
+        $fullDocumentId = $pallet->fresh()->prepare_document_id;
+        $component->set('pallet', $pallet->pallet_id)->assertDontSee($older->pallet_id)
+            ->call('cancelPrepareDocument', $fullDocumentId)->assertHasNoErrors()
+            ->set('stage', 'history')->assertSee('Dibatalkan');
+        $this->assertNull($pallet->fresh()->prepare_mode);
+        $this->assertNull($older->fresh()->prepare_mode);
+        $this->assertEquals($olderSlot->id, $older->fresh()->position_id);
+        $this->assertNull($pallet->fresh()->position_id);
+        $this->assertEquals(50, $pallet->fresh()->total_pallet_qty);
+        $this->assertEquals($origin->id, $replacement->fresh()->position_id);
 
         $scan('SPK-ITEM-Y', 'BOX-2')->assertOk()->assertJson(['success' => true, 'scannedTotalQuantity' => 50]);
         $this->assertEquals(0, $pallet->fresh()->total_pallet_qty);

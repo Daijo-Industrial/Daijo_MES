@@ -36,6 +36,11 @@ class WmsPalletForm extends Model
         'merged_from' => 'array',
     ];
 
+    public function prepareDocument()
+    {
+        return $this->belongsTo(WmsPrepareDocument::class);
+    }
+
     public function details()
     {
         return $this->hasMany(WmsPalletFormDetail::class, 'pallet_form_id', 'pallet_id');

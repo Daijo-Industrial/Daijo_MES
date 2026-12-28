@@ -11,14 +11,14 @@
     @endif
 
     <div class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
-        <label class="grid gap-1 text-sm font-medium">
-            Status
-            <select wire:model.live="stage" class="rounded-lg border-slate-300 text-sm">
-                <option value="ready">Siap Dipicking</option>
-                <option value="preparing">Area Prepare</option>
-                <option value="history">Riwayat Dokumen</option>
-            </select>
-        </label>
+        <nav aria-label="Tahap prepare" class="flex w-full flex-wrap gap-2 border-b border-slate-200 pb-3">
+            @foreach(['ready' => 'Siap Dipicking', 'preparing' => 'Area Prepare', 'history' => 'Riwayat Dokumen'] as $value => $label)
+                <button type="button" wire:click="$set('stage', '{{ $value }}')" aria-pressed="{{ $stage === $value ? 'true' : 'false' }}"
+                    @class(['rounded-lg px-4 py-2 text-sm font-semibold', 'bg-blue-700 text-white' => $stage === $value, 'bg-slate-100 text-slate-700' => $stage !== $value])>
+                    {{ $label }}
+                </button>
+            @endforeach
+        </nav>
         @if(!$history)
         <label class="grid gap-1 text-sm font-medium">
             Item Code
@@ -71,12 +71,13 @@
                     <summary class="cursor-pointer">
                         <strong>PREP-{{ $document->id }}</strong> · {{ $document->created_at->format('d/m/Y H:i') }}
                         · {{ count($document->picking_lines) }} pallet
-                        · {{ $document->active_pallets_count ? 'Dalam Prepare' : 'Selesai' }}
+                        · {{ $document->active_pallets_count ? 'Dalam Prepare' : (collect($document->picking_lines)->every(fn ($line) => isset($line['cancelled_at'])) ? 'Dibatalkan' : 'Selesai') }}
                         @if($document->do_reference) · DO {{ $document->do_reference }} @endif
                     </summary>
                     @foreach($document->picking_lines as $line)
                         <div class="mt-3 border-t pt-2">
                             <strong>{{ $line['pallet'] }}</strong> · {{ $line['mode'] === 'FULL' ? 'Penuh' : 'Sebagian' }} · Slot asal {{ $line['slot'] ?? '—' }}
+                            @if(isset($line['cancelled_at'])) <span class="font-semibold text-red-700">· Dibatalkan</span> @endif
                             @foreach($line['items'] as $detail)
                                 <div>{{ $detail['item'] }} · {{ $detail['boxes'] }} box · {{ number_format($detail['qty']) }} pcs
                                     @if($detail['labels']) · Label {{ implode(', ', $detail['labels']) }} @endif
@@ -103,12 +104,31 @@
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                @forelse($pallets as $entry)
+                @forelse($stage === 'preparing' ? $pallets->getCollection()->groupBy('prepare_document_id') : collect([$pallets])->filter(fn ($rows) => $rows->isNotEmpty()) as $documentId => $rows)
+                    @if($stage === 'preparing')
+                        <tr wire:key="prepare-group-{{ $documentId }}" class="bg-blue-50">
+                            <th colspan="5" scope="colgroup" class="px-4 py-3">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <div class="text-base font-bold text-slate-900">{{ $documentId ? 'PREP-'.$documentId : 'Prepare tanpa dokumen' }}</div>
+                                        @if($rows->first()->prepareDocument?->do_reference)
+                                            <div class="text-xs font-normal text-slate-600">DO {{ $rows->first()->prepareDocument->do_reference }}</div>
+                                        @endif
+                                    </div>
+                                    @if($documentId)
+                                        <button type="button" wire:click="cancelPrepareDocument({{ $documentId }})"
+                                            wire:confirm="Batalkan semua pallet yang masih aktif di dokumen ini, termasuk yang di luar filter?"
+                                            wire:loading.attr="disabled" class="rounded-lg border border-red-300 bg-white px-3 py-2 text-xs font-semibold text-red-700">Batalkan Dokumen</button>
+                                    @endif
+                                </div>
+                            </th>
+                        </tr>
+                    @endif
+                    @foreach($rows as $entry)
                     <tr wire:key="prepare-{{ $entry->pallet_id }}">
                         <td class="whitespace-nowrap px-4 py-3">{{ $entry->prod_date ?: $entry->created_at?->toDateString() }}</td>
                         <td class="px-4 py-3">
                             <span class="font-semibold">{{ $entry->pallet_id }}</span>
-                            @if($entry->prepare_document_id)<div class="text-xs text-blue-700">PREP-{{ $entry->prepare_document_id }}</div>@endif
                             <div class="text-xs text-slate-600">{{ $entry->position?->rack?->warehouse?->whse_code ? $entry->position->rack->warehouse->whse_code.' / ' : '' }}{{ $entry->position?->position_code ?? 'Area Prepare' }}</div>
                         </td>
                         <td class="px-4 py-3">
@@ -132,6 +152,9 @@
                                 @if($entry->prepare_mode)
                                     <span class="rounded bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-900">Prepare {{ $entry->prepare_mode === 'FULL' ? 'Penuh' : 'Sebagian' }}</span>
                                     <button type="button" wire:click="finishPrepare(@js($entry->pallet_id))" wire:loading.attr="disabled" class="rounded border border-slate-300 px-2 py-1.5 text-xs font-semibold">Selesai Prepare</button>
+                                    <button type="button" wire:click="cancelPrepare(@js($entry->pallet_id))"
+                                        wire:confirm="Batalkan prepare untuk pallet ini?" wire:loading.attr="disabled"
+                                        class="rounded border border-red-200 px-2 py-1.5 text-xs font-semibold text-red-700">Batalkan Pallet</button>
                                 @else
                                     <button type="button" wire:click="queueFullPrepare(@js($entry->pallet_id))" wire:loading.attr="disabled" class="rounded bg-blue-700 px-2 py-1.5 text-xs font-semibold text-white">Prepare Penuh</button>
                                     <button type="button" wire:click="openPartialPrepare(@js($entry->pallet_id))" wire:loading.attr="disabled" class="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-900">Prepare Sebagian</button>
@@ -139,6 +162,7 @@
                             </div>
                         </td>
                     </tr>
+                    @endforeach
                 @empty
                     <tr><td colspan="5" class="px-4 py-8 text-center text-slate-600">Tidak ada pallet yang cocok.</td></tr>
                 @endforelse
