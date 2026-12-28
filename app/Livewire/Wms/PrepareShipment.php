@@ -3,6 +3,7 @@
 namespace App\Livewire\Wms;
 
 use App\Models\WmsPalletForm;
+use App\Models\WmsPrepareDocument;
 use App\Services\WmsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +28,13 @@ class PrepareShipment extends Component
 
     public array $partialBoxCounts = [];
 
+    public array $checkedGroups = [];
+
+    public string $doReference = '';
+
+    #[Locked]
+    public array $draft = [];
+
     public function updated(string $property): void
     {
         if (in_array($property, ['item', 'pallet', 'stage', 'sort'], true)) {
@@ -39,62 +47,125 @@ class PrepareShipment extends Component
         WmsPalletForm::findOrFail($palletId);
         $this->resetValidation();
         $this->partialPalletId = $palletId;
-        $this->partialBoxCounts = [];
+        $this->reset(['partialBoxCounts', 'checkedGroups']);
     }
 
     public function closePartialPrepare(): void
     {
-        $this->reset(['partialPalletId', 'partialBoxCounts']);
+        $this->reset(['partialPalletId', 'partialBoxCounts', 'checkedGroups']);
         $this->resetValidation();
     }
 
-    public function savePartialPrepare(WmsService $service): void
+    public function savePartialPrepare(): void
     {
-        $this->validate(['partialBoxCounts.*' => 'nullable|integer|min:0']);
-        if ($this->partialPalletId && $this->startPrepare($this->partialPalletId, 'PARTIAL', $service)) {
-            $this->closePartialPrepare();
-            $this->stage = 'preparing';
-            $this->resetPage();
+        $this->validate([
+            'checkedGroups' => 'required|array|min:1',
+            'checkedGroups.*' => 'integer|distinct',
+            'partialBoxCounts.*' => 'nullable|integer|min:0',
+        ]);
+        $pallet = WmsPalletForm::findOrFail($this->partialPalletId);
+        $this->queuePallet($pallet, 'PARTIAL', $this->choosePreparedBoxes($pallet));
+        $this->closePartialPrepare();
+    }
+
+    public function queueFullPrepare(string $palletId): void
+    {
+        $pallet = WmsPalletForm::findOrFail($palletId);
+        $this->queuePallet($pallet, 'FULL', $pallet->details()->where('qty', '>', 0)->pluck('id')->all());
+    }
+
+    private function queuePallet(WmsPalletForm $pallet, string $mode, array $boxIds): void
+    {
+        $this->ensureReady($pallet);
+        $this->draft[$pallet->pallet_id] = [
+            'mode' => $mode,
+            'box_ids' => $boxIds,
+            'items' => $this->describeBoxes($pallet->details()->whereKey($boxIds)->get()),
+        ];
+    }
+
+    public function removeDraftPallet(string $palletId): void
+    {
+        unset($this->draft[$palletId]);
+    }
+
+    private function describeBoxes($selected): array
+    {
+        return $selected->groupBy('part_no')->map(fn ($boxes, $code) => [
+            'item' => $code,
+            'boxes' => $boxes->count(),
+            'qty' => $boxes->sum('qty'),
+            'labels' => $boxes->pluck('label')->filter()->values()->all(),
+        ])->values()->all();
+    }
+
+    private function ensureReady(WmsPalletForm $pallet): void
+    {
+        if (! $pallet->position_id || $pallet->prepare_mode || $pallet->status === 'OUT' || $pallet->total_pallet_qty <= 0) {
+            throw ValidationException::withMessages(['draft' => "Pallet {$pallet->pallet_id} sudah tidak siap dipicking."]);
         }
     }
 
-    public function preparePallet(string $palletId, string $mode, WmsService $service): void
+    public function savePrepareDocument(WmsService $service): void
     {
-        abort_unless($mode === 'FULL', 422);
+        $this->validate(['draft' => 'required|array|min:1', 'doReference' => 'nullable|string|max:100']);
+        $document = DB::transaction(function () use ($service) {
+            $pallets = WmsPalletForm::whereKey(array_keys($this->draft))->orderBy('pallet_id')->lockForUpdate()->get()->keyBy('pallet_id');
+            $lines = [];
+            foreach ($this->draft as $id => $selection) {
+                $pallet = $pallets->get($id);
+                if (! $pallet) {
+                    throw ValidationException::withMessages(['draft' => "Pallet {$id} sudah tidak tersedia."]);
+                }
 
-        $this->startPrepare($palletId, $mode, $service);
-    }
+                $this->ensureReady($pallet);
+                $available = $pallet->details()->where('qty', '>', 0)->lockForUpdate()->get();
+                $selected = $available->whereIn('id', $selection['box_ids']);
+                $isFull = $selection['mode'] === 'FULL';
+                if ($selected->isEmpty() || $selected->count() !== count($selection['box_ids'])
+                    || $isFull !== ($selected->count() === $available->count())) {
+                    throw ValidationException::withMessages(['draft' => "Isi pallet {$id} berubah. Hapus dari checklist lalu pilih ulang."]);
+                }
 
-    private function startPrepare(string $palletId, string $mode, WmsService $service): bool
-    {
-        $prepared = DB::transaction(function () use ($palletId, $mode, $service) {
-            $pallet = WmsPalletForm::lockForUpdate()->findOrFail($palletId);
-            if (! $pallet->position_id || $pallet->prepare_mode || $pallet->status === 'OUT' || $pallet->total_pallet_qty <= 0) {
-                return false;
+                $lines[$id] = [
+                    'pallet' => $id,
+                    'mode' => $selection['mode'],
+                    'slot' => $pallet->position?->position_code,
+                    'items' => $this->describeBoxes($selected),
+                ];
             }
 
-            $pallet->prepared_box_ids = $mode === 'PARTIAL' ? $this->choosePreparedBoxes($pallet) : null;
-            $origin = $pallet->position_id;
-            $pallet->prepare_mode = $mode;
-            if ($mode === 'FULL') {
-                $pallet->position_id = null;
-                $pallet->assigned_at = null;
-            }
-            $pallet->save();
+            $reference = trim($this->doReference);
+            $document = WmsPrepareDocument::create([
+                'do_reference' => $reference === '' ? null : $reference,
+                'picking_lines' => array_values($lines),
+            ]);
 
-            if ($mode === 'FULL') {
-                $service->updatePositionStatus($origin);
-            }
-            $service->logTransaction($palletId, 'PREPARE', $origin, $mode === 'FULL' ? 'Prepare satu pallet' : 'Prepare sebagian pallet');
+            foreach ($pallets as $id => $pallet) {
+                $mode = $this->draft[$id]['mode'];
+                $origin = $pallet->position_id;
+                $pallet->prepare_mode = $mode;
+                $pallet->prepare_document_id = $document->id;
+                $pallet->prepared_box_ids = $mode === 'PARTIAL' ? $this->draft[$id]['box_ids'] : null;
+                if ($mode === 'FULL') {
+                    $pallet->position_id = null;
+                    $pallet->assigned_at = null;
+                }
+                $pallet->save();
 
-            return true;
+                if ($mode === 'FULL') {
+                    $service->updatePositionStatus($origin);
+                }
+                $service->logTransaction($id, 'PREPARE', $origin, 'Dokumen PREP-'.$document->id);
+            }
+
+            return $document;
         }, 3);
 
-        session()->flash($prepared ? 'success' : 'error', $prepared
-            ? 'Pallet masuk area Prepare.'
-            : 'Pilih pallet aktif yang sudah punya slot dan belum masuk Prepare.');
-
-        return $prepared;
+        $this->reset(['draft', 'doReference']);
+        $this->stage = 'preparing';
+        $this->resetPage();
+        session()->flash('success', "Dokumen PREP-{$document->id} berhasil disimpan.");
     }
 
     private function boxGroups(WmsPalletForm $pallet)
@@ -107,16 +178,12 @@ class PrepareShipment extends Component
     {
         $groups = $this->boxGroups($pallet);
         $selected = [];
-        foreach ($this->partialBoxCounts as $groupId => $count) {
-            $count = (int) $count;
-            if ($count === 0) {
-                continue;
-            }
-
+        foreach ($this->checkedGroups as $groupId) {
+            $count = (int) ($this->partialBoxCounts[$groupId] ?? 0);
             $boxes = $groups->get($groupId);
-            if (! $boxes || $count > $boxes->count()) {
+            if (! $boxes || $count < 1 || $count > $boxes->count()) {
                 throw ValidationException::withMessages([
-                    "partialBoxCounts.{$groupId}" => 'Jumlah melebihi box yang tersedia. Periksa kembali isi pallet.',
+                    "partialBoxCounts.{$groupId}" => 'Isi jumlah box antara 1 dan stok yang tersedia.',
                 ]);
             }
 
@@ -139,6 +206,7 @@ class PrepareShipment extends Component
             if ($pallet->prepare_mode) {
                 $pallet->prepare_mode = null;
                 $pallet->prepared_box_ids = null;
+                $pallet->prepare_document_id = null;
                 $pallet->save();
                 $service->logTransaction($palletId, 'FINISH_PREPARE', $pallet->position_id, 'Persiapan selesai');
             }
@@ -173,6 +241,10 @@ class PrepareShipment extends Component
         $partialPallet = $this->partialPalletId ? WmsPalletForm::find($this->partialPalletId) : null;
         $partialGroups = $partialPallet ? $this->boxGroups($partialPallet) : collect();
 
-        return view('livewire.wms.prepare-shipment', compact('pallets', 'partialPallet', 'partialGroups'));
+        $history = $this->stage === 'history' ? WmsPrepareDocument::withCount([
+            'pallets as active_pallets_count' => fn ($query) => $query->whereNotNull('prepare_mode')->where('total_pallet_qty', '>', 0)->where('status', '!=', 'OUT'),
+        ])->latest('id')->paginate(15, ['*'], 'historyPage') : null;
+
+        return view('livewire.wms.prepare-shipment', compact('pallets', 'partialPallet', 'partialGroups', 'history'));
     }
 }
