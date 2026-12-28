@@ -548,7 +548,6 @@
                         <select wire:model.live="filterSlot" class="py-2.5 px-4 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
                             <option value="ALL">Semua Pallet</option>
                             <option value="UNASSIGNED">Belum Assign Slot (Delivery)</option>
-                            <option value="PREPARE">Area Prepare</option>
                             <option value="ASSIGNED">Sudah Assign Slot</option>
                         </select>
                     </div>
@@ -673,19 +672,6 @@
                                     </span>
                                 </td>
                                 <td class="px-6 py-4">
-                                     @if($form->total_pallet_qty > 0 && $form->status !== 'OUT')
-                                         <div class="mb-2 flex flex-wrap justify-center gap-1.5">
-                                             @if($form->prepare_mode)
-                                                 <span class="rounded bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900">Prepare {{ $form->prepare_mode === 'FULL' ? 'Penuh' : 'Sebagian' }}</span>
-                                                 <button type="button" wire:click="finishPrepare(@js($form->pallet_id))" class="rounded border px-2 py-1 text-[10px] font-bold">Selesai Prepare</button>
-                                             @elseif($form->position_id)
-                                                 <button type="button" wire:click="preparePallet(@js($form->pallet_id), 'FULL')" wire:confirm="Pindahkan seluruh pallet ke area Prepare dan lepas slot asal?"
-                                                     class="rounded bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Prepare Penuh</button>
-                                                 <button type="button" wire:click="preparePallet(@js($form->pallet_id), 'PARTIAL')" wire:confirm="Siapkan sebagian isi pallet. Slot asal tetap dipakai untuk sisa barang."
-                                                     class="rounded bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-900">Prepare Sebagian</button>
-                                             @endif
-                                         </div>
-                                     @endif
                                      @if($form->position && $form->total_pallet_qty > 0 && $form->status !== 'OUT')
                                          <div class="flex flex-col items-start gap-1">
                                              <div class="flex items-center space-x-2">

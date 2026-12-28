@@ -1,0 +1,120 @@
+<div class="mx-auto max-w-7xl space-y-4 px-4 py-6 sm:px-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-bold text-slate-900">Prepare Pengiriman</h1>
+        <span class="text-sm font-medium text-slate-600">FIFO · Tanggal produksi terlama di atas</span>
+    </div>
+
+    @if(session('success') || session('error'))
+        <p role="status" class="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
+            {{ session('error') ?? session('success') }}
+        </p>
+    @endif
+
+    <div class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <label class="grid gap-1 text-sm font-medium">
+            Status
+            <select wire:model.live="stage" class="rounded-lg border-slate-300 text-sm">
+                <option value="ready">Siap Dipicking</option>
+                <option value="preparing">Area Prepare</option>
+            </select>
+        </label>
+        <label class="grid gap-1 text-sm font-medium">
+            Item Code
+            <input type="search" wire:model.live.debounce.350ms="item" placeholder="Cari item, termasuk isi pallet mixed" class="rounded-lg border-slate-300 text-sm">
+        </label>
+        <label class="grid gap-1 text-sm font-medium">
+            Pallet ID
+            <input type="search" wire:model.live.debounce.350ms="pallet" placeholder="Cari Pallet ID" class="rounded-lg border-slate-300 text-sm">
+        </label>
+        <label class="grid gap-1 text-sm font-medium">
+            Urutkan
+            <select wire:model.live="sort" class="rounded-lg border-slate-300 text-sm">
+                <option value="fifo">FIFO</option>
+                <option value="item">Per Item · FIFO</option>
+            </select>
+        </label>
+    </div>
+
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-700">
+                <tr>
+                    <th class="px-4 py-3">Tanggal FIFO</th>
+                    <th class="px-4 py-3">Pallet ID / Slot</th>
+                    <th class="px-4 py-3">Isi Pallet</th>
+                    <th class="px-4 py-3">Total Stok</th>
+                    <th class="px-4 py-3">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @forelse($pallets as $entry)
+                    <tr wire:key="prepare-{{ $entry->pallet_id }}">
+                        <td class="whitespace-nowrap px-4 py-3">{{ $entry->prod_date ?: $entry->created_at?->toDateString() }}</td>
+                        <td class="px-4 py-3">
+                            <span class="font-semibold">{{ $entry->pallet_id }}</span>
+                            <div class="text-xs text-slate-600">{{ $entry->position?->rack?->warehouse?->whse_code ? $entry->position->rack->warehouse->whse_code.' / ' : '' }}{{ $entry->position?->position_code ?? 'Area Prepare' }}</div>
+                        </td>
+                        <td class="px-4 py-3">
+                            @foreach($entry->details->where('qty', '>', 0)->groupBy('part_no') as $code => $boxes)
+                                <div class="text-xs">{{ $code }} · {{ $boxes->count() }} box · {{ number_format($boxes->sum('qty')) }} pcs</div>
+                                @if ($entry->prepare_mode === 'PARTIAL' && $entry->prepared_box_ids !== null)
+                                    @php($preparedBoxes = $boxes->whereIn('id', $entry->prepared_box_ids))
+                                    <div class="mb-2 text-xs text-slate-600">
+                                        <strong class="text-amber-900">{{ $preparedBoxes->count() }} box disiapkan</strong>
+                                        · {{ $boxes->count() - $preparedBoxes->count() }} box di slot asal
+                                        @if($preparedBoxes->isNotEmpty())
+                                            <div>Label Prepare: {{ $preparedBoxes->map(fn ($box) => $box->label ?: 'Tanpa label')->implode(', ') }}</div>
+                                        @endif
+                                    </div>
+                                @endif
+                            @endforeach
+                        </td>
+                        <td class="whitespace-nowrap px-4 py-3">{{ number_format($entry->total_pallet_qty) }} pcs</td>
+                        <td class="px-4 py-3">
+                            <div class="flex flex-wrap gap-2">
+                                @if($entry->prepare_mode)
+                                    <span class="rounded bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-900">Prepare {{ $entry->prepare_mode === 'FULL' ? 'Penuh' : 'Sebagian' }}</span>
+                                    <button type="button" wire:click="finishPrepare(@js($entry->pallet_id))" wire:loading.attr="disabled" class="rounded border border-slate-300 px-2 py-1.5 text-xs font-semibold">Selesai Prepare</button>
+                                @else
+                                    <button type="button" wire:click="preparePallet(@js($entry->pallet_id), 'FULL')" wire:confirm="Pindahkan seluruh pallet ke Prepare dan lepaskan slot asal?" wire:loading.attr="disabled" class="rounded bg-blue-700 px-2 py-1.5 text-xs font-semibold text-white">Prepare Penuh</button>
+                                    <button type="button" wire:click="openPartialPrepare(@js($entry->pallet_id))" wire:loading.attr="disabled" class="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-900">Prepare Sebagian</button>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5" class="px-4 py-8 text-center text-slate-600">Tidak ada pallet yang cocok.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    @if($partialPallet)
+        <div class="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="partial-prepare-title">
+            <form wire:submit="savePartialPrepare" class="max-h-[85vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
+                <div>
+                    <h2 id="partial-prepare-title" class="text-lg font-bold text-slate-900">Prepare Sebagian</h2>
+                    <p class="text-sm text-slate-600">{{ $partialPallet->pallet_id }} · Slot asal {{ $partialPallet->position?->position_code ?? '—' }}</p>
+                </div>
+                @foreach($partialGroups as $groupId => $boxes)
+                    <div wire:key="partial-boxes-{{ $groupId }}" class="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 rounded-lg border border-slate-200 p-3">
+                        <div>
+                            <label for="prepare-count-{{ $groupId }}" class="font-semibold">{{ $boxes->first()->part_no }}</label>
+                            <p class="text-xs text-slate-600">{{ $boxes->count() }} box tersedia · {{ max(0, $boxes->count() - (int) ($partialBoxCounts[$groupId] ?? 0)) }} tetap di slot</p>
+                        </div>
+                        <input id="prepare-count-{{ $groupId }}" type="number" min="0" max="{{ $boxes->count() }}" step="1"
+                            wire:model.blur="partialBoxCounts.{{ $groupId }}" placeholder="0 box" class="rounded-lg border-slate-300 text-sm">
+                        @error('partialBoxCounts.'.$groupId)<p class="col-span-2 text-xs text-red-700">{{ $message }}</p>@enderror
+                    </div>
+                @endforeach
+                @error('partialBoxCounts')<p role="alert" class="text-sm text-red-700">{{ $message }}</p>@enderror
+                @if(session('error'))<p role="alert" class="text-sm text-red-700">{{ session('error') }}</p>@endif
+                <div class="flex justify-end gap-2">
+                    <button type="button" wire:click="closePartialPrepare" class="rounded-lg border px-4 py-2 text-sm">Batal</button>
+                    <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Simpan Prepare</button>
+                </div>
+            </form>
+        </div>
+    @endif
+
+    {{ $pallets->links() }}
+</div>

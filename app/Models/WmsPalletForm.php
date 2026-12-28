@@ -27,6 +27,7 @@ class WmsPalletForm extends Model
     ];
 
     protected $casts = [
+        'prepared_box_ids' => 'array',
         'assigned_at' => 'datetime',
         'sap_sync_at' => 'datetime',
         'split_at' => 'datetime',
