@@ -29,6 +29,7 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         ]]);
 
         $this->createTestSchema();
+        (require database_path('migrations/2026_12_22_000004_add_prepare_mode_to_wms_pallet_forms.php'))->up();
     }
 
     private function createTestSchema(): void
@@ -77,6 +78,7 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
             $table->foreignId('rack_id');
             $table->string('position_code')->unique();
             $table->integer('level_no')->default(1);
+            $table->integer('slot_no')->default(1);
             $table->string('customer_code')->nullable();
             $table->string('last_item_code')->nullable();
             $table->string('status')->default('EMPTY');
@@ -296,6 +298,99 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $this->assertEquals('RESOLVED', $mixedPallet->status);
         $this->assertTrue($mixedPallet->is_split);
         $this->assertCount(2, $mixedPallet->split_into);
+    }
+
+    public function test_prepare_mixed_pallet_through_so_scan_and_reuses_the_released_slot(): void
+    {
+        Schema::create('spk_item_histories', function ($table) {
+            $table->id();
+            $table->string('spk_number');
+            $table->string('item_code');
+        });
+        Schema::create('so_datas', function ($table) {
+            $table->id();
+            $table->string('doc_num');
+            $table->string('item_code');
+            $table->integer('quantity');
+            $table->integer('packaging_quantity');
+        });
+        Schema::create('scanned_data', function ($table) {
+            $table->id();
+            foreach (['doc_num', 'item_code', 'spk_code', 'warehouse', 'label'] as $column) {
+                $table->string($column);
+            }
+            $table->integer('quantity');
+            $table->timestamps();
+        });
+        $this->actingAs(\App\Models\User::create(['name' => 'Store Test', 'email' => 'prepare@example.test']));
+        $warehouse = WmsWarehouse::create(['whse_code' => 'KRW', 'whse_name' => 'Karawang']);
+        $firstRack = WmsRack::create(['whse_id' => $warehouse->id, 'rack_code' => 'R1']);
+        $secondRack = WmsRack::create(['whse_id' => $warehouse->id, 'rack_code' => 'R2']);
+        $origin = WmsPosition::create(['rack_id' => $firstRack->id, 'level_no' => 1, 'slot_no' => 1, 'position_code' => 'R1-OCCUPIED', 'status' => 'PARTIAL', 'max_capacity' => 2]);
+        WmsPosition::create(['rack_id' => $firstRack->id, 'level_no' => 1, 'slot_no' => 2, 'position_code' => 'R1-EMPTY', 'status' => 'EMPTY']);
+        WmsPosition::create(['rack_id' => $secondRack->id, 'level_no' => 1, 'slot_no' => 1, 'position_code' => 'R2-EMPTY', 'status' => 'EMPTY']);
+
+        $pallet = WmsPalletForm::create([
+            'pallet_id' => 'PLT-PREPARE', 'part_no' => 'MIXED', 'position_id' => $origin->id,
+            'status' => 'STORED', 'total_pallet_qty' => 100, 'box_qty' => 2,
+        ]);
+
+        foreach (['ITEM-X', 'ITEM-Y'] as $index => $item) {
+            WmsPalletFormDetail::create([
+                'pallet_form_id' => $pallet->pallet_id, 'part_no' => $item,
+                'spk_no' => 'SPK-'.$item, 'label' => 'BOX-'.($index + 1), 'qty' => 50,
+            ]);
+            \Illuminate\Support\Facades\DB::table('spk_item_histories')->insert(['spk_number' => 'SPK-'.$item, 'item_code' => $item]);
+            \Illuminate\Support\Facades\DB::table('so_datas')->insert(['doc_num' => 'SO-PREPARE', 'item_code' => $item, 'quantity' => 100, 'packaging_quantity' => 50]);
+        }
+
+        $component = Livewire::test(PalletFormIndex::class)
+            ->call('openAssignModal', $pallet->pallet_id)
+            ->set('filterRackId', (string) $secondRack->id);
+        $this->assertSame(['R2-EMPTY'], $component->viewData('assignSlots')->pluck('position_code')->all());
+
+        $component->call('preparePallet', $pallet->pallet_id, 'PARTIAL');
+        $this->assertSame('PARTIAL', $pallet->fresh()->prepare_mode);
+        $this->assertEquals($origin->id, $pallet->fresh()->position_id);
+        $this->assertEquals(100, $pallet->fresh()->total_pallet_qty);
+        $this->assertSame(2, $pallet->details()->count());
+
+        $scan = fn (string $spk, string $label) => $this->postJson(route('so.scanBarcode'), [
+            'so_number' => 'SO-PREPARE', 'spk_code' => $spk,
+            'quantity' => 50, 'warehouse' => 'KRFG', 'label' => $label,
+        ]);
+
+        $scan('SPK-ITEM-X', 'BOX-1')->assertOk()->assertJson(['success' => true, 'scannedTotalQuantity' => 50]);
+        $scan('SPK-ITEM-X', 'BOX-1')->assertOk()->assertJson(['success' => false]);
+        $this->assertEquals(50, $pallet->fresh()->total_pallet_qty);
+        $this->assertEquals(1, $pallet->fresh()->box_qty);
+        $this->assertEquals($origin->id, $pallet->fresh()->position_id);
+        $this->assertSame(['ITEM-Y'], $pallet->details()->pluck('part_no')->all());
+
+        $component->call('finishPrepare', $pallet->pallet_id)
+            ->call('preparePallet', $pallet->pallet_id, 'FULL')
+            ->set('filterSlot', 'PREPARE')->assertSee('Prepare Penuh');
+        $this->assertNull($pallet->fresh()->position_id);
+        $this->assertSame('EMPTY', $origin->fresh()->status);
+        $this->assertEquals(50, $pallet->fresh()->total_pallet_qty);
+
+        $replacement = WmsPalletForm::create([
+            'pallet_id' => 'PLT-REPLACEMENT', 'part_no' => 'OTHER',
+            'status' => 'STORED', 'total_pallet_qty' => 30, 'box_qty' => 1,
+        ]);
+        Livewire::test(PalletFormIndex::class)
+            ->call('openAssignModal', $replacement->pallet_id)
+            ->set('assignPositionId', $origin->id)
+            ->call('saveAssignSlot')->assertHasNoErrors();
+        $this->assertEquals($origin->id, $replacement->fresh()->position_id);
+        $this->assertNotSame('EMPTY', $origin->fresh()->status);
+
+        $scan('SPK-ITEM-Y', 'BOX-2')->assertOk()->assertJson(['success' => true, 'scannedTotalQuantity' => 50]);
+        $this->assertEquals(0, $pallet->fresh()->total_pallet_qty);
+        $this->assertSame('OUT', $pallet->fresh()->status);
+        $this->assertEquals($origin->id, $replacement->fresh()->position_id);
+        $this->assertEquals(30, $replacement->fresh()->total_pallet_qty);
+        $this->assertDatabaseCount('scanned_data', 2);
     }
 
     public function test_pallet_form_index_detects_mixed_pallet_and_renders_warning(): void

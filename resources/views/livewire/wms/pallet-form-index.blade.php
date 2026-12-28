@@ -548,6 +548,7 @@
                         <select wire:model.live="filterSlot" class="py-2.5 px-4 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-blue-500 outline-none">
                             <option value="ALL">Semua Pallet</option>
                             <option value="UNASSIGNED">Belum Assign Slot (Delivery)</option>
+                            <option value="PREPARE">Area Prepare</option>
                             <option value="ASSIGNED">Sudah Assign Slot</option>
                         </select>
                     </div>
@@ -672,6 +673,19 @@
                                     </span>
                                 </td>
                                 <td class="px-6 py-4">
+                                     @if($form->total_pallet_qty > 0 && $form->status !== 'OUT')
+                                         <div class="mb-2 flex flex-wrap justify-center gap-1.5">
+                                             @if($form->prepare_mode)
+                                                 <span class="rounded bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900">Prepare {{ $form->prepare_mode === 'FULL' ? 'Penuh' : 'Sebagian' }}</span>
+                                                 <button type="button" wire:click="finishPrepare(@js($form->pallet_id))" class="rounded border px-2 py-1 text-[10px] font-bold">Selesai Prepare</button>
+                                             @elseif($form->position_id)
+                                                 <button type="button" wire:click="preparePallet(@js($form->pallet_id), 'FULL')" wire:confirm="Pindahkan seluruh pallet ke area Prepare dan lepas slot asal?"
+                                                     class="rounded bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Prepare Penuh</button>
+                                                 <button type="button" wire:click="preparePallet(@js($form->pallet_id), 'PARTIAL')" wire:confirm="Siapkan sebagian isi pallet. Slot asal tetap dipakai untuk sisa barang."
+                                                     class="rounded bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-900">Prepare Sebagian</button>
+                                             @endif
+                                         </div>
+                                     @endif
                                      @if($form->position && $form->total_pallet_qty > 0 && $form->status !== 'OUT')
                                          <div class="flex flex-col items-start gap-1">
                                              <div class="flex items-center space-x-2">
@@ -1111,7 +1125,7 @@
                                                 <div class="flex gap-2 items-center">
                                                     <select wire:model="splitItemActions.{{ $pNo }}.target_position_id" class="flex-1 p-2 bg-white border border-indigo-400 rounded-lg text-xs font-bold text-gray-900">
                                                         <option value="">Pilih Slot Rak...</option>
-                                                        @foreach($availablePositions as $pos)
+                                                        @foreach($assignSlots as $pos)
                                                             <option value="{{ $pos->id }}" @disabled($pos->status === 'FULL')>
                                                                 Rak {{ $pos->position_code }} [{{ $pos->rack?->warehouse?->whse_code ?? 'WMS' }}] ({{ $pos->status }})
                                                             </option>
@@ -1195,24 +1209,24 @@
                             </div>
                         @endif
 
-                        <!-- 2. Pilih Slot Rak di Gudang Tersebut -->
                         <div class="space-y-1.5">
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center justify-between">
-                                <span class="flex items-center gap-1.5">
-                                    <span>2. Pilih Slot Rak @if($modalWhse) ({{ $modalWhse->whse_code }}) @endif:</span>
-                                </span>
-                                <span class="text-[10px] text-gray-500 font-semibold">{{ $availablePositions->count() }} Slot Tersedia</span>
+                            <label for="assign-rack" class="block text-xs font-bold text-gray-700">2. Pilih Rak</label>
+                            <select id="assign-rack" wire:model.live="filterRackId" class="w-full rounded-xl border-gray-300 text-xs">
+                                <option value="">Semua Rak</option>
+                                @foreach ($assignRacks as $rack)
+                                    <option value="{{ $rack->id }}">{{ $rack->rack_code }}{{ $filterWarehouseId === '' ? ' — '.$rack->warehouse?->whse_code : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="assign-slot" class="flex justify-between text-xs font-bold text-gray-700">
+                                <span>3. Pilih Slot Kosong</span><span>{{ $assignSlots->count() }} slot kosong</span>
                             </label>
-                            <select wire:model="assignPositionId" class="w-full p-3 bg-white border-2 border-indigo-400 focus:border-indigo-600 rounded-xl text-xs font-bold focus:ring-2 focus:ring-indigo-100 outline-none shadow-xs text-gray-900">
-                                <option value="">TEMPORARY (Belum ada tempat / Unassigned)</option>
-                                @foreach ($availablePositions as $pos)
-                                    @php
-                                        $isFull = $pos->status === 'FULL';
-                                        $statusText = $pos->status === 'EMPTY' ? 'Kosong' : ($pos->status === 'PARTIAL' ? 'Partial' : 'FULL');
-                                    @endphp
-                                    <option value="{{ $pos->id }}" @disabled($isFull) class="{{ $isFull ? 'text-gray-400 bg-gray-50' : '' }}">
-                                        {{ $pos->position_code }} [{{ $pos->rack?->warehouse?->whse_code ?? 'WMS' }}] &bull; {{ $statusText }} &bull; (Cust: {{ $pos->customer_code ?: 'ALL' }})
-                                    </option>
+                            <select id="assign-slot" wire:key="assign-slot-{{ $filterWarehouseId }}-{{ $filterRackId }}" wire:model="assignPositionId"
+                                class="w-full rounded-xl border-indigo-400 text-xs font-bold">
+                                <option value="">TEMPORARY (Belum ada tempat)</option>
+                                @foreach ($assignSlots as $pos)
+                                    <option value="{{ $pos->id }}">{{ $pos->position_code }} [{{ $pos->rack?->warehouse?->whse_code }}]</option>
                                 @endforeach
                             </select>
                         </div>

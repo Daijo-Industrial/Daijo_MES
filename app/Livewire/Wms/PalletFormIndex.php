@@ -4,6 +4,7 @@ namespace App\Livewire\Wms;
 
 use App\Models\WmsPalletForm;
 use App\Models\WmsPosition;
+use App\Models\WmsRack;
 use App\Models\WmsWarehouse;
 use App\Services\WmsService;
 use Carbon\Carbon;
@@ -32,6 +33,8 @@ class PalletFormIndex extends Component
     public ?int $recommendedPositionId = null;
 
     public string $filterWarehouseId = '';
+
+    public string $filterRackId = '';
 
     public bool $showBoxDetails = false;
 
@@ -325,6 +328,7 @@ class PalletFormIndex extends Component
      */
     public function updatedFilterWarehouseId()
     {
+        $this->filterRackId = '';
         $this->recalculateRecommendation();
 
         if ($this->isMixedPallet) {
@@ -342,6 +346,56 @@ class PalletFormIndex extends Component
                 }
             }
         }
+    }
+
+    public function updatedFilterRackId(): void
+    {
+        $this->reset(['assignPositionId', 'selectedPositionId']);
+    }
+
+    public function preparePallet(string $palletId, string $mode, WmsService $service): void
+    {
+        abort_unless(in_array($mode, ['FULL', 'PARTIAL'], true), 422);
+
+        $prepared = DB::transaction(function () use ($palletId, $mode, $service) {
+            $pallet = WmsPalletForm::lockForUpdate()->findOrFail($palletId);
+            if (! $pallet->position_id || $pallet->prepare_mode || $pallet->status === 'OUT' || $pallet->total_pallet_qty <= 0) {
+                return false;
+            }
+
+            $origin = $pallet->position_id;
+            $pallet->prepare_mode = $mode;
+            if ($mode === 'FULL') {
+                $pallet->position_id = null;
+                $pallet->assigned_at = null;
+            }
+            $pallet->save();
+
+            if ($mode === 'FULL') {
+                $service->updatePositionStatus($origin);
+            }
+            $service->logTransaction($palletId, 'PREPARE', $origin, $mode === 'FULL' ? 'Prepare satu pallet' : 'Prepare sebagian pallet');
+
+            return true;
+        }, 3);
+
+        session()->flash($prepared ? 'success' : 'error', $prepared
+            ? 'Pallet masuk area Prepare.'
+            : 'Pilih pallet aktif yang sudah punya slot dan belum masuk Prepare.');
+    }
+
+    public function finishPrepare(string $palletId, WmsService $service): void
+    {
+        DB::transaction(function () use ($palletId, $service) {
+            $pallet = WmsPalletForm::lockForUpdate()->findOrFail($palletId);
+            if ($pallet->prepare_mode) {
+                $pallet->prepare_mode = null;
+                $pallet->save();
+                $service->logTransaction($palletId, 'FINISH_PREPARE', $pallet->position_id, 'Persiapan selesai');
+            }
+        }, 3);
+
+        session()->flash('success', 'Prepare selesai. Pallet tanpa slot tersedia untuk di-assign kembali.');
     }
 
     /**
@@ -393,6 +447,13 @@ class PalletFormIndex extends Component
      */
     public function applyRecommendation()
     {
+        if ($this->showAssignModal) {
+            $slots = $this->emptyAssignSlots();
+            if (! $slots->contains('id', $this->recommendedPositionId)) {
+                $this->recommendedPositionId = $slots->first()?->id;
+            }
+        }
+
         if ($this->recommendedPositionId) {
             $this->selectedPositionId = $this->recommendedPositionId;
             $this->assignPositionId = $this->recommendedPositionId;
@@ -405,6 +466,7 @@ class PalletFormIndex extends Component
      */
     public function openAssignModal($palletId, ?WmsService $wmsService = null)
     {
+        $this->filterRackId = '';
         $this->scanPalletId = $palletId;
         $this->scanPallet($wmsService);
 
@@ -453,6 +515,12 @@ class PalletFormIndex extends Component
 
             $oldPositionId = $pallet->position_id;
             $newPositionId = ! empty($targetPosId) ? (int) $targetPosId : null;
+
+            if ($this->showAssignModal && $newPositionId && $newPositionId !== (int) $oldPositionId && ! $this->emptyAssignSlots()->contains('id', $newPositionId)) {
+                session()->flash('error', 'Slot sudah terisi atau tidak sesuai filter. Pilih slot kosong lain.');
+
+                return;
+            }
 
             $pallet->update([
                 'position_id' => $newPositionId,
@@ -874,6 +942,16 @@ class PalletFormIndex extends Component
         ];
     }
 
+    private function emptyAssignSlots()
+    {
+        return WmsPosition::with(['rack.warehouse'])
+            ->where('status', 'EMPTY')
+            ->whereDoesntHave('palletForms', fn ($query) => $query->where('total_pallet_qty', '>', 0)->where('status', '!=', 'OUT'))
+            ->when($this->filterWarehouseId !== '', fn ($query) => $query->whereHas('rack', fn ($rack) => $rack->where('whse_id', $this->filterWarehouseId)))
+            ->when($this->filterRackId !== '', fn ($query) => $query->where('rack_id', $this->filterRackId))
+            ->orderBy('position_code')->get();
+    }
+
     public function render(WmsService $wmsService)
     {
         // Self-healing 1: Backfill assigned_at for any pallet with position_id but assigned_at IS NULL
@@ -921,7 +999,9 @@ class PalletFormIndex extends Component
                     ->orWhere('delivery_name', 'like', '%' . $this->search . '%');
             })
             ->when($this->filterSlot !== 'ALL', function ($query) {
-                if ($this->filterSlot === 'UNASSIGNED') {
+                if ($this->filterSlot === 'PREPARE') {
+                    $query->whereNotNull('prepare_mode')->where('total_pallet_qty', '>', 0)->where('status', '!=', 'OUT');
+                } elseif ($this->filterSlot === 'UNASSIGNED') {
                     $query->whereNull('position_id')
                         ->where('total_pallet_qty', '>', 0)
                         ->where('status', '!=', 'OUT');
@@ -950,7 +1030,17 @@ class PalletFormIndex extends Component
             ? WmsPosition::with(['rack.warehouse', 'customer'])->find($this->recommendedPositionId)
             : null;
 
+        $assignSlots = $this->showAssignModal ? $this->emptyAssignSlots() : collect();
+        $assignRacks = $this->showAssignModal ? WmsRack::with('warehouse')
+            ->when($this->filterWarehouseId !== '', fn ($query) => $query->where('whse_id', $this->filterWarehouseId))
+            ->orderBy('rack_code')->get() : collect();
+        if ($this->showAssignModal && ! $assignSlots->contains('id', $recommendedPosition?->id)) {
+            $recommendedPosition = $assignSlots->first();
+        }
+
         return view('livewire.wms.pallet-form-index', [
+            'assignSlots' => $assignSlots,
+            'assignRacks' => $assignRacks,
             'palletForms' => $palletForms,
             'availablePositions' => $availablePositions,
             'warehouses' => $warehouses,
