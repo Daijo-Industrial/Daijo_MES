@@ -32,6 +32,7 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $this->createTestSchema();
         (require database_path('migrations/2026_12_22_000004_add_prepare_mode_to_wms_pallet_forms.php'))->up();
         (require database_path('migrations/2026_12_22_000005_add_prepared_box_ids_to_wms_pallet_forms.php'))->up();
+        (require database_path('migrations/2026_12_22_000006_create_wms_prepare_documents_table.php'))->up();
     }
 
     private function createTestSchema(): void
@@ -366,13 +367,24 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
             ->assertSeeInOrder(['FIFO-OLDER', 'PLT-PREPARE'])
             ->set('item', 'ITEM-X')->assertSee('PLT-PREPARE')->assertDontSee('FIFO-OLDER')
             ->call('openPartialPrepare', $pallet->pallet_id)
+            ->call('savePartialPrepare')->assertHasErrors('checkedGroups')
+            ->set('checkedGroups', [(string) $preparedBox->id])
             ->set('partialBoxCounts', [$preparedBox->id => 2])
             ->call('savePartialPrepare')->assertHasErrors('partialBoxCounts.'.$preparedBox->id)
+            ->set('checkedGroups', [(string) $preparedBox->id, (string) $remainingBox->id])
             ->set('partialBoxCounts', [$preparedBox->id => 1, $remainingBox->id => 1])
             ->call('savePartialPrepare')->assertHasErrors('partialBoxCounts')
+            ->set('checkedGroups', [(string) $preparedBox->id])
             ->set('partialBoxCounts', [$preparedBox->id => 1])
             ->call('savePartialPrepare')->assertHasNoErrors()
+            ->call('queueFullPrepare', $older->pallet_id)->assertSee('Checklist Prepare');
+        $this->assertNull($pallet->fresh()->prepare_mode);
+        $this->assertEquals($olderSlot->id, $older->fresh()->position_id);
+        $component->call('savePrepareDocument')->assertHasNoErrors()
             ->assertSee('1 box disiapkan')->assertSee('1 box di slot asal')->assertSee('BOX-1');
+        $document = \App\Models\WmsPrepareDocument::sole();
+        $this->assertNull($document->do_reference);
+        $this->assertCount(2, $document->picking_lines);
         $this->assertSame([$preparedBox->id], $pallet->fresh()->prepared_box_ids);
         $this->assertSame('PARTIAL', $pallet->fresh()->prepare_mode);
         $this->assertEquals($origin->id, $pallet->fresh()->position_id);
@@ -393,7 +405,10 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $component->set('item', 'ITEM-Y')->call('$refresh')->assertSee('0 box disiapkan')->assertSee('1 box di slot asal');
 
         $component->call('finishPrepare', $pallet->pallet_id)
-            ->call('preparePallet', $pallet->pallet_id, 'FULL')
+            ->call('finishPrepare', $older->pallet_id)
+            ->set('stage', 'history')->assertSee('PREP-'.$document->id)->assertSee('BOX-1')->assertSee('Selesai')
+            ->set('stage', 'ready')->call('queueFullPrepare', $pallet->pallet_id)
+            ->set('doReference', 'DO-123')->call('savePrepareDocument')->assertHasNoErrors()
             ->set('item', 'ITEM-Y')->set('stage', 'preparing')->assertSee('Prepare Penuh');
         $this->assertNull($pallet->fresh()->position_id);
         $this->assertSame('EMPTY', $origin->fresh()->status);
