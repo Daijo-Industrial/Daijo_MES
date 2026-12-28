@@ -5,6 +5,7 @@ namespace App\Livewire\Wms;
 use App\Models\WmsPalletForm;
 use App\Models\WmsPrepareDocument;
 use App\Models\WmsPosition;
+use App\Models\WmsWarehouse;
 use App\Services\WmsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +16,8 @@ use Livewire\WithPagination;
 class PrepareShipment extends Component
 {
     use WithPagination;
+
+    public int $warehouseId = 0;
 
     public string $item = '';
 
@@ -36,6 +39,18 @@ class PrepareShipment extends Component
     #[Locked]
     public array $draft = [];
 
+    public function mount(): void
+    {
+        $this->warehouseId = (int) WmsWarehouse::orderBy('id')->value('id');
+    }
+
+    public function updatingWarehouseId(): void
+    {
+        $this->closePartialPrepare();
+        $this->resetPage();
+        $this->resetPage('historyPage');
+    }
+
     public function updated(string $property): void
     {
         if (in_array($property, ['item', 'pallet', 'stage', 'sort'], true)) {
@@ -45,7 +60,7 @@ class PrepareShipment extends Component
 
     public function openPartialPrepare(string $palletId): void
     {
-        WmsPalletForm::findOrFail($palletId);
+        $this->ensureReady(WmsPalletForm::findOrFail($palletId));
         $this->resetValidation();
         $this->partialPalletId = $palletId;
         $this->reset(['partialBoxCounts', 'checkedGroups']);
@@ -79,6 +94,7 @@ class PrepareShipment extends Component
     {
         $this->ensureReady($pallet);
         $this->draft[$pallet->pallet_id] = [
+            'warehouse_id' => $this->warehouseId,
             'mode' => $mode,
             'box_ids' => $boxIds,
             'items' => $this->describeBoxes($pallet->details()->whereKey($boxIds)->get()),
@@ -102,6 +118,11 @@ class PrepareShipment extends Component
 
     private function ensureReady(WmsPalletForm $pallet): void
     {
+        if ($pallet->position?->rack?->warehouse?->id !== $this->warehouseId
+            || ($this->draft && reset($this->draft)['warehouse_id'] !== $this->warehouseId)) {
+            throw ValidationException::withMessages(['draft' => 'Pallet dan checklist harus dari gudang yang sama. Kembali ke gudang checklist atau hapus isinya.']);
+        }
+
         if (! $pallet->position_id || $pallet->prepare_mode || $pallet->status === 'OUT' || $pallet->total_pallet_qty <= 0) {
             throw ValidationException::withMessages(['draft' => "Pallet {$pallet->pallet_id} sudah tidak siap dipicking."]);
         }
@@ -130,6 +151,8 @@ class PrepareShipment extends Component
 
                 $lines[$id] = [
                     'pallet' => $id,
+                    'warehouse_id' => $this->warehouseId,
+                    'warehouse_code' => $pallet->position->rack->warehouse->whse_code,
                     'mode' => $selection['mode'],
                     'slot' => $pallet->position?->position_code,
                     'slot_id' => $pallet->position_id,
@@ -314,12 +337,20 @@ class PrepareShipment extends Component
     {
         $item = trim($this->item);
         $pallet = trim($this->pallet);
+        $warehouses = WmsWarehouse::orderBy('whse_code')->get();
+        $documents = WmsPrepareDocument::query()
+            ->when($this->warehouseId,
+                fn ($query) => $query->where('picking_lines->[0]->warehouse_id', $this->warehouseId),
+                fn ($query) => $query->whereNull('picking_lines->[0]->warehouse_id'));
         $pallets = WmsPalletForm::with(['position.rack.warehouse', 'details', 'prepareDocument'])
             ->where('total_pallet_qty', '>', 0)
             ->where('status', '!=', 'OUT')
             ->when($this->stage === 'preparing',
-                fn ($query) => $query->whereNotNull('prepare_mode'),
-                fn ($query) => $query->whereNull('prepare_mode')->whereNotNull('position_id'))
+                fn ($query) => $query->whereNotNull('prepare_mode')->where(fn ($scope) => $scope
+                    ->whereIn('prepare_document_id', (clone $documents)->select('id'))
+                    ->when(! $this->warehouseId, fn ($legacy) => $legacy->orWhereNull('prepare_document_id'))),
+                fn ($query) => $query->whereNull('prepare_mode')->whereHas('position.rack.warehouse',
+                    fn ($warehouse) => $warehouse->whereKey($this->warehouseId)))
             ->when($pallet !== '', fn ($query) => $query->where('pallet_id', 'like', "%{$pallet}%"))
             ->when($item !== '', fn ($query) => $query->whereHas('details', fn ($detail) => $detail
                 ->where('qty', '>', 0)->where('part_no', 'like', "%{$item}%")))
@@ -337,10 +368,10 @@ class PrepareShipment extends Component
         $partialPallet = $this->partialPalletId ? WmsPalletForm::find($this->partialPalletId) : null;
         $partialGroups = $partialPallet ? $this->boxGroups($partialPallet) : collect();
 
-        $history = $this->stage === 'history' ? WmsPrepareDocument::withCount([
+        $history = $this->stage === 'history' ? $documents->withCount([
             'pallets as active_pallets_count' => fn ($query) => $query->whereNotNull('prepare_mode')->where('total_pallet_qty', '>', 0)->where('status', '!=', 'OUT'),
         ])->latest('id')->paginate(15, ['*'], 'historyPage') : null;
 
-        return view('livewire.wms.prepare-shipment', compact('pallets', 'partialPallet', 'partialGroups', 'history'));
+        return view('livewire.wms.prepare-shipment', compact('pallets', 'partialPallet', 'partialGroups', 'history', 'warehouses'));
     }
 }

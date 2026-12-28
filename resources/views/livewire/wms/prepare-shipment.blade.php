@@ -19,6 +19,15 @@
                 </button>
             @endforeach
         </nav>
+        <label class="grid gap-1 text-sm font-medium">
+            Gudang
+            <select wire:model.live="warehouseId" class="rounded-lg border-slate-300 text-sm">
+                @foreach($warehouses as $warehouse)
+                    <option value="{{ $warehouse->id }}">{{ $warehouse->whse_code }} — {{ $warehouse->whse_name }}</option>
+                @endforeach
+                <option value="0">Data lama · Gudang belum tercatat</option>
+            </select>
+        </label>
         @if(!$history)
         <label class="grid gap-1 text-sm font-medium">
             Item Code
@@ -41,7 +50,7 @@
     @error('draft')<p role="alert" class="text-sm text-red-700">{{ $message }}</p>@enderror
     @if($draft)
         <form wire:submit="savePrepareDocument" class="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
-            <h2 class="font-bold">Checklist Prepare · {{ count($draft) }} pallet</h2>
+            <h2 class="font-bold">Checklist Prepare · {{ $warehouses->firstWhere('id', reset($draft)['warehouse_id'])?->whse_code }} · {{ count($draft) }} pallet</h2>
             @foreach($draft as $id => $selection)
                 <div wire:key="draft-{{ $id }}" class="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm">
                     <div>
