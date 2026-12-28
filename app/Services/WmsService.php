@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\WmsPalletForm;
 use App\Models\WmsPalletFormDetail;
+use App\Models\WmsPalletLog;
 use App\Models\WmsPosition;
+use App\Models\WmsRack;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -177,6 +179,46 @@ class WmsService
         } else {
             $pos->update(['status' => 'PARTIAL']);
         }
+    }
+
+    public function deleteWarehouseRacks(int $warehouseId): array
+    {
+        return DB::transaction(function () use ($warehouseId) {
+            $racks = WmsRack::where('whse_id', $warehouseId)->orderBy('id')->lockForUpdate()->pluck('id');
+            if ($racks->isEmpty()) {
+                return [0, 0];
+            }
+
+            $positions = WmsPosition::withTrashed()
+                ->whereIntegerInRaw('rack_id', $racks->all())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('position_code', 'id');
+
+            $released = 0;
+            if ($positions->isNotEmpty()) {
+                $positionIds = $positions->keys()->all();
+                WmsPalletForm::withTrashed()->whereIntegerInRaw('position_id', $positionIds)
+                    ->lockForUpdate()
+                    ->chunkById(200, function ($pallets) use ($positions, &$released) {
+                        foreach ($pallets as $pallet) {
+                            $positionCode = $positions[$pallet->position_id];
+                            $pallet->update(['position_id' => null, 'assigned_at' => null]);
+                            if (! $pallet->trashed()) {
+                                $this->logTransaction($pallet->pallet_id, 'UNASSIGN_SLOT', null, "Hapus semua rak: dilepas dari slot {$positionCode}.");
+                                $released++;
+                            }
+                        }
+                    }, 'pallet_id');
+
+                WmsPalletLog::whereIntegerInRaw('position_id', $positionIds)->update(['position_id' => null]);
+                WmsPosition::withTrashed()->whereIntegerInRaw('id', $positionIds)->forceDelete();
+            }
+
+            WmsRack::where('whse_id', $warehouseId)->whereIntegerInRaw('id', $racks->all())->delete();
+
+            return [$racks->count(), $released];
+        }, 3);
     }
 
     /**
