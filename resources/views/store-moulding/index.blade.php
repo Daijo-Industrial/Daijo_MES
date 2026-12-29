@@ -1,61 +1,75 @@
 <x-app-layout>
+    @include('store-moulding.styles')
     @php
         $tabs = ['saldo' => 'Saldo Item', 'label' => 'Saldo Label', 'penerimaan' => 'Penerimaan', 'kartu-stok' => 'Kartu Stok'];
         $requested = request()->query('tab');
         $tab = is_string($requested) && isset($tabs[$requested]) ? $requested : ($pendingOnly ? 'penerimaan' : 'saldo');
     @endphp
-    <main class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
-        <header class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-slate-900 px-5 py-6 text-white sm:px-7">
+    <main class="mould-store mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+        <header class="ms-head flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Store Moulding</h1>
-                <p class="mt-1 text-sm text-slate-300">Penerimaan, kesiapan GRPO, dan pergerakan stok.</p>
+                <p class="mt-1 text-sm text-slate-300">Pantau saldo dan buka penerimaan untuk melengkapi GRPO.</p>
             </div>
             <nav aria-label="Aksi Store Moulding" class="flex flex-wrap gap-2 text-sm font-semibold">
-                <a href="{{ route('mwh.master-list.index') }}" class="rounded-lg border border-slate-600 px-4 py-2 hover:bg-slate-800">Master Item</a>
-                <a href="{{ route('store-moulding.create') }}" class="rounded-lg bg-white px-4 py-2 text-slate-900 hover:bg-slate-100">+ Terima Barang</a>
-                <a href="{{ route('store-moulding.outgoing') }}" class="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-500">Scan Bon Keluar</a>
+                <a href="{{ route('mwh.master-list.index') }}" class="ms-btn ms-light">Master Item</a>
+                <a href="{{ route('store-moulding.create') }}" class="ms-btn ms-primary">+ Terima Barang</a>
+                <a href="{{ route('store-moulding.outgoing') }}" class="ms-btn ms-blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M2 12h20"/></svg>Scan Bon Keluar</a>
             </nav>
         </header>
         @include('store-moulding.form-status')
-        <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <nav aria-label="Tampilan Store Moulding" class="flex flex-wrap gap-x-2 border-b border-slate-200 px-4">
-                @foreach($tabs as $key => $label)
-                    <a href="{{ route('store-moulding.index', ['tab' => $key, 'search' => $search !== '' ? $search : null, 'receipt_status' => $pendingOnly ? 'pending' : null]) }}"
-                        @if($tab === $key) aria-current="page" @endif
-                        @class(['border-b-2 px-3 py-3 text-sm font-semibold', 'border-blue-600 text-blue-700' => $tab === $key, 'border-transparent text-slate-600 hover:text-slate-900' => $tab !== $key])>{{ $label }}</a>
-                @endforeach
-            </nav>
-            @if($tab !== 'penerimaan')
-                <form class="flex flex-wrap items-center gap-2 p-4">
+        @php
+            $totals = ['saldo' => $balances->total(), 'label' => $stock->total(), 'penerimaan' => $receipts->total(), 'kartu-stok' => $moves->total()];
+            $units = ['saldo' => 'item / lokasi', 'label' => 'label', 'penerimaan' => 'dokumen', 'kartu-stok' => 'mutasi'];
+            $icons = [
+                'saldo' => 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5',
+                'label' => 'M3 3h9l10 10-9 9L3 12z M8 8h.1',
+                'penerimaan' => 'M4 14v6h16v-6 M12 3v12 M7 10l5 5 5-5',
+                'kartu-stok' => 'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4',
+            ];
+        @endphp
+        <nav aria-label="Tampilan Store Moulding" class="ms-tabs">
+            @foreach($tabs as $key => $label)
+                <a href="{{ route('store-moulding.index', ['tab' => $key, 'search' => $search !== '' ? $search : null, 'receipt_status' => $pendingOnly ? 'pending' : null]) }}"
+                   @if($tab === $key) aria-current="page" @endif>
+                    <span>{{ $key === 'penerimaan' && $pendingOnly ? 'GRPO Pending' : $label }}</span>
+                    <strong>{{ number_format($totals[$key], 0, ',', '.') }} <small class="text-xs font-normal">{{ $units[$key] }}</small></strong>
+                    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="{{ $icons[$key] }}"/></svg>
+                </a>
+            @endforeach
+        </nav>
+        <section class="ms-panel">
+            <div class="ms-tools">
+                <h2>{{ ['saldo' => 'Saldo per Item dan Lokasi', 'label' => 'Saldo per Label', 'penerimaan' => 'Riwayat Penerimaan', 'kartu-stok' => 'Kartu Stok'][$tab] }}</h2>
+                @if($tab !== 'penerimaan')
+                <form class="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="tab" value="{{ $tab }}">
                     @if($pendingOnly)<input type="hidden" name="receipt_status" value="pending">@endif
                     <input type="search" name="search" aria-label="Cari kode item" value="{{ $search }}" maxlength="100" placeholder="Cari kode item" class="rounded-lg border-slate-300 text-sm">
                     <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Cari</button>
                     @if($search !== '')<a class="px-2 py-2 text-sm font-semibold text-blue-700" href="{{ route('store-moulding.index', ['tab' => $tab]) }}">Reset</a>@endif
                 </form>
-            @endif
-        </div>
-
+                @else
+                <a class="text-sm font-semibold text-blue-700 underline"
+                    href="{{ route('store-moulding.index', array_filter(['tab' => 'penerimaan', 'search' => $search, 'receipt_status' => $pendingOnly ? null : 'pending'])) }}">
+                    {{ $pendingOnly ? 'Semua Penerimaan' : 'Lihat GRPO Pending' }}
+                </a>
+                @endif
+            </div>
+            <div class="ms-scroll">
         @if($tab === 'saldo')
-        <section class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <h2 class="mb-3 font-bold">Saldo per Item dan Lokasi</h2>
-            <table class="w-full text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-2.5">
+            <table class="ms-balance w-full text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-2.5">
                 <thead class="bg-slate-50 text-xs font-semibold text-slate-700"><tr><th>Item</th><th>Lokasi</th><th>Saldo Fisik</th><th>Siap Keluar</th><th>Menunggu GRPO</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($balances as $row)
-                        <tr><td>{{ $row->item_code }}</td><td>{{ $row->location }}</td><td>{{ $row->physical / 1000 }} {{ $row->uom }}</td><td class="font-semibold text-emerald-800">{{ $row->ready / 1000 }} {{ $row->uom }}</td><td class="font-semibold text-amber-800">{{ ($row->physical - $row->ready) / 1000 }} {{ $row->uom }}</td></tr>
+                        <tr><td><a class="text-blue-700 hover:underline" href="{{ route('store-moulding.index', ['tab' => 'label', 'search' => $row->item_code]) }}">{{ $row->item_code }}</a></td><td>{{ $row->location }}</td><td>{{ $row->physical / 1000 }} {{ $row->uom }}</td><td class="font-semibold text-emerald-800">{{ $row->ready / 1000 }} {{ $row->uom }}</td><td class="font-semibold text-amber-800">{{ ($row->physical - $row->ready) / 1000 }} {{ $row->uom }}</td></tr>
                     @empty
                         <tr><td colspan="5" class="text-slate-600">Tidak ada saldo yang cocok.</td></tr>
                     @endforelse
                 </tbody>
             </table>
-            {{ $balances->appends('tab', 'saldo')->links() }}
-        </section>
-        @endif
 
-        @if($tab === 'label')
-        <section class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <h2 class="mb-3 font-bold">Saldo per Label</h2>
+        @elseif($tab === 'label')
             <table class="w-full text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-2.5">
                 <thead class="bg-slate-50 text-xs font-semibold text-slate-700"><tr><th>Item</th><th>Label / Penerimaan</th><th>Lokasi</th><th>Saldo Fisik</th><th>Siap Keluar</th><th>GRPO</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
@@ -72,36 +86,24 @@
                     @endforelse
                 </tbody>
             </table>
-            {{ $stock->appends('tab', 'label')->links() }}
-        </section>
-        @endif
 
-        @if($tab === 'penerimaan')
-        <section class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 class="font-bold">Riwayat Penerimaan</h2>
-                <a class="text-sm font-semibold text-blue-700 underline"
-                    href="{{ route('store-moulding.index', array_filter(['tab' => 'penerimaan', 'search' => $search, 'receipt_status' => $pendingOnly ? null : 'pending'])) }}">
-                    {{ $pendingOnly ? 'Semua Penerimaan' : 'Lihat GRPO Pending' }}
-                </a>
-            </div>
+        @elseif($tab === 'penerimaan')
             <table class="w-full text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-2.5">
                 <thead class="bg-slate-50 text-xs font-semibold text-slate-700"><tr><th>Penerimaan</th><th>Tanggal</th><th>Surat Jalan</th><th>Supplier</th><th>Diterima Oleh</th><th>No. GRPO</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($receipts as $receipt)
-                        <tr><td><a class="text-blue-700 underline" href="{{ route('store-moulding.receipt', $receipt->id) }}">IN-{{ $receipt->id }}</a></td><td>{{ $receipt->arrival_date }}</td><td>{{ $receipt->delivery_note }}</td><td>{{ $receipt->supplier }}</td><td>{{ $receipt->received_by }}</td><td><span @class(['inline-flex rounded-full px-2.5 py-1 text-xs font-semibold', 'bg-slate-100 text-slate-700' => !$receipt->confirmed_at, 'bg-amber-100 text-amber-900' => $receipt->confirmed_at && blank($receipt->grpo_number), 'bg-emerald-100 text-emerald-800' => filled($receipt->grpo_number)])>{{ $receipt->confirmed_at ? ($receipt->grpo_number ?? 'Pending') : 'Draft' }}</span></td></tr>
+                        <tr><td><a class="text-blue-700 underline" href="{{ route('store-moulding.receipt', $receipt->id) }}">IN-{{ $receipt->id }}</a></td><td>{{ $receipt->arrival_date }}</td><td>{{ $receipt->delivery_note }}</td><td>{{ $receipt->supplier }}</td><td>{{ $receipt->received_by }}</td><td><span @class(['inline-flex rounded-full px-2.5 py-1 text-xs font-semibold', 'bg-slate-100 text-slate-700' => !$receipt->confirmed_at, 'bg-amber-100 text-amber-900' => $receipt->confirmed_at && blank($receipt->grpo_number), 'bg-emerald-100 text-emerald-800' => filled($receipt->grpo_number)])>{{ $receipt->confirmed_at ? ($receipt->grpo_number ?? 'Pending') : 'Draft' }}</span>
+                            @if(blank($receipt->grpo_number))
+                                <a class="ml-2 text-sm font-semibold text-blue-700" href="{{ route('store-moulding.receipt', $receipt->id) }}">{{ $receipt->confirmed_at ? 'Isi GRPO' : 'Buka draft' }} →</a>
+                            @endif
+                        </td></tr>
                     @empty
                         <tr><td colspan="6" class="text-slate-600">Belum ada penerimaan.</td></tr>
                     @endforelse
                 </tbody>
             </table>
-            {{ $receipts->appends('tab', 'penerimaan')->links() }}
-        </section>
-        @endif
 
-        @if($tab === 'kartu-stok')
-        <section class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <h2 class="mb-3 font-bold">Kartu Stok</h2>
+        @elseif($tab === 'kartu-stok')
             <table class="w-full text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-2.5">
                 <thead class="bg-slate-50 text-xs font-semibold text-slate-700"><tr><th>Waktu WIB</th><th>Dokumen</th><th>Item / Penerimaan</th><th>Qty / Saldo</th><th>Tujuan</th><th>Supplier / Penerima / Pengembali</th><th>Petugas</th><th>Aksi</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">
@@ -119,8 +121,10 @@
                     @endforelse
                 </tbody>
             </table>
-            {{ $moves->appends('tab', 'kartu-stok')->links() }}
-        </section>
+
         @endif
+            </div>
+            {{ ['saldo' => $balances, 'label' => $stock, 'penerimaan' => $receipts, 'kartu-stok' => $moves][$tab]->appends('tab', $tab)->links() }}
+        </section>
     </main>
 </x-app-layout>

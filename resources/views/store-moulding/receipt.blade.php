@@ -1,10 +1,10 @@
 <x-app-layout>
-    <main class="mx-auto max-w-6xl space-y-4 px-4 py-6">
-        <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900 px-5 py-5 text-white sm:px-7">
+    @include('store-moulding.styles')
+    <main class="mould-store mx-auto max-w-6xl space-y-4 px-4 py-6">
+        <header class="ms-head flex flex-wrap items-center justify-between gap-3">
             <div>
-                <a href="{{ route('store-moulding.index', ['tab' => 'penerimaan']) }}" class="text-sm font-semibold text-slate-300 hover:text-white">← Riwayat Penerimaan</a>
+                <a href="{{ route('store-moulding.index', ['tab' => 'penerimaan']) }}" class="ms-back">← Riwayat Penerimaan</a>
                 <h1 class="mt-2 text-2xl font-bold tracking-tight">Penerimaan IN-{{ $header->id }}</h1>
-                <p class="text-sm text-slate-300">{{ $header->delivery_note }} · {{ $header->supplier }} · {{ $header->arrival_date }} · {{ $header->received_by }}</p>
             </div>
             @if(!$header->confirmed_at)
                 <a href="{{ route('store-moulding.create', ['draft' => $header->id]) }}" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Lanjutkan Penerimaan</a>
@@ -13,16 +13,12 @@
             @endif
         </header>
         @include('store-moulding.form-status')
-        @if(auth()->user()?->isSuperuser())
-            <form method="POST" action="{{ route('store-moulding.destroy', $header->id) }}"
-                onsubmit="return confirm('Hapus permanen penerimaan ini beserta label, baris bon keluar, dan retur terkait?')"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-                @csrf
-                @method('DELETE')
-                <p class="text-sm text-red-900">Hapus penerimaan uji beserta label dan transaksi terkait.</p>
-                <button class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white">Hapus Penerimaan Uji</button>
-            </form>
-        @endif
+        <dl class="ms-panel ms-info">
+            <div><dt>Surat Jalan</dt><dd>{{ $header->delivery_note }}</dd></div>
+            <div><dt>Supplier</dt><dd>{{ $header->supplier }}</dd></div>
+            <div><dt>Tanggal Kedatangan</dt><dd>{{ $header->arrival_date }}</dd></div>
+            <div><dt>Diterima oleh</dt><dd>{{ $header->received_by }}</dd></div>
+        </dl>
         <section @class(['rounded-2xl border p-4 sm:p-5', 'border-amber-200 bg-amber-50' => $header->confirmed_at && blank($header->grpo_number), 'border-emerald-200 bg-emerald-50' => filled($header->grpo_number), 'border-slate-200 bg-white' => !$header->confirmed_at])>
             @if(!$header->confirmed_at)
                 <p class="font-semibold text-slate-700">Draft surat jalan · Menunggu konfirmasi fisik</p>
@@ -55,5 +51,15 @@
                 </tbody>
             </table>
         </section>
+        @if(auth()->user()?->isSuperuser())
+            <form method="POST" action="{{ route('store-moulding.destroy', $header->id) }}"
+                onsubmit="return confirm('Hapus permanen penerimaan ini beserta label, baris bon keluar, dan retur terkait?')"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                @csrf
+                @method('DELETE')
+                <p class="text-sm text-red-900">Hapus penerimaan uji beserta label dan transaksi terkait.</p>
+                <button class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white">Hapus Penerimaan Uji</button>
+            </form>
+        @endif
     </main>
 </x-app-layout>

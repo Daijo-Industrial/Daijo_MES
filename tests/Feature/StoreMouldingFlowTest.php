@@ -54,9 +54,11 @@ class StoreMouldingFlowTest extends TestCase
         $qr = 'SM-'.$package->label_id;
 
         $firstPrint = $this->get('/store-moulding/penerimaan/1/label')->assertOk()
+            ->assertSee('size: 30mm 20mm')->assertSee('Cetak Label 30 × 20 mm')
             ->assertSee('Qty Awal 20 PCS')->assertSee('data:image/svg+xml;base64,')->getContent();
         $this->getJson('/store-moulding/lookup?label='.$qr)->assertOk()->assertJsonPath('grpo_number', null);
-        $this->get('/store-moulding?tab=penerimaan')->assertOk()->assertSee('Pending');
+        $this->get('/store-moulding?tab=penerimaan')->assertOk()->assertSee('Pending')->assertSee('Isi GRPO');
+        $this->get('/store-moulding')->assertOk()->assertSee('Saldo per Item dan Lokasi')->assertSee($package->item_code);
         $this->get('/store-moulding?tab=label')->assertOk()->assertSee($package->label_id);
         $this->get('/store-moulding/bon-keluar')->assertOk();
 
