@@ -121,4 +121,34 @@ class StoreMouldingFlowTest extends TestCase
         $this->assertDatabaseCount('store_moulding_documents', 0);
         $this->assertDatabaseCount('store_moulding_movements', 0);
     }
+
+    public function test_per_unit_receipt_prints_only_the_80_accepted_units(): void
+    {
+        MasterListMaterial::create(['item_code' => 'PIN']);
+        $receipt = [
+            'request_key' => (string) Str::uuid(),
+            'supplier' => 'Supplier', 'delivery_note' => 'SJ-80', 'arrival_date' => '2026-12-29',
+            'packages' => [[
+                'item_code' => 'PIN', 'uom' => 'KG', 'po_number' => 'PO-1', 'location' => 'A12',
+                'label_mode' => 'unit', 'document_qty' => 100, 'received_qty' => 80,
+                'discrepancy' => 'Rusak 20',
+            ]],
+        ];
+
+        $this->post('/store-moulding/penerimaan', $receipt + ['action' => 'draft'])->assertRedirect();
+        $this->assertDatabaseCount('store_moulding_packages', 1);
+        $this->post('/store-moulding/penerimaan', $receipt + ['action' => 'confirm'])->assertRedirect();
+        $this->post('/store-moulding/penerimaan', $receipt + ['action' => 'confirm'])->assertRedirect();
+
+        $packages = DB::table('store_moulding_packages')->get();
+        $this->assertCount(81, $packages);
+        $this->assertCount(80, $packages->where('balance_qty', 1000)->pluck('label_id')->unique());
+        $this->assertSame(100000, $packages->sum('document_qty'));
+        $this->assertSame(80000, $packages->sum('received_qty'));
+        $this->assertDatabaseHas('store_moulding_packages', [
+            'document_qty' => 20000, 'balance_qty' => 0, 'discrepancy' => 'Rusak 20',
+        ]);
+        $print = $this->get('/store-moulding/penerimaan/1/label')->assertOk()->getContent();
+        $this->assertSame(80, substr_count($print, 'alt="QR Store Moulding"'));
+    }
 }

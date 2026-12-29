@@ -132,6 +132,7 @@ class StoreMouldingController extends Controller
 
                 $items = MasterListMaterial::query()->whereIn('item_code', array_column($data['packages'], 'item_code'))
                     ->get()->keyBy(fn (MasterListMaterial $item) => strtoupper($item->item_code));
+                $unitLabels = 0;
                 foreach ($data['packages'] as $index => $line) {
                     $item = $items->get(strtoupper($line['item_code']));
                     $document = self::units($line['document_qty']);
@@ -143,15 +144,24 @@ class StoreMouldingController extends Controller
                     if (blank($uom)) {
                         throw ValidationException::withMessages(["packages.{$index}.uom" => 'Isi satuan barang pada form penerimaan.']);
                     }
-                    if ($document < 1 || $received > $document || ($line['label_mode'] === 'unit' && ($document !== 1000 || ! in_array($received, [0, 1000], true)))) {
-                        throw ValidationException::withMessages(["packages.{$index}.received_qty" => 'Qty diterima harus dalam batas surat jalan. Mode per unit memakai 1 unit per label.']);
+                    if ($document < 1 || $received > $document) {
+                        throw ValidationException::withMessages(["packages.{$index}.received_qty" => 'Qty diterima harus dalam batas surat jalan.']);
+                    }
+                    $perUnit = $line['label_mode'] === 'unit';
+                    if ($perUnit && ($document % 1000 !== 0 || $received % 1000 !== 0)) {
+                        throw ValidationException::withMessages(["packages.{$index}.received_qty" => 'Qty surat jalan dan qty diterima harus bilangan bulat untuk label per unit.']);
+                    }
+                    if ($perUnit) {
+                        $unitLabels += intdiv($received, 1000);
+                        if ($unitLabels > 1000) {
+                            throw ValidationException::withMessages(["packages.{$index}.received_qty" => 'Maksimal 1.000 label per unit dalam satu penerimaan.']);
+                        }
                     }
                     if ($confirm && $document !== $received && ! filled($line['discrepancy'] ?? null)) {
                         throw ValidationException::withMessages(["packages.{$index}.discrepancy" => 'Isi alasan untuk barang kurang atau ditolak.']);
                     }
-                    DB::table('store_moulding_packages')->insert([
+                    $package = [
                         'receipt_id' => $id,
-                        'label_id' => (string) Str::uuid(),
                         'item_code' => $item->item_code,
                         'item_name' => $item->item_description,
                         'uom' => $uom,
@@ -165,7 +175,34 @@ class StoreMouldingController extends Controller
                         'discrepancy' => $line['discrepancy'] ?? null,
                         'created_at' => now(),
                         'updated_at' => now(),
-                    ]);
+                    ];
+
+                    if (! $confirm || ! $perUnit) {
+                        DB::table('store_moulding_packages')->insert($package + ['label_id' => (string) Str::uuid()]);
+                        continue;
+                    }
+
+                    $labels = [];
+                    for ($unit = 0; $unit < intdiv($received, 1000); $unit++) {
+                        $labels[] = array_replace($package, [
+                            'label_id' => (string) Str::uuid(),
+                            'document_qty' => 1000,
+                            'received_qty' => 1000,
+                            'balance_qty' => 1000,
+                            'discrepancy' => null,
+                        ]);
+                    }
+                    if ($document > $received) {
+                        $labels[] = array_replace($package, [
+                            'label_id' => (string) Str::uuid(),
+                            'document_qty' => $document - $received,
+                            'received_qty' => 0,
+                            'balance_qty' => 0,
+                        ]);
+                    }
+                    foreach (array_chunk($labels, 50) as $batch) {
+                        DB::table('store_moulding_packages')->insert($batch);
+                    }
                 }
 
                 return $id;

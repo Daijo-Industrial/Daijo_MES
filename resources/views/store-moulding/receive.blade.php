@@ -29,11 +29,11 @@
                 <label class="grid gap-1 text-sm">Supplier<input name="supplier" value="{{ old('supplier', $draft?->supplier) }}" required maxlength="120" class="rounded-lg border-slate-300"></label>
                 <label class="grid gap-1 text-sm">Tanggal Kedatangan<input type="date" name="arrival_date" value="{{ old('arrival_date', $draft?->arrival_date ?? now('Asia/Jakarta')->toDateString()) }}" required class="rounded-lg border-slate-300"></label>
             </div>
-            <p class="text-sm text-slate-600"><strong>Rincian barang</strong> · Satu baris untuk satu label. Gunakan per kemasan untuk beberapa unit dalam satu box.</p>
+            <p class="text-sm text-slate-600"><strong>Rincian barang</strong> · Per unit membuat satu QR untuk setiap unit layak terima. Per kemasan membuat satu QR untuk seluruh isi kemasan.</p>
             <template x-for="(row, index) in rows">
                 <section class="ms-line space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                     <div class="flex justify-between gap-4">
-                        <h2 class="font-semibold" x-text="'Label ' + (index + 1)"></h2>
+                        <h2 class="font-semibold" x-text="'Barang ' + (index + 1)"></h2>
                         <button type="button" x-show="rows.length > 1" @click="rows.splice(index, 1)" class="text-sm font-semibold text-red-700">Hapus baris</button>
                     </div>
                     <div class="ms-fields">
@@ -54,7 +54,7 @@
                         </div>
                         <label class="grid gap-1 text-sm">No. PO SAP<input :name="'packages['+index+'][po_number]'" x-model="row.po_number" required maxlength="80" class="rounded-lg border-slate-300"></label>
                         <label class="grid gap-1 text-sm">Lokasi Simpan<input :name="'packages['+index+'][location]'" x-model="row.location" required maxlength="80" class="rounded-lg border-slate-300"></label>
-                        <label class="grid gap-1 text-sm">Jenis Label<select :name="'packages['+index+'][label_mode]'" x-model="row.label_mode" class="rounded-lg border-slate-300"><option value="package">Per kemasan</option><option value="unit">Per unit</option></select><small x-show="row.label_mode === 'unit'">1 unit per label</small></label>
+                        <label class="grid gap-1 text-sm">Jenis Label<select :name="'packages['+index+'][label_mode]'" x-model="row.label_mode" class="rounded-lg border-slate-300"><option value="package">Per kemasan</option><option value="unit">Per unit</option></select><small x-show="row.label_mode === 'unit'">Jumlah bulat, maksimal 1.000 label per penerimaan</small></label>
                         <label class="grid gap-1 text-sm">Satuan (UoM)
                             <input :name="'packages['+index+'][uom]'" x-model="row.uom" maxlength="50" placeholder="Pilih item atau isi manual" class="rounded-lg border-slate-300">
                         </label>
