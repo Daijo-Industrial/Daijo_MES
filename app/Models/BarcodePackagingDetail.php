@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\PackagingUsageService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class BarcodePackagingDetail extends Model
@@ -17,6 +19,14 @@ class BarcodePackagingDetail extends Model
         'position',
         'scantime',
     ];
+
+    public function scopeAfterPackagingCutoff(Builder $query): Builder
+    {
+        $usage = app(PackagingUsageService::class);
+        $usage->applyCutoff($query->getQuery(), $this->getTable(), $usage->cutoffDate());
+
+        return $query;
+    }
 
     public function masterBarcode()
     {

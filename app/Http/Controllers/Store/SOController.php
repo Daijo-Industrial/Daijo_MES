@@ -257,6 +257,18 @@ class SOController extends Controller
         $packagingWhse = $request->input('packaging_warehouse');
         $newScans = [];
 
+        if (! empty($packagingName)) {
+            $usage = app(\App\Services\PackagingUsageService::class);
+            foreach ($labels as $label) {
+                if (! $usage->allowsLabel($packagingName, (string) ($packagingLabel ?? $label))) {
+                    $message = 'Label kemasan di luar cutoff.';
+                    return $request->ajax() || $request->wantsJson()
+                        ? response()->json(['success' => false, 'message' => $message])
+                        : redirect()->back()->withErrors(['error' => $message]);
+                }
+            }
+        }
+
         // Cek duplikat HANYA untuk Step 1 (scan produk) via single WHERE IN query
         if (empty($packagingName)) {
             $existingDuplicate = ScannedData::where('spk_code', $spk_code)

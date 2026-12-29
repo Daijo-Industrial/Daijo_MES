@@ -37,6 +37,8 @@ class WmsPalletDeletionTest extends TestCase
         ]]);
 
         $this->createTestSchema();
+        config(['cache.default' => 'array']);
+        (require database_path('migrations/2026_12_22_000007_create_operational_cutoffs_table.php'))->up();
 
         $this->adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
 

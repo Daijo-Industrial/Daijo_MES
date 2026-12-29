@@ -46,3 +46,13 @@ Dual view modes in `/wms/mapping`: `🗺️ Denah 2D (GUB / GUA / J06)` (interac
 - Level selector pills (`Level 1 (Bawah)`, `Level 2`, `Level 3`, `Semua Level`) filter visual slots.
 - `WmsService::getShortestPathPickLocations($partNo, $neededQty)` orders pick locations ascending by distance score so pickers start closest to the exit.
 
+
+## Finished Goods pallet history cutoff
+
+The cutoff at `/wms/pallet-form/history` is stored in `operational_cutoffs`
+under `warehouse_finished_goods`. Applying it saves the date and releases older
+pallets from their slots in one transaction. Clearing the cutoff restores their
+visibility in History. Slot assignment remains a separate action.
+
+The first migration for this table copies both legacy cutoff dates from the
+configured cache when available. Run it before clearing the legacy cache.

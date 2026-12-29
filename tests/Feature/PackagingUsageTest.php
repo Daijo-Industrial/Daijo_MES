@@ -49,6 +49,7 @@ class PackagingUsageTest extends TestCase
 
     public function test_packaging_dashboard_counts_completed_customer_cycles_per_box(): void
     {
+        (require database_path('migrations/2026_12_22_000007_create_operational_cutoffs_table.php'))->up();
         StoreBoxData::create(['part_no' => 'BOX-A', 'part_name' => 'Box A', 'usage_limit' => 1]);
         StoreBoxData::create(['part_no' => 'BOX-B', 'part_name' => 'Box B']);
 
@@ -89,6 +90,11 @@ class PackagingUsageTest extends TestCase
 
     public function test_cutoff_filters_balance_and_history_by_label_generation_date(): void
     {
+        \Illuminate\Support\Facades\Cache::forever('packaging_summary_cutoff_date', '2026-12-17');
+        \Illuminate\Support\Facades\Cache::forever('wms_pallet_history_cutoff_date', '2026-12-16');
+        (require database_path('migrations/2026_12_22_000007_create_operational_cutoffs_table.php'))->up();
+        $this->assertDatabaseHas('operational_cutoffs', ['feature' => 'store_packaging', 'cutoff_date' => '2026-12-17']);
+        $this->assertDatabaseHas('operational_cutoffs', ['feature' => 'warehouse_finished_goods', 'cutoff_date' => '2026-12-16']);
         (require database_path('migrations/2026_04_02_075100_create_store_box_details_table.php'))->up();
         StoreBoxData::create(['part_no' => 'BOX-A', 'usage_limit' => 1]);
         foreach ([1 => '2026-12-17 23:59:59', 2 => '2026-12-18 00:00:00', 3 => '2026-12-19 09:00:00'] as $label => $createdAt) {
@@ -108,6 +114,7 @@ class PackagingUsageTest extends TestCase
             ->setUserResolver(fn () => $user);
 
         $controller->updateSummaryCutoff($request(['cutoff_date' => '2026-12-18']));
+        \Illuminate\Support\Facades\Cache::flush();
         $data = $controller->summaryDashboard($service)->getData();
         $this->assertSame('2026-12-18', $data['cutoffDate']);
         $this->assertSame(1, $data['kpi']['total_types']);
@@ -121,9 +128,23 @@ class PackagingUsageTest extends TestCase
         $oldHistory = Request::create('/api/barcode/label-history', 'GET', ['partNo' => 'BOX-A', 'label' => '1']);
         $this->assertSame([], $controller->getLabelHistory($oldHistory, $service)->getData(true));
 
+        $this->assertFalse($service->allowsLabel('BOX-A', '1'));
+        $this->assertFalse($service->allowsLabel('BOX-A', '4'));
+        $this->assertTrue($service->allowsLabel('BOX-A', '2'));
+        $generatedHistory = app(\App\Livewire\BarcodeHistory::class)->getRecordsProperty();
+        $this->assertEqualsCanonicalizing([2, 3], $generatedHistory->pluck('label')->all());
+        $this->assertCount(2, $controller->indexBarcode(Request::create('/indexbarcode'))->getData()['recentLabels']);
+        $oldId = DB::table('store_box_details')->where('label', 1)->value('id');
+        $controller->reprintBarcode(Request::create('/barcode/reprint', 'POST', ['ids' => [$oldId]]));
+        $this->assertSame('Label yang dipilih tidak tersedia untuk cetak ulang.', session('error'));
+        $this->assertSame(3, \App\Models\BarcodePackagingMaster::withVisibleDetails()->count());
+
         $controller->updateSummaryCutoff($request(['cutoff_date' => null]));
+        $this->assertDatabaseMissing('operational_cutoffs', ['feature' => 'store_packaging']);
+        $this->assertDatabaseHas('operational_cutoffs', ['feature' => 'warehouse_finished_goods', 'cutoff_date' => '2026-12-16']);
         $this->assertSame(4, $controller->summaryDashboard($service)->getData()['kpi']['total_physical']);
         $this->assertCount(2, $controller->getLabelHistory($oldHistory, $service)->getData(true));
+        $this->assertTrue($service->allowsLabel('BOX-A', '1'));
     }
 
     public function test_master_box_validates_persists_and_clears_the_usage_limit(): void

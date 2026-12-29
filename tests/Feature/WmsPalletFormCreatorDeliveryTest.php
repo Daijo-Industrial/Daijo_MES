@@ -45,6 +45,8 @@ class WmsPalletFormCreatorDeliveryTest extends TestCase
 
         // 2. Manually build the minimum schema required for this test (Avoid running full migrations with MySQL-specific syntax)
         $this->createTestSchema();
+        config(['cache.default' => 'array']);
+        (require database_path('migrations/2026_12_22_000007_create_operational_cutoffs_table.php'))->up();
 
         // 3. Setup role & user
         $this->adminRole = Role::firstOrCreate(['name' => 'ADMIN']);

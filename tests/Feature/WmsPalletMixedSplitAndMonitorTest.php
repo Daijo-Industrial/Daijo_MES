@@ -30,9 +30,26 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         ]]);
 
         $this->createTestSchema();
+        config(['cache.default' => 'array']);
+        (require database_path('migrations/2026_12_22_000007_create_operational_cutoffs_table.php'))->up();
         (require database_path('migrations/2026_12_22_000004_add_prepare_mode_to_wms_pallet_forms.php'))->up();
         (require database_path('migrations/2026_12_22_000005_add_prepared_box_ids_to_wms_pallet_forms.php'))->up();
         (require database_path('migrations/2026_12_22_000006_create_wms_prepare_documents_table.php'))->up();
+    }
+
+    public function test_finished_goods_cutoff_persists_after_cache_clear(): void
+    {
+        $component = Livewire::test(PalletFormIndex::class)
+            ->set('cutoffDate', '2026-12-18')->call('applyCutoff')->assertHasNoErrors();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $this->assertDatabaseHas('operational_cutoffs', [
+            'feature' => 'warehouse_finished_goods',
+            'cutoff_date' => '2026-12-18',
+        ]);
+        Livewire::test(PalletFormIndex::class)->assertSet('activeCutoffDate', '2026-12-18');
+        $component->call('resetCutoff')->assertSet('activeCutoffDate', null);
+        $this->assertDatabaseMissing('operational_cutoffs', ['feature' => 'warehouse_finished_goods']);
     }
 
     private function createTestSchema(): void
