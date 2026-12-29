@@ -52,7 +52,7 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $this->assertDatabaseMissing('operational_cutoffs', ['feature' => 'warehouse_finished_goods']);
     }
 
-    public function test_thermal_reprint_shows_slot_barcodes_and_all_box_pages(): void
+    public function test_thermal_reprint_fits_one_label_even_with_many_boxes(): void
     {
         $warehouse = WmsWarehouse::create(['whse_code' => 'FG', 'whse_name' => 'Gudang Finished Goods']);
         $rack = WmsRack::create(['whse_id' => $warehouse->id, 'rack_code' => 'FG1']);
@@ -73,9 +73,10 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $view = $action($pallet->pallet_id)->render();
         $this->assertStringContainsString('size: 100mm 150mm', $view);
         $this->assertStringContainsString('FG-L01-S01', $view);
-        $this->assertStringContainsString('THERMAL-BOX-13', $view);
-        $this->assertSame(2, substr_count($view, 'class="page-wrapper"'));
-        $this->assertSame(4, substr_count($view, 'data:image/svg+xml;base64,'));
+        $this->assertStringContainsString('26 PCS · 13 BOX', $view);
+        $this->assertStringNotContainsString('THERMAL-BOX-13', $view);
+        $this->assertSame(1, substr_count($view, 'class="page-wrapper"'));
+        $this->assertSame(2, substr_count($view, 'data:image/svg+xml;base64,'));
     }
 
     private function createTestSchema(): void

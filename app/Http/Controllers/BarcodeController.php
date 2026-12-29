@@ -767,11 +767,15 @@ class BarcodeController extends Controller
     }
 
     // function untuk add customer barcode store in and out
-    public function addCustomer()
+    public function addCustomer(Request $request)
     {
-        $customers = Customer::latest()->get();
+        $filters = $request->validate(['search' => 'nullable|string|max:255']);
+        $search = trim($filters['search'] ?? '');
+        $customers = Customer::query()
+            ->when($search !== '', fn ($rows) => $rows->where('name', 'like', '%'.$search.'%'))
+            ->orderBy('name')->orderBy('id')->paginate(25)->withQueryString();
 
-        return view('barcodeinandout.customeradd', compact('customers'));
+        return view('barcodeinandout.customeradd', compact('customers', 'search'));
     }
 
     // function untuk store customer barcode store in and out
@@ -936,6 +940,53 @@ class BarcodeController extends Controller
             'overLimitCount' => $latestPositions->where('usage_status', 'over')->count(),
             'atLimitCount' => $latestPositions->where('usage_status', 'at_limit')->count(),
         ]);
+    }
+
+    public function dailyTransactions(Request $request, PackagingUsageService $usageService)
+    {
+        $filters = $request->validate([
+            'date' => 'nullable|date_format:Y-m-d',
+            'part_no' => 'nullable|string|max:255',
+            'type' => 'nullable|in:in,out',
+            'location' => 'nullable|in:jakarta,karawang',
+        ]);
+
+        $date = $filters['date'] ?? now('Asia/Jakarta')->toDateString();
+        $start = Carbon::createFromFormat('!Y-m-d', $date, 'Asia/Jakarta');
+        $end = $start->copy()->addDay();
+        $cutoffDate = $usageService->cutoffDate();
+        $direction = 'LOWER(TRIM(document.tipeBarcode))';
+
+        // Manual scans store WIB. SO-linked packaging scans store app time.
+        $query = $usageService->applyCutoff(DB::table('barcode_packaging_details as movement'), 'movement', $cutoffDate)
+            ->join('barcode_packaging_master as document', 'document.id', '=', 'movement.masterId')
+            ->where('movement.label', '!=', 'ADJUST')
+            ->whereIn(DB::raw($direction), ['in', 'out'])
+            ->where(function ($day) use ($start, $end) {
+                $day->where(fn ($manual) => $manual
+                    ->where(fn ($source) => $source->whereNull('document.so_number')->orWhere('document.so_number', ''))
+                    ->where('movement.scantime', '>=', $start->toDateTimeString())
+                    ->where('movement.scantime', '<', $end->toDateTimeString()))
+                    ->orWhere(fn ($so) => $so->whereNotNull('document.so_number')->where('document.so_number', '!=', '')
+                        ->where('movement.scantime', '>=', $start->copy()->timezone(config('app.timezone'))->toDateTimeString())
+                        ->where('movement.scantime', '<', $end->copy()->timezone(config('app.timezone'))->toDateTimeString()));
+            })
+            ->when(filled($filters['part_no'] ?? null), fn ($rows) => $rows->where('movement.partNo', 'like', '%'.$filters['part_no'].'%'))
+            ->when($filters['type'] ?? null, fn ($rows, $type) => $rows->whereRaw($direction.' = ?', [$type]))
+            ->when($filters['location'] ?? null, fn ($rows, $location) => $rows->whereRaw('LOWER(TRIM(document.location)) = ?', [$location]));
+
+        $counts = (clone $query)->selectRaw($direction.' AS direction, COUNT(*) AS boxes, COUNT(DISTINCT document.id) AS documents')
+            ->groupByRaw($direction)->get()->keyBy('direction');
+
+        $transactions = $query->select(
+            'movement.id', 'movement.partNo', 'movement.label', 'movement.position', 'movement.scantime',
+            'document.noDokumen', 'document.so_number', 'document.customer', 'document.location'
+        )->selectRaw($direction.' AS direction')
+            ->orderByDesc('movement.id')->paginate(50)->withQueryString();
+        $boxNames = StoreBoxData::whereIn('part_no', $transactions->pluck('partNo')->unique())
+            ->pluck('part_name', 'part_no');
+
+        return view('barcode.daily_transactions', compact('date', 'filters', 'counts', 'transactions', 'boxNames', 'cutoffDate'));
     }
 
     public function getLabelHistory(Request $request, PackagingUsageService $usageService)

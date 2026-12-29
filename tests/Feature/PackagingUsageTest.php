@@ -33,6 +33,8 @@ class PackagingUsageTest extends TestCase
         Schema::create('barcode_packaging_master', function (Blueprint $table) {
             $table->id();
             $table->string('customer')->nullable();
+            $table->string('noDokumen')->nullable();
+            $table->string('so_number')->nullable();
             $table->string('tipeBarcode');
             $table->string('location');
         });
@@ -127,6 +129,12 @@ class PackagingUsageTest extends TestCase
         $this->assertSame(1, $data['atLimitCount']);
         $oldHistory = Request::create('/api/barcode/label-history', 'GET', ['partNo' => 'BOX-A', 'label' => '1']);
         $this->assertSame([], $controller->getLabelHistory($oldHistory, $service)->getData(true));
+        $daily = $controller->dailyTransactions(Request::create('/barcode/transactions/daily', 'GET', [
+            'date' => '2026-12-18', 'part_no' => 'BOX-A',
+        ]), $service)->getData();
+        $this->assertSame(3, $daily['transactions']->total());
+        $this->assertSame(1, $daily['counts']->get('in')->boxes);
+        $this->assertSame(2, $daily['counts']->get('out')->boxes);
 
         $this->assertFalse($service->allowsLabel('BOX-A', '1'));
         $this->assertFalse($service->allowsLabel('BOX-A', '4'));
@@ -145,6 +153,60 @@ class PackagingUsageTest extends TestCase
         $this->assertSame(4, $controller->summaryDashboard($service)->getData()['kpi']['total_physical']);
         $this->assertCount(2, $controller->getLabelHistory($oldHistory, $service)->getData(true));
         $this->assertTrue($service->allowsLabel('BOX-A', '1'));
+    }
+
+    public function test_daily_transactions_filters_box_scans_using_wib_boundaries(): void
+    {
+        (require database_path('migrations/2026_12_22_000007_create_operational_cutoffs_table.php'))->up();
+        config(['app.timezone' => 'UTC']);
+        StoreBoxData::create(['part_no' => 'BOX-A', 'part_name' => 'Box Test']);
+        $this->movement('BOX-A', '1', 'Jakarta');
+        $this->movement('BOX-A', '2', 'CustomerKarawang', 'Customer A', 'out');
+        $this->movement('BOX-A', '3', 'CustomerKarawang', 'Customer A', 'out');
+        $this->movement('BOX-B', '4', 'Jakarta');
+        $this->movement('BOX-A', 'ADJUST', 'Jakarta');
+
+        DB::table('barcode_packaging_master')->whereIn('id', [2, 3])->update(['so_number' => '26001', 'location' => 'Karawang']);
+        DB::table('barcode_packaging_details')->where('id', 2)->update(['scantime' => '2026-12-17 17:00:00']);
+        DB::table('barcode_packaging_details')->where('id', 3)->update(['scantime' => '2026-12-18 17:00:00']);
+        $controller = app(BarcodeController::class);
+        $service = app(PackagingUsageService::class);
+        $request = fn (array $filters) => Request::create('/barcode/transactions/daily', 'GET', $filters);
+
+        $all = $controller->dailyTransactions($request(['date' => '2026-12-18']), $service)->getData();
+        $this->assertSame(2, $all['counts']->get('in')->boxes);
+        $this->assertSame(1, $all['counts']->get('out')->documents);
+
+        $view = $controller->dailyTransactions($request([
+            'date' => '2026-12-18', 'part_no' => 'BOX-A', 'type' => 'out', 'location' => 'karawang',
+        ]), $service);
+        $data = $view->getData();
+        $this->assertSame(['2'], $data['transactions']->pluck('label')->all());
+        $html = $view->with('errors', new \Illuminate\Support\ViewErrorBag)->render();
+        $this->assertStringContainsString('00:00:00', $html);
+        $this->assertStringContainsString('Box Test', $html);
+        $this->assertSame('/barcode/transactions/daily', route('barcode.transactions.daily', [], false));
+    }
+
+    public function test_packaging_customer_management_lists_and_searches_dropdown_names(): void
+    {
+        Schema::create('customers', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->timestamps();
+        });
+        DB::table('customers')->insert([['name' => 'TVS'], ['name' => 'HMAI'], ['name' => 'HMAI KARAWANG']]);
+
+        $controller = app(BarcodeController::class);
+        $all = $controller->addCustomer(Request::create('/add-customer'))->getData()['customers'];
+        $this->assertSame(['HMAI', 'HMAI KARAWANG', 'TVS'], $all->pluck('name')->all());
+
+        $view = $controller->addCustomer(Request::create('/add-customer', 'GET', ['search' => 'HMAI']));
+        $this->assertSame(['HMAI', 'HMAI KARAWANG'], $view->getData()['customers']->pluck('name')->all());
+        $html = $view->with('errors', new \Illuminate\Support\ViewErrorBag)->render();
+        $this->assertStringContainsString('Customer Packaging', $html);
+        $this->assertStringContainsString(route('inandout.index'), $html);
+        $this->assertStringNotContainsString('TVS', $html);
     }
 
     public function test_master_box_validates_persists_and_clears_the_usage_limit(): void
