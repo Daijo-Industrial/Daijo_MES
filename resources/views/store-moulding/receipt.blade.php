@@ -13,6 +13,16 @@
             @endif
         </header>
         @include('store-moulding.form-status')
+        @if(auth()->user()?->isSuperuser())
+            <form method="POST" action="{{ route('store-moulding.destroy', $header->id) }}"
+                onsubmit="return confirm('Hapus permanen penerimaan ini beserta label, baris bon keluar, dan retur terkait?')"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                @csrf
+                @method('DELETE')
+                <p class="text-sm text-red-900">Hapus penerimaan uji beserta label dan transaksi terkait.</p>
+                <button class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white">Hapus Penerimaan Uji</button>
+            </form>
+        @endif
         <section @class(['rounded-2xl border p-4 sm:p-5', 'border-amber-200 bg-amber-50' => $header->confirmed_at && blank($header->grpo_number), 'border-emerald-200 bg-emerald-50' => filled($header->grpo_number), 'border-slate-200 bg-white' => !$header->confirmed_at])>
             @if(!$header->confirmed_at)
                 <p class="font-semibold text-slate-700">Draft surat jalan · Menunggu konfirmasi fisik</p>

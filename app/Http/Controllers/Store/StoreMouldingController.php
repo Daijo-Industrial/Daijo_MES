@@ -190,6 +190,34 @@ class StoreMouldingController extends Controller
         return view('store-moulding.receipt', compact('header', 'packages'));
     }
 
+    public function destroy(Request $request, int $receipt)
+    {
+        abort_unless($request->user()->isSuperuser(), 403);
+
+        DB::transaction(function () use ($receipt) {
+            $header = DB::table('store_moulding_receipts')->where('id', $receipt)->lockForUpdate()->first();
+            abort_if(! $header, 404);
+
+            $packages = DB::table('store_moulding_packages')->where('receipt_id', $receipt)
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            $moves = DB::table('store_moulding_movements')->whereIn('package_id', $packages);
+            $documents = (clone $moves)->distinct()->pluck('document_id');
+
+            // Return lines reference their original outgoing line.
+            (clone $moves)->whereNotNull('outgoing_id')->delete();
+            $moves->delete();
+            DB::table('store_moulding_documents')->whereIn('id', $documents)
+                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('store_moulding_movements')
+                    ->whereColumn('store_moulding_movements.document_id', 'store_moulding_documents.id'))
+                ->delete();
+            DB::table('store_moulding_packages')->where('receipt_id', $receipt)->delete();
+            DB::table('store_moulding_receipts')->where('id', $receipt)->delete();
+        }, 3);
+
+        return redirect()->route('store-moulding.index', ['tab' => 'penerimaan'])
+            ->with('status', 'Penerimaan beserta label dan transaksi terkait sudah dihapus.');
+    }
+
     public function grpo(Request $request, int $receipt)
     {
         $number = $request->validate(['grpo_number' => 'required|string|max:80'])['grpo_number'];
