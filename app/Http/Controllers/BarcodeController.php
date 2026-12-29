@@ -12,6 +12,7 @@ use App\Models\StoreBoxDetail;
 use App\Services\PackagingUsageService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Milon\Barcode\DNS1D;
@@ -658,6 +659,22 @@ class BarcodeController extends Controller
         return view('barcodeinandout.latestbarcodeitem', compact('sortedItems', 'partNumbers'));
     }
 
+    public function updateSummaryCutoff(Request $request)
+    {
+        abort_unless($request->user()->hasRoleAccess('STORE') || $request->user()->hasRoleAccess('WAREHOUSE'), 403);
+
+        $data = $request->validate(['cutoff_date' => 'present|nullable|date_format:Y-m-d']);
+        if ($data['cutoff_date'] === null) {
+            Cache::forget(PackagingUsageService::CUTOFF_KEY);
+        } else {
+            Cache::forever(PackagingUsageService::CUTOFF_KEY, $data['cutoff_date']);
+        }
+
+        return redirect()->route('summaryDashboard')->with('cutoffStatus', $data['cutoff_date']
+            ? 'Cutoff saldo kemasan disimpan.'
+            : 'Cutoff dihapus. Semua label kembali ditampilkan.');
+    }
+
     // view summary barcode store in and out (3)
     public function historybarcodelist(Request $request)
     {
@@ -777,6 +794,8 @@ class BarcodeController extends Controller
     // function untuk summary dashboard barcode store in and out
     public function summaryDashboard(PackagingUsageService $usageService)
     {
+        $cutoffDate = $usageService->cutoffDate();
+
         // 1. Ambil master box data
         $storeBoxes = StoreBoxData::orderBy('part_no')->get();
         $boxNames = $storeBoxes->pluck('part_name', 'part_no')->toArray();
@@ -785,7 +804,7 @@ class BarcodeController extends Controller
         // 2. Query snapshot posisi TERAKHIR tiap box via Subquery DB (Zero PHP memory bottleneck)
         $latestPositions = DB::table('barcode_packaging_details as d')
             ->joinSub(
-                DB::table('barcode_packaging_details')
+                $usageService->applyCutoff(DB::table('barcode_packaging_details as movement'), 'movement', $cutoffDate)
                     ->select('partNo', 'label', DB::raw('MAX(id) as max_id'))
                     ->where('label', '!=', 'ADJUST')
                     ->groupBy('partNo', 'label'),
@@ -795,7 +814,7 @@ class BarcodeController extends Controller
                 'latest.max_id'
             )
             ->leftJoin('barcode_packaging_master as m', 'd.masterId', '=', 'm.id')
-            ->leftJoinSub($usageService->completedCycles(), 'usage', fn ($join) => $join
+            ->leftJoinSub($usageService->completedCycles($cutoffDate), 'usage', fn ($join) => $join
                 ->on('usage.partNo', '=', 'd.partNo')->on('usage.label', '=', 'd.label'))
             ->select('d.partNo', 'd.label', 'd.position', 'd.scantime', 'd.noDokumen', 'm.customer', 'usage.usage_count')
             ->get();
@@ -906,18 +925,20 @@ class BarcodeController extends Controller
             'summaryData' => $summaryData,
             'customerBalances' => array_values($customerBalances),
             'kpi' => $kpi,
+            'cutoffDate' => $cutoffDate,
             'latestPositions' => $latestPositions,
             'overLimitCount' => $latestPositions->where('usage_status', 'over')->count(),
             'atLimitCount' => $latestPositions->where('usage_status', 'at_limit')->count(),
         ]);
     }
 
-    public function getLabelHistory(Request $request)
+    public function getLabelHistory(Request $request, PackagingUsageService $usageService)
     {
         $partNo = $request->input('partNo');
         $label = $request->input('label');
 
-        $history = BarcodePackagingDetail::where('partNo', $partNo)
+        $history = $usageService->applyCutoff(DB::table('barcode_packaging_details as movement'), 'movement', $usageService->cutoffDate())
+            ->where('partNo', $partNo)
             ->where('label', $label)
             ->orderBy('scantime', 'desc')
             ->get(['scantime', 'position', 'label', 'noDokumen']);

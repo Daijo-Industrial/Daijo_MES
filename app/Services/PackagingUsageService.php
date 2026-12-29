@@ -3,13 +3,31 @@
 namespace App\Services;
 
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class PackagingUsageService
 {
-    public function completedCycles(): Builder
+    public const CUTOFF_KEY = 'packaging_summary_cutoff_date';
+
+    public function cutoffDate(): ?string
     {
-        $events = DB::table('barcode_packaging_details as movement')
+        return Cache::get(self::CUTOFF_KEY);
+    }
+
+    public function applyCutoff(Builder $query, string $movement, ?string $cutoff): Builder
+    {
+        return $query->when($cutoff, fn (Builder $query) => $query
+            ->whereExists(fn (Builder $labels) => $labels->selectRaw('1')
+                ->from('store_box_details as generated')
+                ->whereColumn('generated.part_no', $movement.'.partNo')
+                ->whereRaw("CAST(generated.label AS CHAR) = {$movement}.label")
+                ->where('generated.created_at', '>=', $cutoff.' 00:00:00')));
+    }
+
+    public function completedCycles(?string $cutoff = null): Builder
+    {
+        $events = $this->applyCutoff(DB::table('barcode_packaging_details as movement'), 'movement', $cutoff)
             ->leftJoin('barcode_packaging_master as document', 'movement.masterId', '=', 'document.id')
             ->where('movement.label', '!=', 'ADJUST')
             ->select('movement.id', 'movement.partNo', 'movement.label')
