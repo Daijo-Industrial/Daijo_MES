@@ -45,6 +45,7 @@ Route::middleware('auth')->group(function () {
     Route::get('barcode/historytable', [BarcodeController::class, 'historybarcodelist'])->name('barcode.historytable');
     Route::get('/barcode/filter', [BarcodeController::class, 'filter'])->name('barcode.filter');
     Route::get('barcode/stockall/{location?}', [BarcodeController::class, 'stockall'])->name('stockallbarcode');
+    Route::get('barcode/transactions/daily', [BarcodeController::class, 'dailyTransactions'])->name('barcode.transactions.daily');
     Route::get('barcode/summary', [BarcodeController::class, 'summaryDashboard'])->name('summaryDashboard');
     Route::post('barcode/summary/cutoff', [BarcodeController::class, 'updateSummaryCutoff'])->name('barcode.summary.cutoff');
     Route::get('api/barcode/label-history', [BarcodeController::class, 'getLabelHistory'])->name('api.barcode.label_history');

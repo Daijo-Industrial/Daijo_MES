@@ -37,7 +37,15 @@
                         Pencatatan perpindahan fisik box masuk (IN dari customer/vendor) dan box keluar (OUT pengiriman).
                     </p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    @can('view-store-links')
+                        <a href="{{ route('customer.add') }}" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
+                            Kelola Customer
+                        </a>
+                    @endcan
+                    <a href="{{ route('barcode.transactions.daily') }}" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">
+                        Transaksi Harian
+                    </a>
                     <a href="{{ route('summaryDashboard') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-gray-100 text-gray-700 text-xs font-semibold rounded-lg border border-gray-300 shadow-sm transition">
                         <span>📦</span> Dashboard Saldo
                     </a>

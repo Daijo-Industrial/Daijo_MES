@@ -46,3 +46,10 @@ together with the imported rows.
 The Packaging cutoff at `/barcode/summary` is stored in `operational_cutoffs`
 under `store_packaging`. It uses the label generation date and persists across
 cache clears. Clearing this cutoff removes only the Packaging entry.
+
+## Packaging daily transactions
+
+`/barcode/transactions/daily` lists individual IN and OUT box scans by WIB date,
+Part No., direction, and Jakarta or Karawang. Counts cover all matching scans
+and documents. Manual scans use the stored WIB scan time, while SO-linked scans
+are converted from application time. The Packaging label cutoff also applies.
