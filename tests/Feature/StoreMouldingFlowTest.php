@@ -86,6 +86,12 @@ class StoreMouldingFlowTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('qty');
         $this->assertDatabaseCount('store_moulding_movements', 2);
         $this->get('/store-moulding?tab=kartu-stok&search=PIN')->assertOk()->assertSee('RETURN-2')->assertSee('17 PCS');
+        $this->get('/store-moulding/penerimaan/1')->assertSee('Hapus Penerimaan Uji');
+        $this->delete('/store-moulding/penerimaan/1')->assertRedirect('/store-moulding?tab=penerimaan');
+        foreach (['receipts', 'packages', 'movements', 'documents'] as $table) {
+            $this->assertDatabaseCount('store_moulding_'.$table, 0);
+        }
+        $this->assertDatabaseHas('master_list_materials', ['item_code' => 'PIN-01']);
     }
 
     public function test_mixed_bon_does_not_deduct_ready_stock_if_one_grpo_is_pending(): void

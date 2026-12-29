@@ -126,6 +126,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/penerimaan/baru', 'create')->name('create');
             Route::post('/penerimaan', 'receive')->name('receive');
             Route::get('/penerimaan/{receipt}', 'receipt')->whereNumber('receipt')->name('receipt');
+            Route::delete('/penerimaan/{receipt}', 'destroy')->whereNumber('receipt')->name('destroy');
             Route::post('/penerimaan/{receipt}/grpo', 'grpo')->whereNumber('receipt')->name('grpo');
             Route::get('/penerimaan/{receipt}/label', 'labels')->whereNumber('receipt')->name('labels');
             Route::get('/bon-keluar', 'outgoing')->name('outgoing');
