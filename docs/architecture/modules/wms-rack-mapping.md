@@ -56,3 +56,10 @@ visibility in History. Slot assignment remains a separate action.
 
 The first migration for this table copies both legacy cutoff dates from the
 configured cache when available. Run it before clearing the legacy cache.
+
+## Finished Goods thermal reprint
+
+Pallet Form History offers the A4 reprint and a 100 × 150 mm thermal label.
+The thermal label shares the Material Pallet layout, with the FIFO sticker
+area at the top, the current rack slot, and QR and Code 128 for the same pallet
+ID. Box details continue on subsequent labels when needed.

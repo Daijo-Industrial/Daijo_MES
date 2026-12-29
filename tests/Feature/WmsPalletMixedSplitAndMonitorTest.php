@@ -52,6 +52,32 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         $this->assertDatabaseMissing('operational_cutoffs', ['feature' => 'warehouse_finished_goods']);
     }
 
+    public function test_thermal_reprint_shows_slot_barcodes_and_all_box_pages(): void
+    {
+        $warehouse = WmsWarehouse::create(['whse_code' => 'FG', 'whse_name' => 'Gudang Finished Goods']);
+        $rack = WmsRack::create(['whse_id' => $warehouse->id, 'rack_code' => 'FG1']);
+        $slot = WmsPosition::create(['rack_id' => $rack->id, 'level_no' => 1, 'slot_no' => 1, 'position_code' => 'FG-L01-S01']);
+        $pallet = WmsPalletForm::create([
+            'pallet_id' => 'PLT-THERMAL', 'part_no' => 'MIXED', 'position_id' => $slot->id,
+            'status' => 'STORED', 'total_pallet_qty' => 26, 'box_qty' => 13,
+        ]);
+        foreach (range(1, 13) as $number) {
+            $pallet->details()->create(['part_no' => 'ITEM-'.$number, 'qty' => 2, 'label' => 'THERMAL-BOX-'.$number]);
+        }
+
+        Livewire::test(PalletFormIndex::class)
+            ->assertSee('REPRINT A4')->assertSee('REPRINT 100 × 150 MM')
+            ->assertSee(route('wms.pallet-form.print-label', $pallet->pallet_id));
+
+        $action = app('router')->getRoutes()->getByName('wms.pallet-form.print-label')->getAction('uses');
+        $view = $action($pallet->pallet_id)->render();
+        $this->assertStringContainsString('size: 100mm 150mm', $view);
+        $this->assertStringContainsString('FG-L01-S01', $view);
+        $this->assertStringContainsString('THERMAL-BOX-13', $view);
+        $this->assertSame(2, substr_count($view, 'class="page-wrapper"'));
+        $this->assertSame(4, substr_count($view, 'data:image/svg+xml;base64,'));
+    }
+
     private function createTestSchema(): void
     {
         Schema::create('users', function ($table) {
