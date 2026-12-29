@@ -1,9 +1,10 @@
 <x-app-layout>
-    <main class="mx-auto max-w-6xl space-y-4 px-4 py-6">
-        <header class="rounded-2xl bg-slate-900 px-5 py-5 text-white sm:px-7">
-            <a href="{{ route('store-moulding.index') }}" class="text-sm font-semibold text-slate-300 hover:text-white">← Store Moulding</a>
+    @include('store-moulding.styles')
+    <main class="mould-store mx-auto max-w-6xl space-y-4 px-4 py-6">
+        <header class="ms-head">
+            <a href="{{ route('store-moulding.index') }}" class="ms-back">← Store Moulding</a>
             <h1 class="mt-2 text-2xl font-bold tracking-tight">Penerimaan Barang Moulding</h1>
-            <p class="mt-1 text-sm text-slate-300">Catat surat jalan dan PO SAP, lalu konfirmasi barang yang diterima.</p>
+            <p class="mt-1 text-sm text-slate-300">Setelah konfirmasi, label bisa langsung dicetak. Isi GRPO di detail penerimaan sebelum barang keluar.</p>
         </header>
         @include('store-moulding.form-status')
         <form method="POST" action="{{ route('store-moulding.receive') }}" class="space-y-4" x-data="{
@@ -28,15 +29,15 @@
                 <label class="grid gap-1 text-sm">Supplier<input name="supplier" value="{{ old('supplier', $draft?->supplier) }}" required maxlength="120" class="rounded-lg border-slate-300"></label>
                 <label class="grid gap-1 text-sm">Tanggal Kedatangan<input type="date" name="arrival_date" value="{{ old('arrival_date', $draft?->arrival_date ?? now('Asia/Jakarta')->toDateString()) }}" required class="rounded-lg border-slate-300"></label>
             </div>
-            <p class="text-sm text-slate-600">Per unit mencetak satu QR untuk satu unit. Pilih Per kemasan jika satu QR mewakili satu box atau kantong berisi beberapa unit.</p>
+            <p class="text-sm text-slate-600"><strong>Rincian barang</strong> · Satu baris untuk satu label. Gunakan per kemasan untuk beberapa unit dalam satu box.</p>
             <template x-for="(row, index) in rows">
-                <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                <section class="ms-line space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                     <div class="flex justify-between gap-4">
                         <h2 class="font-semibold" x-text="'Label ' + (index + 1)"></h2>
                         <button type="button" x-show="rows.length > 1" @click="rows.splice(index, 1)" class="text-sm font-semibold text-red-700">Hapus baris</button>
                     </div>
-                    <div class="grid gap-3 sm:grid-cols-3">
-                        <div class="relative">
+                    <div class="ms-fields">
+                        <div class="relative ms-wide">
                             <label class="grid gap-1 text-sm">Item SAP
                                 <input :name="'packages['+index+'][item_code]'" x-model="row.item_code" @input="row.uom = null; row.itemName = null" @input.debounce.250ms="find(row)" @keydown.escape="row.results = []" autocomplete="off" required maxlength="100" placeholder="Cari kode atau nama item" class="rounded-lg border-slate-300">
                             </label>
@@ -53,19 +54,19 @@
                         </div>
                         <label class="grid gap-1 text-sm">No. PO SAP<input :name="'packages['+index+'][po_number]'" x-model="row.po_number" required maxlength="80" class="rounded-lg border-slate-300"></label>
                         <label class="grid gap-1 text-sm">Lokasi Simpan<input :name="'packages['+index+'][location]'" x-model="row.location" required maxlength="80" class="rounded-lg border-slate-300"></label>
-                        <label class="grid gap-1 text-sm">Jenis Label<select :name="'packages['+index+'][label_mode]'" x-model="row.label_mode" class="rounded-lg border-slate-300"><option value="package">Per kemasan</option><option value="unit">Per unit</option></select></label>
+                        <label class="grid gap-1 text-sm">Jenis Label<select :name="'packages['+index+'][label_mode]'" x-model="row.label_mode" class="rounded-lg border-slate-300"><option value="package">Per kemasan</option><option value="unit">Per unit</option></select><small x-show="row.label_mode === 'unit'">1 unit per label</small></label>
                         <label class="grid gap-1 text-sm">Satuan (UoM)
-                            <input :name="'packages['+index+'][uom]'" x-model="row.uom" maxlength="50" placeholder="Misal: PCS, BOX, KG" class="rounded-lg border-slate-300">
+                            <input :name="'packages['+index+'][uom]'" x-model="row.uom" maxlength="50" placeholder="Pilih item atau isi manual" class="rounded-lg border-slate-300">
                         </label>
                         <label class="grid gap-1 text-sm">Qty Surat Jalan<input type="number" min="0.001" step="0.001" :name="'packages['+index+'][document_qty]'" x-model="row.document_qty" required class="rounded-lg border-slate-300"></label>
                         <label class="grid gap-1 text-sm">Qty Layak Terima<input type="number" min="0" step="0.001" :name="'packages['+index+'][received_qty]'" x-model="row.received_qty" class="rounded-lg border-slate-300"></label>
                         <label class="grid gap-1 text-sm">Lot / Serial<input :name="'packages['+index+'][lot_number]'" x-model="row.lot_number" maxlength="80" class="rounded-lg border-slate-300"></label>
-                        <label class="grid gap-1 text-sm sm:col-span-2">Alasan Selisih / Barang Rusak<input :name="'packages['+index+'][discrepancy]'" x-model="row.discrepancy" maxlength="255" class="rounded-lg border-slate-300"></label>
+                        <label class="grid gap-1 text-sm ms-wide">Alasan Selisih / Barang Rusak<input :name="'packages['+index+'][discrepancy]'" x-model="row.discrepancy" maxlength="255" class="rounded-lg border-slate-300"></label>
                     </div>
                 </section>
             </template>
-            <div class="flex flex-wrap justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <button type="button" @click="add()" :disabled="rows.length >= 100" class="rounded-lg border bg-white px-4 py-2 text-sm font-semibold">Tambah Baris</button>
+            <div class="ms-panel ms-actions">
+                <button type="button" @click="add()" :disabled="rows.length >= 100" class="rounded-lg border bg-white px-4 py-2 text-sm font-semibold">+ Tambah Baris</button>
                 <button name="action" value="draft" class="rounded-lg border bg-white px-4 py-2 text-sm font-semibold">Simpan Draft</button>
                 <button name="action" value="confirm" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Konfirmasi Penerimaan</button>
             </div>
