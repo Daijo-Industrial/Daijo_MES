@@ -18,7 +18,7 @@ class PackagingUsageTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'cache.default' => 'array']);
 
         (require database_path('migrations/2026_09_10_000001_create_branches_table.php'))->up();
 
@@ -85,6 +85,45 @@ class PackagingUsageTest extends TestCase
         $this->assertSame(1, $data['overLimitCount']);
         $this->assertSame(1, $data['atLimitCount']);
         $this->assertStringContainsString('1 melewati batas', $view->render());
+    }
+
+    public function test_cutoff_filters_balance_and_history_by_label_generation_date(): void
+    {
+        (require database_path('migrations/2026_04_02_075100_create_store_box_details_table.php'))->up();
+        StoreBoxData::create(['part_no' => 'BOX-A', 'usage_limit' => 1]);
+        foreach ([1 => '2026-12-17 23:59:59', 2 => '2026-12-18 00:00:00', 3 => '2026-12-19 09:00:00'] as $label => $createdAt) {
+            DB::table('store_box_details')->insert(['part_no' => 'BOX-A', 'label' => $label, 'created_at' => $createdAt]);
+        }
+        $this->movement('BOX-A', '1', 'Jakarta');
+        $this->movement('BOX-A', '1', 'CustomerJakarta', 'Old Customer', 'out');
+        $this->movement('BOX-A', '2', 'CustomerJakarta', 'New Customer', 'out');
+        $this->movement('BOX-A', '2', 'Karawang');
+        $this->movement('BOX-A', '3', 'CustomerJakarta', 'New Customer', 'out');
+        $this->movement('BOX-A', '4', 'Jakarta');
+
+        $controller = app(BarcodeController::class);
+        $service = app(PackagingUsageService::class);
+        $user = (new \App\Models\User)->forceFill(['is_superuser' => true]);
+        $request = fn (array $data) => Request::create('/barcode/summary/cutoff', 'POST', $data)
+            ->setUserResolver(fn () => $user);
+
+        $controller->updateSummaryCutoff($request(['cutoff_date' => '2026-12-18']));
+        $data = $controller->summaryDashboard($service)->getData();
+        $this->assertSame('2026-12-18', $data['cutoffDate']);
+        $this->assertSame(1, $data['kpi']['total_types']);
+        $this->assertSame(2, $data['kpi']['total_physical']);
+        $this->assertSame(0, $data['kpi']['total_daijo']);
+        $this->assertSame(1, $data['kpi']['total_kiic']);
+        $this->assertSame(1, $data['kpi']['total_customer']);
+        $this->assertSame(['New Customer'], array_column($data['customerBalances'], 'customer'));
+        $this->assertEqualsCanonicalizing(['2', '3'], $data['latestPositions']->pluck('label')->all());
+        $this->assertSame(1, $data['atLimitCount']);
+        $oldHistory = Request::create('/api/barcode/label-history', 'GET', ['partNo' => 'BOX-A', 'label' => '1']);
+        $this->assertSame([], $controller->getLabelHistory($oldHistory, $service)->getData(true));
+
+        $controller->updateSummaryCutoff($request(['cutoff_date' => null]));
+        $this->assertSame(4, $controller->summaryDashboard($service)->getData()['kpi']['total_physical']);
+        $this->assertCount(2, $controller->getLabelHistory($oldHistory, $service)->getData(true));
     }
 
     public function test_master_box_validates_persists_and_clears_the_usage_limit(): void

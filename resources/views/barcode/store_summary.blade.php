@@ -23,6 +23,38 @@
                 </div>
             </div>
 
+            <section class="mb-6 rounded-xl border border-gray-200 bg-white p-4">
+                <h2 class="font-semibold text-gray-900">Cutoff saldo kemasan</h2>
+                <p class="mt-1 text-sm text-gray-600">
+                    @if($cutoffDate)
+                        Label yang dibuat mulai {{ $cutoffDate }} pukul 00.00 masuk perhitungan.
+                    @else
+                        Semua label masuk perhitungan.
+                    @endif
+                </p>
+                @if(session('cutoffStatus'))
+                    <p role="status" class="mt-2 text-sm text-green-700">{{ session('cutoffStatus') }}</p>
+                @endif
+                @if(auth()->user()?->hasRoleAccess('STORE') || auth()->user()?->hasRoleAccess('WAREHOUSE'))
+                    <form method="POST" action="{{ route('barcode.summary.cutoff') }}" class="mt-3 flex flex-wrap items-end gap-2">
+                        @csrf
+                        <label class="block text-sm font-medium">
+                            Tanggal cutoff
+                            <input type="date" name="cutoff_date" value="{{ old('cutoff_date', $cutoffDate) }}" required class="mt-1 block rounded-lg border-gray-300 text-sm">
+                        </label>
+                        <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Simpan Cutoff</button>
+                    </form>
+                    @error('cutoff_date')<p role="alert" class="mt-2 text-sm text-red-700">{{ $message }}</p>@enderror
+                    @if($cutoffDate)
+                        <form method="POST" action="{{ route('barcode.summary.cutoff') }}" class="mt-2">
+                            @csrf
+                            <input type="hidden" name="cutoff_date" value="">
+                            <button type="submit" class="text-sm font-semibold text-gray-700 underline">Tampilkan semua label</button>
+                        </form>
+                    @endif
+                @endif
+            </section>
+
             {{-- KPI Summary Cards --}}
             <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
                 {{-- Card 1: Total Model Box --}}
