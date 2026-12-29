@@ -96,13 +96,13 @@ class StoreMouldingFlowTest extends TestCase
 
     public function test_mixed_bon_does_not_deduct_ready_stock_if_one_grpo_is_pending(): void
     {
-        MasterListMaterial::create(['item_code' => 'PIN', 'purchasing_uom' => 'PCS']);
+        MasterListMaterial::create(['item_code' => 'PIN']);
         foreach (['SJ-A', 'SJ-B'] as $note) {
             $this->post('/store-moulding/penerimaan', [
                 'request_key' => (string) Str::uuid(), 'action' => 'confirm', 'supplier' => 'Supplier',
                 'delivery_note' => $note, 'arrival_date' => '2026-12-29',
                 'packages' => [[
-                    'item_code' => 'PIN', 'po_number' => 'PO-1', 'location' => 'R1',
+                    'item_code' => 'PIN', 'uom' => 'PCS', 'po_number' => 'PO-1', 'location' => 'R1',
                     'label_mode' => 'package', 'document_qty' => '10', 'received_qty' => '10',
                 ]],
             ])->assertRedirect();
@@ -114,7 +114,8 @@ class StoreMouldingFlowTest extends TestCase
             'request_key' => (string) Str::uuid(), 'destination' => 'Line A', 'recipient' => 'Operator', 'lines' => $lines,
         ])->assertUnprocessable()->assertJsonValidationErrors('lines.1.label');
 
-        $this->assertSame(2, DB::table('store_moulding_packages')->where('balance_qty', 10000)->count());
+        $this->assertSame(2, DB::table('store_moulding_packages')->where('balance_qty', 10000)->where('uom', 'PCS')->count());
+        $this->assertNull(MasterListMaterial::where('item_code', 'PIN')->value('purchasing_uom'));
         $this->assertDatabaseCount('store_moulding_documents', 0);
         $this->assertDatabaseCount('store_moulding_movements', 0);
     }
