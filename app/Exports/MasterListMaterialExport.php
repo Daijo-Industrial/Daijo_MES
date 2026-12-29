@@ -26,7 +26,7 @@ class MasterListMaterialExport extends DefaultValueBinder implements FromQuery, 
 
     public function headings(): array
     {
-        return ['Item No.', 'Item Description', 'Preferred Supplier', 'Purchasing UoM', 'Stok Gudang (KG)', 'Visibilitas'];
+        return ['Item No.', 'Item Description', 'Item Group', 'Preferred Supplier', 'Purchasing UoM', 'Stok Gudang (KG)', 'Visibilitas'];
     }
 
     /** @param MasterListMaterial $material */
@@ -35,6 +35,7 @@ class MasterListMaterialExport extends DefaultValueBinder implements FromQuery, 
         return [
             $material->item_code,
             $material->item_description,
+            $material->item_group,
             $material->preferred_supplier,
             $material->purchasing_uom,
             (float) $material->current_stock,
@@ -55,11 +56,11 @@ class MasterListMaterialExport extends DefaultValueBinder implements FromQuery, 
 
     public function columnFormats(): array
     {
-        return ['E' => '#,##0.00'];
+        return ['F' => '#,##0.00'];
     }
 
     public function columnWidths(): array
     {
-        return ['A' => 24, 'B' => 55, 'C' => 24, 'D' => 19, 'E' => 22, 'F' => 19];
+        return ['A' => 24, 'B' => 55, 'C' => 14, 'D' => 24, 'E' => 19, 'F' => 22, 'G' => 19];
     }
 }

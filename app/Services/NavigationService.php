@@ -270,6 +270,7 @@ class NavigationService
                 'can' => ['view-store-links', 'view-warehouse-links'],
                 'roles' => ['STORE', 'WAREHOUSE'],
                 'children' => [
+                    ['name' => 'store-moulding.index', 'label' => 'Store Moulding'],
                     ['name' => 'wms.dashboard', 'label' => 'WMS Rack Availability Dashboard'],
                     ['name' => 'wms.production-scan-crosscheck', 'label' => 'Crosscheck Scan Produksi'],
                     ['name' => 'production.store-handover', 'label' => 'Kontrol Serah Terima Produksi'],

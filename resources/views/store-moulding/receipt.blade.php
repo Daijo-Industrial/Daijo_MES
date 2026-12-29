@@ -1,0 +1,49 @@
+<x-app-layout>
+    <main class="mx-auto max-w-6xl space-y-4 px-4 py-6">
+        <a href="{{ route('store-moulding.index') }}" class="text-sm font-semibold text-blue-700">← Store Moulding</a>
+        <header class="flex flex-wrap justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-bold">Penerimaan IN-{{ $header->id }}</h1>
+                <p class="text-sm text-slate-600">{{ $header->delivery_note }} · {{ $header->supplier }} · {{ $header->arrival_date }} · {{ $header->received_by }}</p>
+            </div>
+            @if(!$header->confirmed_at)
+                <a href="{{ route('store-moulding.create', ['draft' => $header->id]) }}" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Lanjutkan Penerimaan</a>
+            @elseif($packages->contains(fn ($package) => $package->received_qty > 0))
+                <a target="_blank" rel="noopener" href="{{ route('store-moulding.labels', $header->id) }}" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Cetak Semua Label</a>
+            @endif
+        </header>
+        @include('store-moulding.form-status')
+        <section class="rounded-xl border bg-white p-4">
+            @if(!$header->confirmed_at)
+                <p class="font-semibold text-slate-700">Draft surat jalan · Menunggu konfirmasi fisik</p>
+            @elseif(filled($header->grpo_number))
+                <p class="font-semibold text-emerald-800">GRPO SAP {{ $header->grpo_number }} · Siap Keluar</p>
+                <p class="text-sm text-slate-600">Dicatat oleh {{ $header->grpo_recorded_by }}</p>
+            @else
+                <p class="mb-2 font-semibold text-amber-800">GRPO Pending · Pengeluaran terkunci</p>
+                <form method="POST" action="{{ route('store-moulding.grpo', $header->id) }}" class="flex flex-wrap items-end gap-2">
+                    @csrf
+                    <label class="grid gap-1 text-sm">No. GRPO SAP<input name="grpo_number" value="{{ old('grpo_number') }}" required maxlength="80" class="rounded-lg border-slate-300 text-sm"></label>
+                    <button class="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white">Simpan GRPO</button>
+                </form>
+            @endif
+        </section>
+        <section class="overflow-x-auto rounded-xl border bg-white p-4">
+            <h2 class="mb-3 font-bold">Rincian Barang dan Label</h2>
+            <table class="w-full text-left text-sm [&_td]:p-2 [&_th]:p-2">
+                <thead class="bg-slate-100"><tr><th>Item / Lot</th><th>No. PO</th><th>Lokasi</th><th>Surat Jalan</th><th>Diterima</th><th>Saldo</th><th>Catatan Selisih</th><th>Label</th></tr></thead>
+                <tbody class="divide-y">
+                    @foreach($packages as $package)
+                        <tr>
+                            <td><strong>{{ $package->item_code }}</strong><br>{{ $package->item_name }} @if($package->lot_number) · {{ $package->lot_number }} @endif</td>
+                            <td>{{ $package->po_number }}</td><td>{{ $package->location }}</td>
+                            <td>{{ $package->document_qty / 1000 }} {{ $package->uom }}</td><td>{{ $package->received_qty / 1000 }} {{ $package->uom }}</td>
+                            <td>{{ $package->balance_qty / 1000 }} {{ $package->uom }}</td><td>{{ $package->discrepancy ?: '—' }}</td>
+                            <td>@if($header->confirmed_at && $package->received_qty > 0)<a target="_blank" rel="noopener" class="text-blue-700 underline" href="{{ route('store-moulding.labels', [$header->id, 'label' => $package->label_id]) }}">Cetak Ulang</a>@endif</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </section>
+    </main>
+</x-app-layout>

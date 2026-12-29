@@ -3,6 +3,7 @@
 use App\Http\Controllers\MaterialArrivalLabelController;
 use App\Http\Controllers\ProductionScanCrosscheckPrintController;
 use App\Http\Controllers\Store\SOController;
+use App\Http\Controllers\Store\StoreMouldingController;
 use App\Livewire\Barcode\StoreDashboard;
 use App\Livewire\MaterialWarehouse\MasterListMaterialIndex;
 use App\Livewire\MaterialWarehouse\MaterialDailyAudit;
@@ -117,6 +118,21 @@ Route::middleware('auth')->group(function () {
 
                 return view('wms.pallet_form_print_label', compact('palletForm'));
             })->name('pallet-form.print-label');
+        });
+
+        Route::prefix('store-moulding')->name('store-moulding.')->controller(StoreMouldingController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/items', 'items')->name('items');
+            Route::get('/penerimaan/baru', 'create')->name('create');
+            Route::post('/penerimaan', 'receive')->name('receive');
+            Route::get('/penerimaan/{receipt}', 'receipt')->whereNumber('receipt')->name('receipt');
+            Route::post('/penerimaan/{receipt}/grpo', 'grpo')->whereNumber('receipt')->name('grpo');
+            Route::get('/penerimaan/{receipt}/label', 'labels')->whereNumber('receipt')->name('labels');
+            Route::get('/bon-keluar', 'outgoing')->name('outgoing');
+            Route::get('/lookup', 'lookup')->name('lookup');
+            Route::post('/bon-keluar', 'issue')->name('issue');
+            Route::get('/retur/{movement}', 'returnForm')->whereNumber('movement')->name('return-form');
+            Route::post('/retur/{movement}', 'returnStock')->whereNumber('movement')->name('return');
         });
 
         Route::prefix('material-warehouse')->name('mwh.')->group(function () {

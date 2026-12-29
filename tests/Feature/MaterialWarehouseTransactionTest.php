@@ -35,6 +35,7 @@ class MaterialWarehouseTransactionTest extends TestCase
 
         $this->createTestSchema();
         (require database_path('migrations/2026_12_22_000003_add_is_hidden_to_master_list_materials.php'))->up();
+        (require database_path('migrations/2026_12_22_000008_add_item_group_to_master_list_materials_table.php'))->up();
         (require database_path('migrations/2026_12_16_000002_create_mwh_pallet_returns_table.php'))->up();
     }
 
@@ -214,17 +215,17 @@ class MaterialWarehouseTransactionTest extends TestCase
             $this->assertSame(126, $sheet->getHighestDataRow());
             $this->assertSame('00001', $sheet->getCell('A2')->getValue());
             $this->assertSame('00125', $sheet->getCell('A126')->getValue());
-            $this->assertSame('=SUPPLIER', $sheet->getCell('C2')->getValue());
-            $this->assertSame('s', $sheet->getCell('C2')->getDataType());
-            $this->assertEquals(2.75, $sheet->getCell('E2')->getValue());
+            $this->assertSame('=SUPPLIER', $sheet->getCell('D2')->getValue());
+            $this->assertSame('s', $sheet->getCell('D2')->getDataType());
+            $this->assertEquals(2.75, $sheet->getCell('F2')->getValue());
 
             $zip = new \ZipArchive;
             $this->assertTrue($zip->open($path));
             $sheetXml = simplexml_load_string($zip->getFromName('xl/worksheets/sheet1.xml'));
             $zip->close();
-            $stockCell = $sheetXml->xpath('//*[local-name()="c" and @r="E2"]')[0];
+            $stockCell = $sheetXml->xpath('//*[local-name()="c" and @r="F2"]')[0];
             $this->assertContains((string) $stockCell['t'], ['', 'n']);
-            $this->assertSame('Tampil', $sheet->getCell('F126')->getValue());
+            $this->assertSame('Tampil', $sheet->getCell('G126')->getValue());
         } finally {
             unlink($path);
         }

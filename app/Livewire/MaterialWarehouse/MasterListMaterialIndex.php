@@ -46,6 +46,8 @@ class MasterListMaterialIndex extends Component
 
     public string $item_description = '';
 
+    public string $item_group = '';
+
     public string $preferred_supplier = '';
 
     public string $purchasing_uom = '';
@@ -158,7 +160,7 @@ class MasterListMaterialIndex extends Component
 
     public function openCreateModal(): void
     {
-        $this->reset(['editingId', 'item_code', 'item_description', 'preferred_supplier', 'purchasing_uom']);
+        $this->reset(['editingId', 'item_code', 'item_description', 'item_group', 'preferred_supplier', 'purchasing_uom']);
         $this->showItemModal = true;
     }
 
@@ -168,6 +170,7 @@ class MasterListMaterialIndex extends Component
         $this->editingId = $item->id;
         $this->item_code = $item->item_code;
         $this->item_description = $item->item_description ?? '';
+        $this->item_group = $item->item_group ?? '';
         $this->preferred_supplier = $item->preferred_supplier ?? '';
         $this->purchasing_uom = $item->purchasing_uom ?? '';
 
@@ -179,6 +182,7 @@ class MasterListMaterialIndex extends Component
         $this->validate([
             'item_code' => 'required|string|max:100|unique:master_list_materials,item_code,' . ($this->editingId ?? 'NULL') . ',id,deleted_at,NULL',
             'item_description' => 'nullable|string',
+            'item_group' => 'nullable|string|max:20',
             'preferred_supplier' => 'nullable|string|max:100',
             'purchasing_uom' => 'nullable|string|max:50',
         ]);
@@ -188,6 +192,7 @@ class MasterListMaterialIndex extends Component
             [
                 'item_code' => strtoupper(trim($this->item_code)),
                 'item_description' => trim($this->item_description) ?: null,
+                'item_group' => $this->item_group !== '' ? trim($this->item_group) : null,
                 'preferred_supplier' => trim($this->preferred_supplier) ?: null,
                 'purchasing_uom' => trim($this->purchasing_uom) ?: null,
             ]
@@ -195,7 +200,7 @@ class MasterListMaterialIndex extends Component
 
         session()->flash('success', 'Data Master Material berhasil disimpan.');
         $this->showItemModal = false;
-        $this->reset(['editingId', 'item_code', 'item_description', 'preferred_supplier', 'purchasing_uom']);
+        $this->reset(['editingId', 'item_code', 'item_description', 'item_group', 'preferred_supplier', 'purchasing_uom']);
     }
 
     public function deleteItem(int $id): void
@@ -223,6 +228,7 @@ class MasterListMaterialIndex extends Component
                 $query->where(fn (Builder $match) => $match
                     ->where('item_code', 'like', $term)
                     ->orWhere('item_description', 'like', $term)
+                    ->orWhere('item_group', 'like', $term)
                     ->orWhere('preferred_supplier', 'like', $term)
                     ->orWhere('purchasing_uom', 'like', $term));
             })

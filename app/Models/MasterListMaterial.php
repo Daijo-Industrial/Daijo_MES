@@ -16,6 +16,7 @@ class MasterListMaterial extends Model
     protected $fillable = [
         'item_code',
         'item_description',
+        'item_group',
         'preferred_supplier',
         'purchasing_uom',
     ];

@@ -157,6 +157,7 @@
                             <th class="py-3.5 px-4 w-12 text-center">#</th>
                             <th class="py-3.5 px-4">Item No.</th>
                             <th class="py-3.5 px-4">Item Description</th>
+                            <th class="py-3.5 px-4">Item Group</th>
                             <th class="py-3.5 px-4">Preferred Supplier</th>
                             <th class="py-3.5 px-4">Purchasing UoM</th>
                             <th class="py-3.5 px-4 text-right">Stok Gudang (KG)</th>
@@ -184,6 +185,7 @@
                                         <span class="text-gray-300 italic font-mono text-[10px]">NULL</span>
                                     @endif
                                 </td>
+                                <td class="py-3.5 px-4">{{ $mat->item_group ?? '—' }}</td>
                                 <td class="py-3.5 px-4">
                                     @if ($mat->preferred_supplier)
                                         <span class="inline-block px-2.5 py-1 bg-gray-100 text-gray-700 font-mono rounded-md text-[11px]">
@@ -221,7 +223,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="py-12 text-center text-gray-400">
+                                <td colspan="10" class="py-12 text-center text-gray-400">
                                     <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
                                     <p class="font-bold">Tidak ada material yang cocok</p>
                                     <p class="text-xs text-gray-400 mt-1">Coba ubah filter atau kata pencarian.</p>
@@ -246,7 +248,7 @@
                 <div class="p-6 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex justify-between items-center">
                     <div>
                         <h3 class="text-lg font-black tracking-tight">Upload Master Material Excel</h3>
-                        <p class="text-xs text-emerald-100">Format: Item No. | Item Description | Preferred Supplier | Purchasing UoM</p>
+                        <p class="text-xs text-emerald-100">Format: Item No. | Item Description | Item Group | Preferred Supplier | Purchasing UoM</p>
                     </div>
                     <button wire:click="$set('showUploadModal', false)" class="text-emerald-200 hover:text-white transition">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -326,6 +328,11 @@
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
+                        <label class="block text-xs font-semibold">
+                            Item Group
+                            <input type="text" wire:model="item_group" maxlength="20" class="mt-1 w-full rounded-xl border-gray-200 text-xs">
+                            @error('item_group') <span class="text-rose-600">{{ $message }}</span> @enderror
+                        </label>
                         <div>
                             <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Preferred Supplier</label>
                             <input type="text" wire:model="preferred_supplier" placeholder="Misal: VMI0000561" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-emerald-500">
