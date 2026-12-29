@@ -28,7 +28,7 @@
                 <label class="grid gap-1 text-sm">Supplier<input name="supplier" value="{{ old('supplier', $draft?->supplier) }}" required maxlength="120" class="rounded-lg border-slate-300"></label>
                 <label class="grid gap-1 text-sm">Tanggal Kedatangan<input type="date" name="arrival_date" value="{{ old('arrival_date', $draft?->arrival_date ?? now('Asia/Jakarta')->toDateString()) }}" required class="rounded-lg border-slate-300"></label>
             </div>
-            <p class="text-sm text-slate-600">Buat satu baris untuk setiap unit atau kemasan yang akan diberi label.</p>
+            <p class="text-sm text-slate-600">Per unit mencetak satu QR untuk satu unit. Pilih Per kemasan jika satu QR mewakili satu box atau kantong berisi beberapa unit.</p>
             <template x-for="(row, index) in rows">
                 <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
                     <div class="flex justify-between gap-4">
@@ -38,21 +38,25 @@
                     <div class="grid gap-3 sm:grid-cols-3">
                         <div class="relative">
                             <label class="grid gap-1 text-sm">Item SAP
-                                <input :name="'packages['+index+'][item_code]'" x-model="row.item_code" @input.debounce.250ms="find(row)" @keydown.escape="row.results = []" autocomplete="off" required maxlength="100" placeholder="Cari kode atau nama item" class="rounded-lg border-slate-300">
+                                <input :name="'packages['+index+'][item_code]'" x-model="row.item_code" @input="row.uom = null; row.itemName = null" @input.debounce.250ms="find(row)" @keydown.escape="row.results = []" autocomplete="off" required maxlength="100" placeholder="Cari kode atau nama item" class="rounded-lg border-slate-300">
                             </label>
                             <div x-show="row.results && row.results.length" @click.outside="row.results = []" class="absolute z-10 max-h-56 w-full overflow-auto rounded-lg border bg-white shadow-lg">
                                 <template x-for="item in row.results || []" :key="item.item_code">
-                                    <button type="button" @click="row.item_code = item.item_code; row.itemName = item.item_description; row.results = []" class="block w-full border-b px-3 py-2 text-left text-xs hover:bg-blue-50">
+                                    <button type="button" @click="row.item_code = item.item_code; row.itemName = item.item_description; row.uom = item.purchasing_uom; row.results = []" class="block w-full border-b px-3 py-2 text-left text-xs hover:bg-blue-50">
                                         <strong x-text="item.item_code"></strong> <span x-text="item.item_description"></span>
                                         <span class="block text-slate-600" x-text="[item.item_group, item.purchasing_uom].filter(Boolean).join(' · ')"></span>
                                     </button>
                                 </template>
                             </div>
                             <p x-text="row.itemName" class="text-xs text-slate-600"></p>
+
                         </div>
                         <label class="grid gap-1 text-sm">No. PO SAP<input :name="'packages['+index+'][po_number]'" x-model="row.po_number" required maxlength="80" class="rounded-lg border-slate-300"></label>
                         <label class="grid gap-1 text-sm">Lokasi Simpan<input :name="'packages['+index+'][location]'" x-model="row.location" required maxlength="80" class="rounded-lg border-slate-300"></label>
                         <label class="grid gap-1 text-sm">Jenis Label<select :name="'packages['+index+'][label_mode]'" x-model="row.label_mode" class="rounded-lg border-slate-300"><option value="package">Per kemasan</option><option value="unit">Per unit</option></select></label>
+                        <label class="grid gap-1 text-sm">Satuan (UoM)
+                            <input :name="'packages['+index+'][uom]'" x-model="row.uom" maxlength="50" placeholder="Misal: PCS, BOX, KG" class="rounded-lg border-slate-300">
+                        </label>
                         <label class="grid gap-1 text-sm">Qty Surat Jalan<input type="number" min="0.001" step="0.001" :name="'packages['+index+'][document_qty]'" x-model="row.document_qty" required class="rounded-lg border-slate-300"></label>
                         <label class="grid gap-1 text-sm">Qty Layak Terima<input type="number" min="0" step="0.001" :name="'packages['+index+'][received_qty]'" x-model="row.received_qty" class="rounded-lg border-slate-300"></label>
                         <label class="grid gap-1 text-sm">Lot / Serial<input :name="'packages['+index+'][lot_number]'" x-model="row.lot_number" maxlength="80" class="rounded-lg border-slate-300"></label>

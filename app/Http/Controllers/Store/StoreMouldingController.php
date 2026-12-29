@@ -86,6 +86,7 @@ class StoreMouldingController extends Controller
             'arrival_date' => 'required|date_format:Y-m-d',
             'packages' => 'required|array|min:1|max:100',
             'packages.*.item_code' => 'required|string|max:100',
+            'packages.*.uom' => 'nullable|string|max:50',
             'packages.*.po_number' => 'required|string|max:80',
             'packages.*.lot_number' => 'nullable|string|max:80',
             'packages.*.location' => 'required|string|max:80',
@@ -129,14 +130,18 @@ class StoreMouldingController extends Controller
                     ]);
                 }
 
-                $items = MasterListMaterial::selectable()->whereIn('item_code', array_column($data['packages'], 'item_code'))
+                $items = MasterListMaterial::query()->whereIn('item_code', array_column($data['packages'], 'item_code'))
                     ->get()->keyBy(fn (MasterListMaterial $item) => strtoupper($item->item_code));
                 foreach ($data['packages'] as $index => $line) {
                     $item = $items->get(strtoupper($line['item_code']));
                     $document = self::units($line['document_qty']);
                     $received = self::units($line['received_qty'] ?? 0);
-                    if (! $item || ! filled($item->purchasing_uom)) {
-                        throw ValidationException::withMessages(["packages.{$index}.item_code" => 'Pilih item aktif dengan Purchasing UoM terisi di Master List Material.']);
+                    if (! $item || $item->is_hidden) {
+                        throw ValidationException::withMessages(["packages.{$index}.item_code" => "Item {$line['item_code']} tidak tersedia di Master List Material."]);
+                    }
+                    $uom = $line['uom'] ?? $item->purchasing_uom;
+                    if (blank($uom)) {
+                        throw ValidationException::withMessages(["packages.{$index}.uom" => 'Isi satuan barang pada form penerimaan.']);
                     }
                     if ($document < 1 || $received > $document || ($line['label_mode'] === 'unit' && ($document !== 1000 || ! in_array($received, [0, 1000], true)))) {
                         throw ValidationException::withMessages(["packages.{$index}.received_qty" => 'Qty diterima harus dalam batas surat jalan. Mode per unit memakai 1 unit per label.']);
@@ -149,7 +154,7 @@ class StoreMouldingController extends Controller
                         'label_id' => (string) Str::uuid(),
                         'item_code' => $item->item_code,
                         'item_name' => $item->item_description,
-                        'uom' => $item->purchasing_uom,
+                        'uom' => $uom,
                         'po_number' => $line['po_number'],
                         'lot_number' => $line['lot_number'] ?? null,
                         'location' => $line['location'],
