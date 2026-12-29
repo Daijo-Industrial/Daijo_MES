@@ -40,3 +40,9 @@ together with the imported rows.
   - **DO Breakdown Modal**: Progress scan breakdown per item with 1-click link to scan processing page (`/so/process/{docNum}`).
   - **Instant CSV Export**: Streaming UTF-8 BOM CSV download for delivery audits.
 
+
+## Packaging cutoff
+
+The Packaging cutoff at `/barcode/summary` is stored in `operational_cutoffs`
+under `store_packaging`. It uses the label generation date and persists across
+cache clears. Clearing this cutoff removes only the Packaging entry.

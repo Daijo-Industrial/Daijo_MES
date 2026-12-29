@@ -2,13 +2,13 @@
 
 namespace App\Livewire\Wms;
 
+use App\Models\OperationalCutoff;
 use App\Models\WmsPalletForm;
 use App\Models\WmsPosition;
 use App\Models\WmsRack;
 use App\Models\WmsWarehouse;
 use App\Services\WmsService;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -70,11 +70,8 @@ class PalletFormIndex extends Component
 
     public function mount(): void
     {
-        $cachedCutoff = Cache::get('wms_pallet_history_cutoff_date');
-        if (is_string($cachedCutoff) && $cachedCutoff !== '') {
-            $this->activeCutoffDate = $cachedCutoff;
-            $this->cutoffDate = $cachedCutoff;
-        }
+        $this->activeCutoffDate = OperationalCutoff::dateFor(OperationalCutoff::WAREHOUSE_FINISHED_GOODS);
+        $this->cutoffDate = $this->activeCutoffDate ?? '';
     }
 
     public function applyCutoff(WmsService $wmsService): void
@@ -89,7 +86,9 @@ class PalletFormIndex extends Component
         $cutoffStart = Carbon::parse($this->cutoffDate)->startOfDay();
         $normalizedDate = $cutoffStart->format('Y-m-d');
 
-        $unassignedCount = DB::transaction(function () use ($cutoffStart, $wmsService) {
+        $unassignedCount = DB::transaction(function () use ($cutoffStart, $normalizedDate, $wmsService) {
+            OperationalCutoff::setDate(OperationalCutoff::WAREHOUSE_FINISHED_GOODS, $normalizedDate);
+
             $assignedPallets = WmsPalletForm::where('created_at', '<', $cutoffStart)
                 ->whereNotNull('position_id')
                 ->get(['pallet_id', 'position_id']);
@@ -113,7 +112,6 @@ class PalletFormIndex extends Component
             return $assignedPallets->count();
         });
 
-        Cache::forever('wms_pallet_history_cutoff_date', $normalizedDate);
         $this->activeCutoffDate = $normalizedDate;
         $this->cutoffDate = $normalizedDate;
         $this->resetPage();
@@ -126,7 +124,7 @@ class PalletFormIndex extends Component
 
     public function resetCutoff(): void
     {
-        Cache::forget('wms_pallet_history_cutoff_date');
+        OperationalCutoff::setDate(OperationalCutoff::WAREHOUSE_FINISHED_GOODS, null);
         $this->activeCutoffDate = null;
         $this->cutoffDate = '';
         $this->resetPage();
@@ -909,6 +907,8 @@ class PalletFormIndex extends Component
 
     public function render(WmsService $wmsService)
     {
+        $this->activeCutoffDate = OperationalCutoff::dateFor(OperationalCutoff::WAREHOUSE_FINISHED_GOODS);
+
         // Self-healing 1: Backfill assigned_at for any pallet with position_id but assigned_at IS NULL
         $unassignedAtPallets = WmsPalletForm::whereNotNull('position_id')
             ->whereNull('assigned_at')

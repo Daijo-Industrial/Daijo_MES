@@ -16,7 +16,7 @@ class StoreDashboard extends Component
 
     public function loadSummary()
     {
-        $allData = BarcodePackagingDetail::with('masterBarcode')
+        $allData = BarcodePackagingDetail::afterPackagingCutoff()->with('masterBarcode')
             ->select('partNo', 'label', 'position', 'scantime', 'noDokumen', 'created_at', 'masterId')
             ->orderBy('partNo')
             ->orderBy('label')

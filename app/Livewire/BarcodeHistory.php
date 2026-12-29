@@ -53,7 +53,7 @@ class BarcodeHistory extends Component
             return;
         }
 
-        $rangeIds = StoreBoxDetail::whereBetween('label', [$this->rangeFrom, $this->rangeTo])
+        $rangeIds = StoreBoxDetail::afterPackagingCutoff()->whereBetween('label', [$this->rangeFrom, $this->rangeTo])
             ->when($this->part_no, fn ($q) => $q->where('part_no', 'like', '%' . $this->part_no . '%'))
             ->pluck('id')
             ->map(fn ($id) => (string) $id)
@@ -72,7 +72,7 @@ class BarcodeHistory extends Component
 
     public function getRecordsProperty()
     {
-        return StoreBoxDetail::query()
+        return StoreBoxDetail::afterPackagingCutoff()
             ->when($this->part_no, fn ($q) => $q->where('part_no', 'like', '%' . $this->part_no . '%'))
             ->when($this->remark, fn ($q) => $q->where('remark', 'like', '%' . $this->remark . '%'))
             ->when($this->date_from, fn ($q) => $q->whereDate('created_at', '>=', $this->date_from))

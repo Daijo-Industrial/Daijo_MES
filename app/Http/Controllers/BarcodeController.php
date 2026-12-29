@@ -7,12 +7,12 @@ use App\Models\BarcodePackagingDetail;
 use App\Models\BarcodePackagingMaster;
 use App\Models\Customer;
 use App\Models\MasterDataRogPartName;
+use App\Models\OperationalCutoff;
 use App\Models\StoreBoxData;
 use App\Models\StoreBoxDetail;
 use App\Services\PackagingUsageService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Milon\Barcode\DNS1D;
@@ -37,7 +37,7 @@ class BarcodeController extends Controller
         $isReprintSearch = $reprintPartNo !== '';
 
         $datas = StoreBoxData::orderBy('part_no')->get();
-        $labels = StoreBoxDetail::with('boxData')->orderByDesc('id');
+        $labels = StoreBoxDetail::afterPackagingCutoff()->with('boxData')->orderByDesc('id');
         $recentLabels = $isReprintSearch
             ? $labels->where('part_no', $reprintPartNo)
                 ->when($reprintLabel !== '', fn ($query) => $query->where('label', $reprintLabel))
@@ -352,8 +352,8 @@ class BarcodeController extends Controller
             ->delete();
 
         $customers = Customer::orderBy('name')->get();
-        $recentMasters = BarcodePackagingMaster::withCount('detailBarcode')
-            ->with(['detailBarcode' => fn ($q) => $q->orderBy('id', 'asc')])
+        $recentMasters = BarcodePackagingMaster::withVisibleDetails()
+            ->withCount(['detailBarcode' => fn ($details) => $details->afterPackagingCutoff()])
             ->orderBy('created_at', 'desc')
             ->take(25)
             ->get();
@@ -446,7 +446,7 @@ class BarcodeController extends Controller
     }
 
     // function untuk memproses data dari processInAndOut masuk ke dalam database
-    public function storeInAndOut(Request $request)
+    public function storeInAndOut(Request $request, PackagingUsageService $usageService)
     {
         $data = $request->all();
         // dd($request->all());
@@ -461,10 +461,16 @@ class BarcodeController extends Controller
 
         $counter = 1;
         $successfulLabels = [];
+        $excludedLabels = [];
         while (isset($data['partno' . $counter])) {
 
             $partNo = $data['partno' . $counter];
             $label = $data['label' . $counter];
+            if (! $usageService->allowsLabel($partNo, (string) $label)) {
+                $excludedLabels[] = $partNo.'/'.$label;
+                $counter++;
+                continue;
+            }
 
             // Check for duplicates
             // Ambil position terbaru dari kombinasi partNo + label
@@ -513,13 +519,17 @@ class BarcodeController extends Controller
             $successMessage = 'Tidak ada data baru yang berhasil discan (mungkin sudah ada atau part number tidak valid)';
         }
 
+        if ($excludedLabels) {
+            $successMessage .= ' Label di luar cutoff: '.implode(', ', $excludedLabels).'.';
+        }
+
         return redirect()->route('inandout.index')->with('success', $successMessage);
     }
 
     // view summary barcode store in and out
     public function barcodelist()
     {
-        $items = BarcodePackagingMaster::with('detailbarcode')
+        $items = BarcodePackagingMaster::withVisibleDetails()
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -546,7 +556,7 @@ class BarcodeController extends Controller
             }
 
             // Process detail records for noDokumen
-            foreach ($item->detailbarcode as $detail) {
+            foreach ($item->detailBarcode as $detail) {
                 if ($detail->noDokumen === $noDokumen) {
                     $result[$masterId][$noDokumen][] = [
                         'partNo' => $detail->partNo,
@@ -569,7 +579,7 @@ class BarcodeController extends Controller
     // function untuk filter view summary barcode store in and out
     public function filter(Request $request)
     {
-        $query = BarcodePackagingMaster::with('detailbarcode');
+        $query = BarcodePackagingMaster::withVisibleDetails();
 
         if ($request->filled('tipeBarcode')) {
             $query->where('tipeBarcode', $request->tipeBarcode);
@@ -605,7 +615,7 @@ class BarcodeController extends Controller
                 $result[$masterId][$noDokumen] = [];
             }
 
-            foreach ($item->detailbarcode as $detail) {
+            foreach ($item->detailBarcode as $detail) {
                 if ($detail->noDokumen === $noDokumen) {
                     $result[$masterId][$noDokumen][] = [
                         'partNo' => $detail->partNo,
@@ -626,11 +636,11 @@ class BarcodeController extends Controller
     // view summary barcode store in and out(2)
     public function latestitemdetails(Request $request)
     {
-        $partNumbers = BarcodePackagingDetail::select('partNo')->distinct()->orderBy('partNo')->get();
+        $partNumbers = BarcodePackagingDetail::afterPackagingCutoff()->select('partNo')->distinct()->orderBy('partNo')->get();
 
         $query = DB::table('barcode_packaging_details as d')
             ->joinSub(
-                DB::table('barcode_packaging_details')
+                BarcodePackagingDetail::afterPackagingCutoff()
                     ->select('partNo', 'label', DB::raw('MAX(id) as max_id'))
                     ->where('label', '!=', 'ADJUST')
                     ->groupBy('partNo', 'label'),
@@ -664,11 +674,7 @@ class BarcodeController extends Controller
         abort_unless($request->user()->hasRoleAccess('STORE') || $request->user()->hasRoleAccess('WAREHOUSE'), 403);
 
         $data = $request->validate(['cutoff_date' => 'present|nullable|date_format:Y-m-d']);
-        if ($data['cutoff_date'] === null) {
-            Cache::forget(PackagingUsageService::CUTOFF_KEY);
-        } else {
-            Cache::forever(PackagingUsageService::CUTOFF_KEY, $data['cutoff_date']);
-        }
+        OperationalCutoff::setDate(OperationalCutoff::STORE_PACKAGING, $data['cutoff_date']);
 
         return redirect()->route('summaryDashboard')->with('cutoffStatus', $data['cutoff_date']
             ? 'Cutoff saldo kemasan disimpan.'
@@ -678,7 +684,8 @@ class BarcodeController extends Controller
     // view summary barcode store in and out (3)
     public function historybarcodelist(Request $request)
     {
-        $query = BarcodePackagingMaster::with(['detailbarcode' => function ($query) use ($request) {
+        $query = BarcodePackagingMaster::withVisibleDetails()->with(['detailBarcode' => function ($query) use ($request) {
+            $query->afterPackagingCutoff();
             if ($request->has('partNo') && $request->partNo != '') {
                 $query->where('partNo', $request->partNo);
             }
@@ -699,7 +706,7 @@ class BarcodeController extends Controller
 
         $items = $query->get();
 
-        $distinctPartNos = BarcodePackagingDetail::select('partNo')->distinct()->get();
+        $distinctPartNos = BarcodePackagingDetail::afterPackagingCutoff()->select('partNo')->distinct()->get();
 
         return view('barcodeinandout.historylisttable', compact('items', 'distinctPartNos'));
     }
@@ -720,8 +727,7 @@ class BarcodeController extends Controller
 
         // Retrieve data based on location mapping
         $locationData = $positionMapping[$location];
-        $datas = BarcodePackagingDetail::where('position', $locationData['position'])
-            ->orWhere('position', $locationData['customerPosition'])
+        $datas = BarcodePackagingDetail::afterPackagingCutoff()->whereIn('position', array_values($locationData))
             ->get();
 
         $names = MasterDataRogPartName::get();
@@ -1465,7 +1471,7 @@ class BarcodeController extends Controller
 
     public function indexStoreBoxDetail(Request $request)
     {
-        $query = StoreBoxDetail::with('boxData');
+        $query = StoreBoxDetail::afterPackagingCutoff()->with('boxData');
 
         if ($request->filled('part_no')) {
             $query->where('part_no', 'like', '%' . $request->part_no . '%');
@@ -1482,7 +1488,7 @@ class BarcodeController extends Controller
 
     public function updateStoreBoxDetail(Request $request, $id)
     {
-        $detail = StoreBoxDetail::findOrFail($id);
+        $detail = StoreBoxDetail::afterPackagingCutoff()->findOrFail($id);
 
         $request->validate([
             'status' => 'required|in:active,non-active',
@@ -1505,7 +1511,11 @@ class BarcodeController extends Controller
             return redirect()->back()->with('error', 'Pilih barcode yang ingin di-print ulang!');
         }
 
-        $records = StoreBoxDetail::whereIn('id', $ids)->orderBy('part_no')->orderBy('label')->get();
+        $records = StoreBoxDetail::afterPackagingCutoff()->whereIn('id', $ids)->orderBy('part_no')->orderBy('label')->get();
+        if ($records->isEmpty()) {
+            return redirect()->back()->with('error', 'Label yang dipilih tidak tersedia untuk cetak ulang.');
+        }
+
         $barcodes = [];
 
         foreach ($records as $record) {

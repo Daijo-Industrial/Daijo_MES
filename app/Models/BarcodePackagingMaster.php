@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\PackagingUsageService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class BarcodePackagingMaster extends Model
@@ -16,6 +18,13 @@ class BarcodePackagingMaster extends Model
         'tipeBarcode',
         'location',
     ];
+
+    public function scopeWithVisibleDetails(Builder $query): Builder
+    {
+        return app(PackagingUsageService::class)->cutoffDate()
+            ? $query->withWhereHas('detailBarcode', fn ($details) => $details->afterPackagingCutoff())
+            : $query->with('detailBarcode');
+    }
 
     public function detailBarcode()
     {

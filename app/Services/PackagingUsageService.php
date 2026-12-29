@@ -2,17 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\OperationalCutoff;
+use App\Models\StoreBoxDetail;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class PackagingUsageService
 {
-    public const CUTOFF_KEY = 'packaging_summary_cutoff_date';
-
     public function cutoffDate(): ?string
     {
-        return Cache::get(self::CUTOFF_KEY);
+        return OperationalCutoff::dateFor(OperationalCutoff::STORE_PACKAGING);
     }
 
     public function applyCutoff(Builder $query, string $movement, ?string $cutoff): Builder
@@ -23,6 +22,14 @@ class PackagingUsageService
                 ->whereColumn('generated.part_no', $movement.'.partNo')
                 ->whereRaw("CAST(generated.label AS CHAR) = {$movement}.label")
                 ->where('generated.created_at', '>=', $cutoff.' 00:00:00')));
+    }
+
+    public function allowsLabel(string $partNo, string $label): bool
+    {
+        return ! $this->cutoffDate() || StoreBoxDetail::afterPackagingCutoff()
+            ->where('part_no', $partNo)
+            ->whereRaw('CAST(label AS CHAR) = ?', [$label])
+            ->exists();
     }
 
     public function completedCycles(?string $cutoff = null): Builder
