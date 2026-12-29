@@ -112,6 +112,11 @@ Route::middleware('auth')->group(function () {
 
                 return view('wms.pallet_form_print', compact('palletForm'));
             })->name('pallet-form.print');
+            Route::get('/pallet-form/print-label/{id}', function ($id) {
+                $palletForm = WmsPalletForm::with(['position.rack.warehouse', 'details'])->findOrFail($id);
+
+                return view('wms.pallet_form_print_label', compact('palletForm'));
+            })->name('pallet-form.print-label');
         });
 
         Route::prefix('material-warehouse')->name('mwh.')->group(function () {
