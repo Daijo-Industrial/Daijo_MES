@@ -37,33 +37,34 @@ class MasterListMaterialImport implements ShouldQueue, ToCollection, WithChunkRe
     public function collection(Collection $rows)
     {
         $now = now();
-        $upsertData = [];
+        $upsertData = [[], []];
 
         foreach ($rows as $row) {
             $rowArray = is_array($row) ? $row : (method_exists($row, 'toArray') ? $row->toArray() : (array) $row);
 
             $itemCode = $this->cleanValue(
-                $this->getValueByKeys($rowArray, ['item_no', 'item_no.', 'item_code', 'item_number'], 1)
+                $this->getValueByKeys($rowArray, ['item_no', 'item_no.', 'item_code', 'item_number', 'itemcode'], 1)
             );
 
             // Skip row if item_code is missing/empty or header label string
-            if (! $itemCode || in_array(strtolower($itemCode), ['item_no', 'item no', 'item_no.', 'item no.', 'item_code', 'item code', '#', 'item number'])) {
+            if ($itemCode === null || in_array(strtolower($itemCode), ['item_no', 'item no', 'item_no.', 'item no.', 'item_code', 'item code', '#', 'item number'])) {
                 continue;
             }
 
             $itemDesc = $this->cleanValue(
-                $this->getValueByKeys($rowArray, ['item_description', 'item_desc', 'description'], 2)
+                $this->getValueByKeys($rowArray, ['item_description', 'item_desc', 'description', 'itemname'], 2)
             );
 
+            $groupKeys = ['item_group', 'item_group_code', 'itmsgrpcod'];
+            $hasGroup = (bool) array_intersect($groupKeys, array_keys($rowArray));
             $supplier = $this->cleanValue(
-                $this->getValueByKeys($rowArray, ['preferred_supplier', 'preferred', 'supplier'], 3)
+                $this->getValueByKeys($rowArray, ['preferred_supplier', 'preferred', 'supplier', 'cardcode'], $hasGroup ? 4 : 3)
             );
-
             $uom = $this->cleanValue(
-                $this->getValueByKeys($rowArray, ['purchasing_uom', 'purchasing', 'uom'], 4)
+                $this->getValueByKeys($rowArray, ['purchasing_uom', 'purchasing', 'uom', 'buyunitmsr'], $hasGroup ? 5 : 4)
             );
 
-            $upsertData[] = [
+            $material = [
                 'item_code' => $itemCode,
                 'item_description' => $itemDesc,
                 'preferred_supplier' => $supplier,
@@ -71,20 +72,26 @@ class MasterListMaterialImport implements ShouldQueue, ToCollection, WithChunkRe
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
+            if ($hasGroup) {
+                $material['item_group'] = $this->cleanValue($this->getValueByKeys($rowArray, $groupKeys, 3));
+            }
+            $upsertData[(int) $hasGroup][$itemCode] = $material;
         }
 
-        if (! empty($upsertData)) {
-            MasterListMaterial::upsert(
-                $upsertData,
-                ['item_code'], // unique key for match
-                ['item_description', 'preferred_supplier', 'purchasing_uom', 'updated_at']
-            );
+        foreach ($upsertData as $withGroup => $materials) {
+            if ($materials) {
+                $updated = ['item_description', 'preferred_supplier', 'purchasing_uom', 'updated_at'];
+                if ($withGroup) {
+                    $updated[] = 'item_group';
+                }
+                MasterListMaterial::upsert(array_values($materials), ['item_code'], $updated);
+            }
         }
 
         // Increment processed rows in cache for live status bar
         $cacheKey = 'mwh_import_progress_' . $this->batchId;
         $current = Cache::get($cacheKey, ['status' => 'processing', 'processed' => 0]);
-        $current['processed'] = ($current['processed'] ?? 0) + count($upsertData);
+        $current['processed'] = ($current['processed'] ?? 0) + count($upsertData[0]) + count($upsertData[1]);
         Cache::put($cacheKey, $current, 3600);
     }
 

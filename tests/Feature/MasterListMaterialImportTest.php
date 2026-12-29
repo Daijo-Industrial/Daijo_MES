@@ -17,8 +17,10 @@ class MasterListMaterialImportTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'cache.default' => 'array']);
         $this->createTestSchema();
         (require database_path('migrations/2026_12_22_000003_add_is_hidden_to_master_list_materials.php'))->up();
+        (require database_path('migrations/2026_12_22_000008_add_item_group_to_master_list_materials_table.php'))->up();
     }
 
     private function createTestSchema(): void
@@ -113,6 +115,35 @@ class MasterListMaterialImportTest extends TestCase
             'item_code' => '182-BEATS-SPK',
             'preferred_supplier' => 'VMI0000561',
         ]);
+    }
+
+    public function test_sap_item_group_import_updates_existing_material_in_place(): void
+    {
+        $item = MasterListMaterial::create(['item_code' => '00042', 'item_description' => 'Lama', 'item_group' => '105']);
+        $item->forceFill(['is_hidden' => true])->save();
+        MasterListMaterial::create(['item_code' => 'NOT-IN-FILE']);
+        $import = new MasterListMaterialImport('sap-group');
+        $import->collection(collect([[
+            'item_no' => '00042', 'item_description' => 'Baru', 'item_group' => 104,
+            'preferred_supplier' => 'VMI000091', 'purchasing_uom' => 'PCS',
+        ], [
+            'itemcode' => '00043', 'itemname' => 'Material Baru', 'itmsgrpcod' => 167,
+            'cardcode' => 'VMI000092', 'buyunitmsr' => 'KG',
+        ]]));
+
+        $item->refresh();
+        $this->assertSame('104', $item->item_group);
+        $this->assertSame('Baru', $item->item_description);
+        $this->assertSame('VMI000091', $item->preferred_supplier);
+        $this->assertSame('PCS', $item->purchasing_uom);
+        $this->assertTrue($item->is_hidden);
+        $this->assertDatabaseHas('master_list_materials', ['item_code' => '00043', 'item_group' => '167', 'purchasing_uom' => 'KG']);
+        $this->assertDatabaseHas('master_list_materials', ['item_code' => 'NOT-IN-FILE']);
+
+        $import->collection(collect([[
+            'item_no' => '00042', 'item_description' => 'Impor lama', 'preferred_supplier' => 'VMI000093', 'purchasing_uom' => 'PCS',
+        ]]));
+        $this->assertSame('104', $item->fresh()->item_group);
     }
 
     public function test_can_render_master_list_material_index_component()
