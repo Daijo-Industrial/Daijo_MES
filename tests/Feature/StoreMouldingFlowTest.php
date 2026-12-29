@@ -56,7 +56,8 @@ class StoreMouldingFlowTest extends TestCase
         $firstPrint = $this->get('/store-moulding/penerimaan/1/label')->assertOk()
             ->assertSee('Qty Awal 20 PCS')->assertSee('data:image/svg+xml;base64,')->getContent();
         $this->getJson('/store-moulding/lookup?label='.$qr)->assertOk()->assertJsonPath('grpo_number', null);
-        $this->get('/store-moulding')->assertOk()->assertSee('Pending');
+        $this->get('/store-moulding?tab=penerimaan')->assertOk()->assertSee('Pending');
+        $this->get('/store-moulding?tab=label')->assertOk()->assertSee($package->label_id);
         $this->get('/store-moulding/bon-keluar')->assertOk();
 
         $issue = [
@@ -84,7 +85,7 @@ class StoreMouldingFlowTest extends TestCase
         $this->postJson('/store-moulding/retur/1', array_replace($return, ['request_key' => (string) Str::uuid(), 'qty' => '4']))
             ->assertUnprocessable()->assertJsonValidationErrors('qty');
         $this->assertDatabaseCount('store_moulding_movements', 2);
-        $this->get('/store-moulding?search=PIN')->assertOk()->assertSee('RETURN-2')->assertSee('17 PCS');
+        $this->get('/store-moulding?tab=kartu-stok&search=PIN')->assertOk()->assertSee('RETURN-2')->assertSee('17 PCS');
     }
 
     public function test_mixed_bon_does_not_deduct_ready_stock_if_one_grpo_is_pending(): void

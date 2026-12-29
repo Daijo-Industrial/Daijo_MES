@@ -1,9 +1,12 @@
 <x-app-layout>
     <main class="mx-auto max-w-3xl space-y-4 px-4 py-6">
-        <a href="{{ route('store-moulding.index') }}" class="text-sm font-semibold text-blue-700">← Store Moulding</a>
-        <h1 class="text-2xl font-bold">Retur OUT-{{ $outgoing->document_id }}</h1>
+        <header class="rounded-2xl bg-slate-900 px-5 py-5 text-white sm:px-7">
+            <a href="{{ route('store-moulding.index') }}" class="text-sm font-semibold text-slate-300 hover:text-white">← Store Moulding</a>
+            <h1 class="mt-2 text-2xl font-bold tracking-tight">Retur OUT-{{ $outgoing->document_id }}</h1>
+            <p class="mt-1 text-sm text-slate-300">Catat barang layak pakai yang kembali ke lokasi asal.</p>
+        </header>
         @include('store-moulding.form-status')
-        <form method="POST" action="{{ route('store-moulding.return', $outgoing->id) }}" class="space-y-3 rounded-xl border bg-white p-4">
+        <form method="POST" action="{{ route('store-moulding.return', $outgoing->id) }}" class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             @csrf
             <input type="hidden" name="request_key" value="{{ old('request_key', (string) \Illuminate\Support\Str::uuid()) }}">
             <p class="font-semibold">{{ $outgoing->item_code }} · {{ $outgoing->location }}</p>
