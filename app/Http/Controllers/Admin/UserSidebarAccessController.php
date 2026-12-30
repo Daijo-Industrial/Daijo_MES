@@ -14,9 +14,9 @@ class UserSidebarAccessController extends Controller
     {
         $groups = $this->editableGroups($request, $user, $navigation);
 
-        $storeOptions = $navigation->storeSidebarOptions();
+        $sidebarOptions = $navigation->sidebarOptions();
 
-        return view('admin.user_role_manager.sidebar-access', compact('user', 'groups', 'storeOptions'));
+        return view('admin.user_role_manager.sidebar-access', compact('user', 'groups', 'sidebarOptions'));
     }
 
     public function update(Request $request, User $user, NavigationService $navigation)
@@ -25,7 +25,7 @@ class UserSidebarAccessController extends Controller
         $routes = collect($groups)->pluck('children')->flatten(1)->pluck('name')->unique()->all();
         $data = $request->validate([
             'extra' => ['sometimes', 'array', 'max:500'],
-            'extra.*' => ['string', Rule::in(array_keys($navigation->storeSidebarOptions()))],
+            'extra.*' => ['string', Rule::in(array_keys($navigation->sidebarOptions()))],
             'blocked' => ['sometimes', 'array', 'max:500'],
             'blocked.*' => ['string', Rule::in($routes)],
         ]);

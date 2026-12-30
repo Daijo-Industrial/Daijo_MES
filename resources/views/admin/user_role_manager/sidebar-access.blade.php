@@ -17,16 +17,21 @@
             @csrf
             @method('PUT')
             <fieldset class="rounded-xl border border-slate-200 bg-white px-4 pb-4">
-                <legend class="px-2 text-sm font-bold text-slate-800">Tambah Menu Store</legend>
-                <p class="mb-3 text-sm text-slate-700">Centang menu yang ingin ditampilkan. Halaman tetap mengikuti izin akses pengguna.</p>
+                <legend class="px-2 text-sm font-bold text-slate-800">Tambah Menu Sidebar</legend>
+                <p class="mb-3 text-sm text-slate-700">Pilih menu dari daftar superuser. Izin halaman mengikuti pengaturan akses yang berlaku.</p>
                 <div class="grid gap-2 sm:grid-cols-2">
-                    @foreach($storeOptions as $menu)
-                        <label class="flex items-center gap-3 text-sm text-slate-700">
-                            <input type="checkbox" name="extra[]" value="{{ $menu['name'] }}"
-                                class="rounded border-slate-300 text-blue-700"
-                                @checked(in_array($menu['name'], (array) old('extra', $user->extra_sidebar_routes ?? []), true))>
-                            {{ $menu['label'] }}
-                        </label>
+                    @foreach(collect($sidebarOptions)->groupBy('group') as $groupName => $menus)
+                        <section class="space-y-2 rounded-lg border border-slate-200 p-3">
+                            <h3 class="text-sm font-semibold text-slate-900">{{ $groupName }}</h3>
+                            @foreach($menus as $menu)
+                                <label class="flex items-center gap-3 text-sm text-slate-700">
+                                    <input type="checkbox" name="extra[]" value="{{ $menu['name'] }}"
+                                        class="rounded border-slate-300 text-blue-700"
+                                        @checked(in_array($menu['name'], (array) old('extra', $user->extra_sidebar_routes ?? []), true))>
+                                    {{ $menu['label'] }}
+                                </label>
+                            @endforeach
+                        </section>
                     @endforeach
                 </div>
             </fieldset>
