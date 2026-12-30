@@ -116,4 +116,33 @@ class NavigationServiceTest extends TestCase
 
         (new \App\Http\Middleware\RestrictSidebarRoutes)->handle($request, fn () => response('OK'));
     }
+
+    public function test_selected_store_page_opens_and_removing_selection_revokes_access(): void
+    {
+        $user = new User;
+        $user->extra_sidebar_routes = ['wms.prepare-shipment'];
+        $middleware = new \App\Http\Middleware\EnsureStoreAccess;
+        $request = \Illuminate\Http\Request::create('/wms/prepare-pengiriman', 'GET', [], [], [], [
+            'HTTP_ACCEPT' => 'application/json',
+        ]);
+        $request->setUserResolver(fn () => $user);
+        $next = fn () => response('OK');
+
+        $route = (new \Illuminate\Routing\Route('GET', 'wms/prepare-pengiriman', $next))
+            ->name('wms.prepare-shipment');
+        $request->setRouteResolver(fn () => $route);
+        $this->assertSame(200, $middleware->handle($request, $next)->getStatusCode());
+
+        $other = (new \Illuminate\Routing\Route('GET', 'wms/mapping', $next))->name('wms.mapping');
+        $request->setRouteResolver(fn () => $other);
+        $this->assertSame(403, $middleware->handle($request, $next)->getStatusCode());
+
+        $request->setRouteResolver(fn () => $route);
+        $request->setMethod('POST');
+        $this->assertSame(403, $middleware->handle($request, $next)->getStatusCode());
+
+        $request->setMethod('GET');
+        $user->extra_sidebar_routes = [];
+        $this->assertSame(403, $middleware->handle($request, $next)->getStatusCode());
+    }
 }

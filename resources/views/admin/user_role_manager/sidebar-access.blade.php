@@ -18,7 +18,7 @@
             @method('PUT')
             <fieldset class="rounded-xl border border-slate-200 bg-white px-4 pb-4">
                 <legend class="px-2 text-sm font-bold text-slate-800">Tambah Menu Sidebar</legend>
-                <p class="mb-3 text-sm text-slate-700">Pilih menu dari daftar superuser. Izin halaman mengikuti pengaturan akses yang berlaku.</p>
+                <p class="mb-3 text-sm text-slate-700">Menu Store yang dipilih juga memberikan izin membuka halaman utamanya. Izin tambahan ini dicabut saat pilihan dilepas.</p>
                 <div class="grid gap-2 sm:grid-cols-2">
                     @foreach(collect($sidebarOptions)->groupBy('group') as $groupName => $menus)
                         <section class="space-y-2 rounded-lg border border-slate-200 p-3">
