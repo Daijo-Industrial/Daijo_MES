@@ -135,15 +135,15 @@
             </select>
         </div>
 
-        {{-- Status Sisa --}}
+        {{-- WIP Balance --}}
         <div>
-            <label for="filter-sisa" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">Sisa Status</label>
+            <label for="filter-sisa" class="block text-[11px] font-semibold text-slate-600 uppercase mb-1">WIP Balance</label>
             <select id="filter-sisa" name="sisa_filter" class="w-full border-slate-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-2 bg-white">
-                <option value="">All Sisa</option>
-                <option value="open" {{ request('sisa_filter') === 'open' ? 'selected' : '' }}>Open Sisa</option>
-                <option value="reconciled" {{ request('sisa_filter') === 'reconciled' ? 'selected' : '' }}>Sisa Tertutup</option>
-                <option value="has_sisa" {{ request('sisa_filter') === 'has_sisa' ? 'selected' : '' }}>Has Sisa (&gt; 0)</option>
-                <option value="ideal" {{ request('sisa_filter') === 'ideal' ? 'selected' : '' }}>Ideal (= 0)</option>
+                <option value="">All Balances</option>
+                <option value="open" {{ request('sisa_filter') === 'open' ? 'selected' : '' }}>Open Remainder</option>
+                <option value="reconciled" {{ request('sisa_filter') === 'reconciled' ? 'selected' : '' }}>Reconciled</option>
+                <option value="has_sisa" {{ request('sisa_filter') === 'has_sisa' ? 'selected' : '' }}>Has Remainder (&gt; 0)</option>
+                <option value="ideal" {{ request('sisa_filter') === 'ideal' ? 'selected' : '' }}>Balanced (= 0)</option>
                 <option value="deficit" {{ request('sisa_filter') === 'deficit' ? 'selected' : '' }}>Deficit (&lt; 0)</option>
             </select>
         </div>

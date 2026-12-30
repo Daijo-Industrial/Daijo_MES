@@ -388,27 +388,45 @@ class SecondProcessReportAnalyticsController extends Controller
             ->get(['id', 'report_id', 'ng_name', 'ng_category', 'total_ng', 'ng_input_item']);
 
         $categoryTotals = [];
-        $defectTotals = [];
+        $defectTotalsByCategory = ['' => []];
 
         foreach ($ngRecords as $rec) {
             $label = $rec->ng_name ?: ($rec->ng_category ?: 'Uncategorized');
             $allocations = $this->parseNgRemarkAllocations($rec->ng_input_item, (int) $rec->total_ng);
 
-            foreach ($allocations as $cat => $qty) {
-                $categoryTotals[$cat] = ($categoryTotals[$cat] ?? 0) + $qty;
+            $qty = (int) $rec->total_ng;
+            if ($qty > 0) {
+                $defectTotalsByCategory[''][$label] = ($defectTotalsByCategory[''][$label] ?? 0) + $qty;
             }
 
-            if ($selectedNgCategory) {
-                $catQty = $allocations[$selectedNgCategory] ?? 0;
+            foreach ($allocations as $cat => $catQty) {
+                $categoryTotals[$cat] = ($categoryTotals[$cat] ?? 0) + $catQty;
                 if ($catQty > 0) {
-                    $defectTotals[$label] = ($defectTotals[$label] ?? 0) + $catQty;
-                }
-            } else {
-                $qty = (int) $rec->total_ng;
-                if ($qty > 0) {
-                    $defectTotals[$label] = ($defectTotals[$label] ?? 0) + $qty;
+                    $defectTotalsByCategory[$cat][$label] = ($defectTotalsByCategory[$cat][$label] ?? 0) + $catQty;
                 }
             }
+        }
+
+        // Build top 10 Pareto dataset for every category (instant client-side switching)
+        $buildPareto = static function (array $totals): array {
+            arsort($totals);
+            $slice = array_slice($totals, 0, 10, true);
+            $sum = array_sum($slice);
+            $out = ['labels' => [], 'values' => [], 'cumulative_pct' => []];
+            $running = 0;
+            foreach ($slice as $lbl => $val) {
+                $running += $val;
+                $out['labels'][] = $lbl;
+                $out['values'][] = (int) $val;
+                $out['cumulative_pct'][] = $sum > 0 ? round(($running / $sum) * 100, 1) : 0;
+            }
+
+            return $out;
+        };
+
+        $paretoByCategory = [];
+        foreach ($defectTotalsByCategory as $catKey => $catTotals) {
+            $paretoByCategory[$catKey] = $buildPareto($catTotals);
         }
 
         // Available NG Remark categories (preset first, then any extra discovered)
@@ -431,24 +449,9 @@ class SecondProcessReportAnalyticsController extends Controller
             }
         }
 
-        // Top 10 Pareto Chart Data
-        arsort($defectTotals);
-        $topSlice = array_slice($defectTotals, 0, 10, true);
-        $totalNgSum = array_sum($topSlice);
-
-        $topNg = [
-            'labels' => [],
-            'values' => [],
-            'cumulative_pct' => [],
-        ];
-
-        $runningSum = 0;
-        foreach ($topSlice as $label => $val) {
-            $runningSum += $val;
-            $topNg['labels'][] = $label;
-            $topNg['values'][] = (int) $val;
-            $topNg['cumulative_pct'][] = $totalNgSum > 0 ? round(($runningSum / $totalNgSum) * 100, 1) : 0;
-        }
+        $topNg = $selectedNgCategory
+            ? ($paretoByCategory[$selectedNgCategory] ?? ['labels' => [], 'values' => [], 'cumulative_pct' => []])
+            : $paretoByCategory[''];
 
         // 5. Output by Shift
         $byShiftRaw = (clone $baseQuery)
@@ -615,6 +618,7 @@ class SecondProcessReportAnalyticsController extends Controller
             'byLine',
             'byLineGroup',
             'topNg',
+            'paretoByCategory',
             'byShift',
             'downtime',
             'topProductsRaw',
