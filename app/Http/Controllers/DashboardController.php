@@ -15,6 +15,7 @@ use App\Models\MachineJob;
 use App\Models\MasterListItem;
 use App\Models\MouldChangeLog;
 use App\Models\OperatorUser;
+use App\Models\OtherDowntimeLog;
 use App\Models\ProductionNgDetail;
 use App\Models\ProductionNgType;
 use App\Models\ProductionOutputLog;
@@ -25,6 +26,7 @@ use App\Models\RepairMachineLog;
 use App\Models\SpkMaster;
 use App\Models\User;
 use App\Models\WmsPalletFormDetail;
+use App\Services\MachineDowntimeService;
 use Carbon\Carbon;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\Label\Label;
@@ -54,6 +56,30 @@ class DashboardController extends Controller
         }
 
         return $loggedIn;
+    }
+
+    protected function guardNotPaused(Request $request, ?int $targetUserId = null)
+    {
+        $userId = $targetUserId ?? $this->resolveTargetMachineUser($request)->id;
+
+        return app(MachineDowntimeService::class)->guardNotPaused($request, $userId);
+    }
+
+    protected function resolvePausedStartGuard(int $userId)
+    {
+        $active = app(MachineDowntimeService::class)->getActiveDowntime($userId);
+        if (! $active) {
+            return null;
+        }
+
+        $message = "Mesin sedang pause ({$active['state']} - {$active['label']}). Selesaikan downtime terlebih dahulu sebelum memulai downtime baru.";
+
+        return response()->json([
+            'error' => $message,
+            'message' => $message,
+            'machine_state' => $active['state'],
+            'paused' => true,
+        ], 423);
     }
 
     public function index(Request $request)
@@ -328,9 +354,15 @@ class DashboardController extends Controller
             ->where('created_at', '<', $logEnd)
             ->get();
 
+        $otherDowntimeLogs = OtherDowntimeLog::where('user_id', $userId)
+            ->where('created_at', '>=', $logStart)
+            ->where('created_at', '<', $logEnd)
+            ->get();
+
         $mouldChangeLogs->each(fn ($log) => $calcDuration($log, 'end_time'));
         $adjustMachineLogs->each(fn ($log) => $calcDuration($log, 'end_time'));
         $repairMachineLogs->each(fn ($log) => $calcDuration($log, 'finish_repair'));
+        $otherDowntimeLogs->each(fn ($log) => $calcDuration($log, 'end_time'));
 
         // ── 10. FILES & TOTAL QUANTITIES ─────────────────────────────────────
         $files = [];
@@ -451,40 +483,27 @@ class DashboardController extends Controller
             $assignedOperators = array_values(array_filter(array_map('trim', explode(',', $machineJob->employee_name))));
         }
 
-        $activeMould = MouldChangeLog::where('user_id', $userId)->whereNull('end_time')->latest()->first();
-        $activeAdjust = AdjustMachineLog::with('ngDetails.ngType')->where('user_id', $userId)->whereNull('end_time')->latest()->first();
-        $activeRepair = RepairMachineLog::where('user_id', $userId)->whereNull('finish_repair')->latest()->first();
+        $downtimeService = app(MachineDowntimeService::class);
+        $activeDowntime = $downtimeService->getActiveDowntime($userId);
 
-        $activeState = 'RUNNING';
-        $activeOperatorName = null;
+        $activeAdjust = $activeDowntime && $activeDowntime['state'] === 'ADJUSTING' ? $activeDowntime['model'] : null;
+        $activeRepair = $activeDowntime && $activeDowntime['state'] === 'REPAIRING' ? $activeDowntime['model'] : null;
+        $activeOther = $activeDowntime && $activeDowntime['state'] === 'OTHER' ? $activeDowntime['model'] : null;
+
+        $activeState = $activeDowntime ? $activeDowntime['state'] : 'RUNNING';
+        $activeOperatorName = $activeDowntime ? $activeDowntime['pic'] : null;
+        $activeDowntimeReason = $activeDowntime ? $activeDowntime['reason'] : null;
+        $activeStateStartTime = $activeDowntime ? $activeDowntime['start_time'] : null;
         $activeOperatorProfile = null;
-        $activeStateStartTime = null;
 
-        if ($activeMould) {
-            $activeState = 'MOULD_CHANGE';
-            $activeOperatorName = $activeMould->pic;
-            $activeStateStartTime = $activeMould->created_at ? $activeMould->created_at->toIso8601String() : null;
-            $opUser = OperatorUser::where('name', $activeMould->pic)->first();
-            $activeOperatorProfile = $opUser && $opUser->profile_picture
-                ? asset('storage/' . $opUser->profile_picture)
-                : asset('images/default_profile.jpg');
-        } elseif ($activeAdjust) {
-            $activeState = 'ADJUSTING';
-            $activeOperatorName = $activeAdjust->pic;
-            $activeStateStartTime = $activeAdjust->created_at ? $activeAdjust->created_at->toIso8601String() : null;
-            $opUser = OperatorUser::where('name', $activeAdjust->pic)->first();
-            $activeOperatorProfile = $opUser && $opUser->profile_picture
-                ? asset('storage/' . $opUser->profile_picture)
-                : asset('images/default_profile.jpg');
-        } elseif ($activeRepair) {
-            $activeState = 'REPAIRING';
-            $activeOperatorName = $activeRepair->pic;
-            $activeStateStartTime = $activeRepair->created_at ? $activeRepair->created_at->toIso8601String() : null;
-            $opUser = OperatorUser::where('name', $activeRepair->pic)->first();
+        if ($activeDowntime && $activeOperatorName) {
+            $opUser = OperatorUser::where('name', $activeOperatorName)->first();
             $activeOperatorProfile = $opUser && $opUser->profile_picture
                 ? asset('storage/' . $opUser->profile_picture)
                 : asset('images/default_profile.jpg');
         }
+
+        $otherDowntimeReasons = MachineDowntimeService::otherReasons();
 
         $checklistProdDate = \Carbon\Carbon::now('Asia/Jakarta')->subHours(7)->subMinutes(30)->format('Y-m-d');
         $hasMaintenanceChecklistToday = \App\Models\MaintenanceCheckHeader::where('machine_id', $userId)->where('date', $checklistProdDate)->exists();
@@ -502,6 +521,8 @@ class DashboardController extends Controller
             'mouldChangeLogs',
             'adjustMachineLogs',
             'repairMachineLogs',
+            'otherDowntimeLogs',
+            'otherDowntimeReasons',
             'zone',
             'pengawasName',
             'pengawasProfile',
@@ -516,6 +537,9 @@ class DashboardController extends Controller
             'outputLogs',
             'activeState',
             'activeAdjust',
+            'activeRepair',
+            'activeOther',
+            'activeDowntimeReason',
             'activeOperatorName',
             'activeOperatorProfile',
             'activeStateStartTime',
@@ -544,6 +568,10 @@ class DashboardController extends Controller
     // function untuk add NG (operator)
     public function addNg(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $request->validate([
             'ng_quantity' => 'required|integer|min:1',
             'ng_type_id' => 'required|integer',
@@ -591,6 +619,10 @@ class DashboardController extends Controller
     // function untuk update ng detail (operator)
     public function updateNgDetail(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $request->validate([
             'ng_quantity' => 'required|integer|min:1',
             'ng_type_id' => 'required|integer',
@@ -633,6 +665,10 @@ class DashboardController extends Controller
     // function untuk delete ng detail (operator)
     public function destroyNgDetail($id)
     {
+        if ($guard = $this->guardNotPaused(request())) {
+            return $guard;
+        }
+
         try {
             $ng = ProductionNgDetail::findOrFail($id);
             $hourly = $ng->hourlyRemark;
@@ -688,6 +724,10 @@ class DashboardController extends Controller
     // function untuk update remark & operator pic & actual (operator)
     public function updateRemark(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $request->validate([
             'remark' => 'nullable|string',
             'actual_production' => 'nullable|integer|min:0',
@@ -734,6 +774,9 @@ class DashboardController extends Controller
     public function updateEmployeeName(Request $request)
     {
         $loggedInUserId = $this->resolveTargetMachineUser($request)->id;
+        if ($guard = $this->guardNotPaused($request, $loggedInUserId)) {
+            return $guard;
+        }
         $machineJob = MachineJob::where('user_id', $loggedInUserId)->first();
         if (! $machineJob) {
             if ($request->ajax() || $request->wantsJson()) {
@@ -795,6 +838,10 @@ class DashboardController extends Controller
     // function untuk update item code di table machine job (operator)
     public function updateMachineJob(Request $request)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         // Validate the input
         $request->validate([
             'dic_id' => 'required|integer',
@@ -1029,6 +1076,10 @@ class DashboardController extends Controller
     // function untuk proses barcode produk per box (operator)
     public function procesProductionBarcodes(Request $request)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $datas = json_decode($request->input('datas'), true);
         $uniquedata = json_decode($request->input('uniqueData'));
         $activeDIC = json_decode($request->input('activedic'));
@@ -1405,6 +1456,10 @@ class DashboardController extends Controller
         // Catatan: completed_quantity di spk_masters tidak di-increment manual di sini,
         // melainkan tersinkronisasi murni dari SAP (Receipt Production / SAP Production Order Sync).
 
+        // Safety net: close any unclosed downtime sessions across all 4 tables
+        // (normally unreachable because the machine screen & endpoints are locked while paused)
+        app(MachineDowntimeService::class)->closeAllOpen($loggedInUserId, '[Auto-closed on SPK submit]');
+
         // Update status DIC jadi done
         DailyItemCode::where('id', $dicId)->update(['is_done' => 1]);
 
@@ -1423,6 +1478,10 @@ class DashboardController extends Controller
     // function untuk reset jobs manual (operator)
     public function resetJobs(Request $request)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $uniquedata = json_decode($request->input('uniqueData'), true);
         $datas = json_decode($request->input('datas'));
 
@@ -1568,22 +1627,9 @@ class DashboardController extends Controller
             return response()->json(['message' => 'Belum ada item yang diassign atau belum ada item yang belum selesai.']);
         }
 
-        // Guard: cek apakah sudah ada mould change aktif (belum selesai)
-        $activeMouldChange = MouldChangeLog::where('user_id', $userId)
-            ->whereNull('end_time')
-            ->first();
-
-        if ($activeMouldChange) {
-            return response()->json([
-                'message' => 'Mould change sudah berjalan',
-                'log_id' => $activeMouldChange->id,
-                'operator' => [
-                    'name' => $operatorUser ? $operatorUser->name : $activeMouldChange->pic,
-                    'profile_path' => $operatorUser && $operatorUser->profile_picture
-                        ? asset('storage/' . $operatorUser->profile_picture)
-                        : asset('images/default_profile.jpg'),
-                ],
-            ]);
+        // Guard: cek apakah ada downtime apapun yang masih aktif (cross-table, HTTP 423)
+        if ($guard = $this->resolvePausedStartGuard($userId)) {
+            return $guard;
         }
 
         // Buat log mould change baru
@@ -1690,22 +1736,9 @@ class DashboardController extends Controller
             return response()->json(['message' => 'Belum ada item yang diassign atau belum ada item yang belum selesai.']);
         }
 
-        // Guard: cek apakah sudah ada adjust machine aktif (belum selesai)
-        $activeAdjustMachine = AdjustMachineLog::where('user_id', $userId)
-            ->whereNull('end_time')
-            ->first();
-
-        if ($activeAdjustMachine) {
-            return response()->json([
-                'message' => 'Adjust machine sudah berjalan',
-                'log_id' => $activeAdjustMachine->id,
-                'operator' => [
-                    'name' => $operatorUser ? $operatorUser->name : $activeAdjustMachine->pic,
-                    'profile_path' => $operatorUser && $operatorUser->profile_picture
-                        ? asset('storage/' . $operatorUser->profile_picture)
-                        : asset('images/default_profile.jpg'),
-                ],
-            ]);
+        // Guard: cek apakah ada downtime apapun yang masih aktif (cross-table, HTTP 423)
+        if ($guard = $this->resolvePausedStartGuard($userId)) {
+            return $guard;
         }
 
         // Simpan log
@@ -1802,23 +1835,9 @@ class DashboardController extends Controller
             }
         }
 
-        // Guard: cek apakah sudah ada repair machine aktif (belum selesai)
-        $activeRepairMachine = RepairMachineLog::where('user_id', $userId)
-            ->whereNull('finish_repair')
-            ->first();
-
-        if ($activeRepairMachine) {
-            return response()->json([
-                'message' => 'Repair machine sudah berjalan',
-                'repair_id' => $activeRepairMachine->id,
-                'log_id' => $activeRepairMachine->id,
-                'operator' => [
-                    'name' => $operatorUser ? $operatorUser->name : $activeRepairMachine->pic,
-                    'profile_path' => $operatorUser && $operatorUser->profile_picture
-                        ? asset('storage/' . $operatorUser->profile_picture)
-                        : asset('images/default_profile.jpg'),
-                ],
-            ]);
+        // Guard: cek apakah ada downtime apapun yang masih aktif (cross-table, HTTP 423)
+        if ($guard = $this->resolvePausedStartGuard($userId)) {
+            return $guard;
         }
 
         // Create a new repair machine log entry
@@ -1886,6 +1905,10 @@ class DashboardController extends Controller
 
     public function resetJob()
     {
+        if ($guard = $this->guardNotPaused(request())) {
+            return $guard;
+        }
+
         $this->resetUserJob(auth()->id());
 
         return redirect()->back()->with('success', 'Job has been resetted!');
@@ -2132,10 +2155,117 @@ class DashboardController extends Controller
         return response()->json(['success' => true, 'message' => 'Repair Machine Log updated successfully']);
     }
 
+    public function startOtherDowntime(Request $request)
+    {
+        $userId = Auth::id();
+
+        $request->validate([
+            'pic_name' => 'required|string|max:255',
+            'reason' => 'required|string|max:255',
+            'remark' => 'nullable|string|max:500',
+            'item_code' => 'nullable|string|max:255',
+            'nik' => 'nullable|string|max:255',
+            'password' => 'nullable|string|max:255',
+        ]);
+
+        if ($guard = $this->resolvePausedStartGuard($userId)) {
+            return $guard;
+        }
+
+        // If credentials supplied, verify server-side
+        if ($request->filled('nik') || $request->filled('password')) {
+            $verified = app(MachineDowntimeService::class)->verifyOperator(
+                $request->input('nik') ?: $request->input('pic_name'),
+                $request->input('password')
+            );
+            if (! $verified) {
+                return response()->json(['error' => 'Invalid NIK or password'], 401);
+            }
+        }
+
+        $operatorUser = OperatorUser::where('name', $request->pic_name)->first();
+        $itemCode = $request->item_code ?: MachineJob::where('user_id', $userId)->value('item_code');
+
+        $log = OtherDowntimeLog::create([
+            'user_id' => $userId,
+            'item_code' => $itemCode ?: 'NON-SCHEDULE',
+            'reason' => trim((string) $request->reason),
+            'pic' => $request->pic_name,
+            'remark' => $request->remark ? trim((string) $request->remark) : null,
+            'created_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'message' => 'Other downtime started',
+            'log_id' => $log->id,
+            'operator' => [
+                'name' => $operatorUser ? $operatorUser->name : $request->pic_name,
+                'profile_path' => $operatorUser && $operatorUser->profile_picture
+                    ? asset('storage/' . $operatorUser->profile_picture)
+                    : asset('images/default_profile.jpg'),
+            ],
+        ]);
+    }
+
+    public function endOtherDowntime(Request $request)
+    {
+        $request->validate([
+            'remarks' => 'nullable|string|max:500',
+            'reason' => 'nullable|string|max:255',
+        ]);
+
+        $userId = Auth::id();
+
+        $otherLog = OtherDowntimeLog::where('user_id', $userId)
+            ->whereNull('end_time')
+            ->latest()
+            ->first();
+
+        if (! $otherLog) {
+            return response()->json(['error' => 'No active other downtime found'], 400);
+        }
+
+        $updateData = [
+            'end_time' => Carbon::now(),
+            'remark' => $request->remarks,
+        ];
+        if ($request->filled('reason')) {
+            $updateData['reason'] = trim((string) $request->reason);
+        }
+
+        $otherLog->update($updateData);
+
+        return response()->json(['message' => 'Other downtime completed']);
+    }
+
+    public function updateOtherDowntimeLog(Request $request, $id)
+    {
+        $request->validate([
+            'created_at' => 'required|date',
+            'end_time' => 'required|date',
+            'reason' => 'nullable|string|max:255',
+            'remark' => 'nullable|string',
+        ]);
+
+        $log = OtherDowntimeLog::findOrFail($id);
+        $log->created_at = Carbon::parse($request->created_at, 'Asia/Jakarta')->setTimezone(config('app.timezone'));
+        $log->end_time = Carbon::parse($request->end_time, 'Asia/Jakarta')->setTimezone(config('app.timezone'));
+        if ($request->filled('reason')) {
+            $log->reason = trim((string) $request->reason);
+        }
+        $log->remark = $request->remark;
+        $log->save();
+
+        return response()->json(['success' => true, 'message' => 'Other Downtime Log updated successfully']);
+    }
+
     public function updateScanData(Request $request, int $scan)
     {
         abort_unless($request->user()->hasRole('OPERATOR'), 403);
         $machine = $this->resolveTargetMachineUser($request);
+        if ($guard = $this->guardNotPaused($request, $machine->id)) {
+            return $guard;
+        }
         $data = $request->validateWithBag('scanEdit', [
             'label' => ['required_without:quantity', 'regex:/^[1-9][0-9]{0,5}$/'],
             'quantity' => ['required_without:label', 'integer', 'min:1', 'max:2147483647'],
@@ -2242,6 +2372,10 @@ class DashboardController extends Controller
     //route untuk delete scan data operator
     public function deleteScanData($id)
     {
+        if ($guard = $this->guardNotPaused(request())) {
+            return $guard;
+        }
+
         $scan = ProductionScannedData::find($id);
         if (! $scan) {
             return back()->with('error', 'Data scan tidak ditemukan');
@@ -2302,6 +2436,10 @@ class DashboardController extends Controller
     //function untuk update cycletime per shift ( per item code)
     public function updateCycleTime(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $request->validate([
             'temporal_cycle_time' => 'required|string|max:255',
         ]);
@@ -2325,6 +2463,10 @@ class DashboardController extends Controller
     // function untuk update lot material per shift (per item code)
     public function updateMaterialLot(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $request->validate([
             'material_lot' => 'nullable|string|max:255',
         ]);
@@ -2358,6 +2500,10 @@ class DashboardController extends Controller
     // Store accessory lot for a DIC
     public function storeAccessoryLot(Request $request, $dicId)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $request->validate([
             'accessory_name' => 'required|string|max:255',
             'accessory_lot' => 'required|string|max:255',
@@ -2385,6 +2531,10 @@ class DashboardController extends Controller
     // Delete accessory lot
     public function deleteAccessoryLot($id)
     {
+        if ($guard = $this->guardNotPaused(request())) {
+            return $guard;
+        }
+
         $lot = DicAccessoryLot::findOrFail($id);
         $lot->delete();
 
@@ -2397,6 +2547,10 @@ class DashboardController extends Controller
     // function untuk update actual produksi yang didapat operator perjam
     public function updateActualProduction(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $request->validate([
             'actual_production' => 'required|integer|min:0',
         ]);
@@ -2419,6 +2573,10 @@ class DashboardController extends Controller
     // function untuk update ng produksi yang didapat operator perjam
     public function updateNgProduction(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         // dd($request->all());
         $request->validate([
             'NG' => 'required|integer|min:0',
@@ -2434,6 +2592,10 @@ class DashboardController extends Controller
     // function untuk update remark dic perjam
     public function updateRemarkDIC(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $validated = $request->validate([
             'remark' => 'nullable|string|max:255',
         ]);
@@ -2448,6 +2610,10 @@ class DashboardController extends Controller
     // function untuk store hourly remark perjam
     public function storeHourlyRemark(Request $request)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $activedic = $request->activedic ? json_decode($request->activedic, true) : null;
         $dicId = $request->input('dic_id') ?: ($activedic['id'] ?? null);
 
@@ -2873,6 +3039,10 @@ class DashboardController extends Controller
     // function untuk update temporal cavity oleh operator per shift per itemcode
     public function updateTemporalCavity(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         // Validasi input
         $validated = $request->validate([
             'temporal_cavity' => 'nullable|integer|min:0',
@@ -2900,6 +3070,10 @@ class DashboardController extends Controller
     // function untuk update cycle time dan cavity sekaligus dari admin operator
     public function updateCycleTimeAndCavity(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         $validated = $request->validate([
             'temporal_cycle_time' => 'required|numeric|min:0.1',
             'temporal_cavity' => 'nullable|integer|min:1',
@@ -3066,6 +3240,10 @@ class DashboardController extends Controller
     // function untuk update resin usage oleh operator per shift per itemcode
     public function updateResinUsage(Request $request, $id)
     {
+        if ($guard = $this->guardNotPaused($request)) {
+            return $guard;
+        }
+
         // Validasi input
         $validated = $request->validate([
             'resin_usage' => 'nullable|numeric|min:0',
@@ -3091,6 +3269,9 @@ class DashboardController extends Controller
     public function storeOutputLog(Request $request)
     {
         $user = $this->resolveTargetMachineUser($request);
+        if ($guard = $this->guardNotPaused($request, $user->id)) {
+            return $guard;
+        }
 
         $itemCode = $user->jobs->item_code ?? null;
 

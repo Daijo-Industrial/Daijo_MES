@@ -28,241 +28,116 @@
         @endif
     </div>
 
-    @unless($isCollabEmbed ?? false)
-    <div class="w-full px-4 pt-4" id="machineStatusContainer">
-        <!-- Unified Machine Status & Control Widget -->
-        <div class="bg-gradient-to-r from-slate-50 to-indigo-50 border border-indigo-100 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
-            
-            <!-- Left Section: Current Status & Pulse Indicator -->
-            <div class="flex items-center space-x-4">
-                <div class="relative flex h-4 w-4">
-                    @if($activeState === 'RUNNING')
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-4 w-4 bg-green-500"></span>
-                    @elseif($activeState === 'MOULD_CHANGE')
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-4 w-4 bg-amber-500"></span>
-                    @elseif($activeState === 'ADJUSTING')
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-4 w-4 bg-blue-500"></span>
-                    @elseif($activeState === 'REPAIRING')
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-4 w-4 bg-red-500"></span>
-                    @endif
-                </div>
-                <div>
-                    <span class="text-[10px] font-semibold text-indigo-600 tracking-wider uppercase block">Status Mesin</span>
-                    <h2 class="text-md font-bold text-gray-800">
-                        @if($activeState === 'RUNNING')
-                            Mesin Berjalan (Running)
-                        @elseif($activeState === 'MOULD_CHANGE')
-                            Sedang Ganti Mould
-                        @elseif($activeState === 'ADJUSTING')
-                            Sedang Adjust Mesin
-                        @elseif($activeState === 'REPAIRING')
-                            Perbaikan Mesin (Repairing)
-                        @endif
-                    </h2>
-                </div>
-            </div>
-
-            <!-- Middle Section: Active Operator Details (Visible when state is not RUNNING) -->
-            @if($activeState !== 'RUNNING')
-                <div class="flex flex-wrap items-center gap-3">
-                    <div class="flex items-center bg-white border border-gray-150 px-4 py-2 rounded-xl shadow-sm space-x-3">
-                        <img 
-                            src="{{ $activeOperatorProfile }}" 
-                            alt="Operator Profile" 
-                            class="w-10 h-10 rounded-full object-cover border border-gray-200"
-                        >
-                        <div>
-                            <span class="text-[10px] text-gray-500 uppercase block">Operator Aktif</span>
-                            <span class="text-xs font-semibold text-gray-800">{{ $activeOperatorName }}</span>
+    @if($activeState !== 'RUNNING')
+        @include('dashboards.partials.operator-paused-state')
+    @else
+        @unless($isCollabEmbed ?? false)
+            <div class="w-full px-4 pt-4" id="machineStatusContainer">
+                <!-- Industrial Machine Status & Control Bar -->
+                <div class="bg-white border border-slate-200 border-t-4 border-t-emerald-500 rounded-xl p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200 rounded shrink-0">
+                            Running
+                        </span>
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-semibold text-slate-500 tracking-wider uppercase block">Machine Status</span>
+                            <h2 class="text-sm font-bold text-slate-900 truncate">
+                                {{ $user->name ?? 'Machine' }}@if(!empty($itemCode)) &middot; {{ $itemCode }}@endif
+                            </h2>
                         </div>
                     </div>
 
-                    <!-- Timer Section -->
-                    <div class="bg-indigo-600 text-white px-4 py-2 rounded-xl shadow-sm text-center min-w-[100px]">
-                        <span class="text-[9px] uppercase tracking-wider block opacity-75">Durasi Aktivitas</span>
-                        <span id="activityTimer" class="font-mono text-sm font-bold" data-start="{{ $activeStateStartTime }}">00:00:00</span>
-                    </div>
-                </div>
-            @endif
+                    <div class="flex flex-wrap gap-2 items-center justify-end">
+                        <button
+                            id="btnOpenMaintenanceChecklist"
+                            class="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-lg border transition flex items-center gap-2 {{ ($hasMaintenanceChecklistToday ?? false) ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-slate-800 hover:bg-slate-900 text-white border-slate-800' }}"
+                        >
+                            <span>Maintenance Checklist</span>
+                            @if($hasMaintenanceChecklistToday ?? false)
+                                <span class="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase">Done</span>
+                            @else
+                                <span class="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded font-semibold uppercase">Pending</span>
+                            @endif
+                        </button>
 
-            <!-- Right Section: Context-Relevant Buttons -->
-            <div class="flex flex-wrap gap-2 items-center justify-end">
-                <button 
-                    id="btnOpenMaintenanceChecklist" 
-                    class="px-4 py-2 text-xs font-bold rounded-xl shadow-sm transition-all duration-150 flex items-center gap-2 {{ ($hasMaintenanceChecklistToday ?? false) ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-700 hover:bg-slate-800 text-white border border-slate-600' }}"
-                >
-                    <span>🛠️ Maintenance Checklist</span>
-                    @if($hasMaintenanceChecklistToday ?? false)
-                        <span class="bg-emerald-800 text-emerald-100 text-[10px] px-2 py-0.5 rounded-full font-black uppercase">Sudah Diisi</span>
-                    @else
-                        <span class="bg-amber-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black uppercase animate-pulse">Belum Diisi</span>
-                    @endif
-                </button>
+                        <button
+                            id="startMouldChange"
+                            class="min-h-[40px] px-3.5 py-2 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-semibold rounded-lg transition"
+                        >
+                            Change Mould
+                        </button>
+                        <button
+                            id="startAdjustMachine"
+                            class="min-h-[40px] px-3.5 py-2 bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 text-xs font-semibold rounded-lg transition"
+                        >
+                            Adjust Machine
+                        </button>
+                        <button
+                            id="startRepairMachine"
+                            class="min-h-[40px] px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-800 border border-rose-300 text-xs font-semibold rounded-lg transition"
+                        >
+                            Repair Machine
+                        </button>
+                        <button
+                            id="startOtherDowntime"
+                            class="min-h-[40px] px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold rounded-lg transition"
+                        >
+                            Other Downtime
+                        </button>
 
-                @if($activeState === 'RUNNING')
-                    <button 
-                        id="startMouldChange" 
-                        class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
-                    >
-                        🔄 Change Mould
-                    </button>
-                    <button 
-                        id="startAdjustMachine" 
-                        class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
-                    >
-                        ⚙️ Adjust Machine
-                    </button>
-                    <button 
-                        id="startRepairMachine" 
-                        class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
-                    >
-                        🔧 Repair Machine
-                    </button>
-                @elseif($activeState === 'MOULD_CHANGE')
-                    <button 
-                        id="endMouldChange" 
-                        class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
-                    >
-                        ✅ Selesai Ganti Mould
-                    </button>
-                @elseif($activeState === 'ADJUSTING')
-                    <button 
-                        id="endAdjustMachine" 
-                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
-                    >
-                        ✅ Selesai Adjust Mesin
-                    </button>
-                @elseif($activeState === 'REPAIRING')
-                    <button 
-                        id="endRepairMachine" 
-                        class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
-                    >
-                        ✅ Selesai Perbaikan
-                    </button>
-                @endif
+                        <a
+                            href="{{ route('adminoperator') }}"
+                            class="min-h-[40px] inline-flex items-center px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-semibold rounded-lg transition"
+                        >
+                            Schedule
+                        </a>
 
-                <a 
-                    href="{{ route('adminoperator') }}"
-                    class="px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-all duration-150"
-                >
-                    📅 JADWAL MESIN
-                </a>
-
-                <button 
-                    id="reloadButton"
-                    class="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold rounded-xl shadow-sm transition-all duration-150"
-                >
-                    🔄 Refresh
-                </button>
-            </div>
-
-        </div>
-
-        <!-- Remarks Inputs based on Active State -->
-        @if($activeState === 'MOULD_CHANGE')
-            <div id="mouldChangeInfo" class="bg-white border border-indigo-100 rounded-2xl p-4 shadow-sm mt-3">
-                <label for="mouldRemarks" class="block text-xs font-semibold text-indigo-600 tracking-wider uppercase mb-1">Remarks Ganti Mould (Opsional)</label>
-                <textarea id="mouldRemarks" rows="2" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-xs" placeholder="Ketik remark mould change di sini..."></textarea>
-            </div>
-        @elseif($activeState === 'ADJUSTING')
-            <div id="adjustMachineInfo" class="bg-white border border-indigo-100 rounded-2xl p-4 shadow-sm mt-3 space-y-3">
-                <div>
-                    <label for="adjustRemarks" class="block text-xs font-semibold text-indigo-600 tracking-wider uppercase mb-1">Remarks Adjust Mesin (Opsional)</label>
-                    <textarea id="adjustRemarks" rows="2" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-xs" placeholder="Ketik remark adjust machine di sini..."></textarea>
-                </div>
-
-                <!-- Input Rincian NG Adjuster (Setting / Trial) -->
-                <div class="border-t border-indigo-50 pt-3">
-                    <div class="flex items-center justify-between mb-2">
-                        <label class="block text-xs font-semibold text-rose-600 tracking-wider uppercase flex items-center gap-1.5">
-                            <span>⚠️ Input NG Setting / Trial Adjuster</span>
-                            <span class="text-[10px] font-normal text-gray-400 lowercase">(opsional jika ada reject setting)</span>
-                        </label>
-                        <button type="button" id="addActiveAdjustNgRow" class="text-xs bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold px-2.5 py-1 rounded-lg border border-rose-200 transition-colors flex items-center gap-1">
-                            <span>+ Tambah Jenis NG</span>
+                        <button
+                            id="reloadButton"
+                            class="min-h-[40px] px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition"
+                        >
+                            Refresh
                         </button>
                     </div>
-
-                    <div id="activeAdjustNgRowsList" class="space-y-2">
-                        @if(isset($activeAdjust) && $activeAdjust && $activeAdjust->ngDetails && $activeAdjust->ngDetails->count() > 0)
-                            @foreach($activeAdjust->ngDetails as $detail)
-                                <div class="active-adjust-ng-row bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs space-y-1.5 relative">
-                                    <div class="flex items-center space-x-2">
-                                        <select class="active-adjust-ng-type border border-gray-300 rounded p-1.5 flex-1 text-xs focus:ring-indigo-500 focus:border-indigo-500">
-                                            <option value="">-- Pilih Jenis NG --</option>
-                                            @foreach($ngData as $ng)
-                                                <option value="{{ $ng->id }}" {{ $ng->id == $detail->ng_type_id ? 'selected' : '' }}>{{ $ng->ng_type }}</option>
-                                            @endforeach
-                                        </select>
-                                        <input type="number" min="1" value="{{ $detail->ng_quantity }}" placeholder="Qty" class="active-adjust-ng-qty border border-gray-300 rounded p-1.5 w-20 text-xs text-right focus:ring-indigo-500 focus:border-indigo-500">
-                                        <button type="button" class="remove-active-adjust-ng-row text-red-500 hover:text-red-700 p-1 font-bold text-sm" title="Hapus">✕</button>
-                                    </div>
-                                    <input type="text" value="{{ $detail->ng_remarks }}" placeholder="Remark NG (opsional)" class="active-adjust-ng-remark border border-gray-300 rounded p-1.5 w-full text-xs focus:ring-indigo-500 focus:border-indigo-500">
-                                </div>
-                            @endforeach
-                        @endif
-                    </div>
                 </div>
             </div>
-        @elseif($activeState === 'REPAIRING')
-            <div id="repairMachineInfo" class="bg-white border border-indigo-100 rounded-2xl p-4 shadow-sm mt-3 space-y-3">
-                <div>
-                    <label for="repairProblem" class="block text-xs font-semibold text-red-600 tracking-wider uppercase mb-1">Masalah / Problem (Wajib)</label>
-                    <input type="text" id="repairProblem" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-xs" placeholder="Jelaskan masalah perbaikan mesin...">
-                </div>
-                <div>
-                    <label for="repairRemarks" class="block text-xs font-semibold text-indigo-600 tracking-wider uppercase mb-1">Remarks Perbaikan (Opsional)</label>
-                    <textarea id="repairRemarks" rows="2" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-xs" placeholder="Ketik remark perbaikan di sini..."></textarea>
-                </div>
-            </div>
-        @endif
-    </div>
-
-    <div class="flex justify-between items-start flex-wrap gap-4 px-4 mt-4">
-    
-        <div class="w-full px-6 py-3 bg-white border border-gray-200 rounded-xl shadow-md flex items-center space-x-6">
-            <div>
-                <div class="text-sm text-gray-500 font-medium uppercase">Tanggal Hari Ini</div>
-                <div class="text-lg font-semibold text-gray-800" id="tanggal-hari-ini"></div>
-            </div>
-            <div class="border-l border-gray-300 h-8"></div>
-            <div>
-                <div class="text-sm text-gray-500 font-medium uppercase">Waktu Sekarang (WIB)</div>
-                <div class="text-xl font-bold text-indigo-600" id="jam-hari-ini"></div>
-            </div>
-        </div>
-        <!-- Zone & Pengawas Info -->
-        <div class="bg-white shadow rounded-lg p-4 flex items-center min-w-[280px]">
-                @if($zone)
-                    <!-- Text Section -->
-                    <div class="flex-1 pr-4">
-                        <p class="text-sm text-gray-500">Zone</p>
-                        <h3 class="text-lg font-semibold text-gray-800">{{ $zone->zone_name }}</h3>
-                        <p class="text-sm text-gray-500">Pengawas:</p>
-                        <p class="text-md font-medium text-gray-700">{{ $pengawasName }}</p>
-                    </div>
-
-                    <!-- Profile Image Section -->
+            <div class="flex justify-between items-start flex-wrap gap-4 px-4 mt-4">
+                <div class="w-full px-6 py-3 bg-white border border-gray-200 rounded-xl shadow-md flex items-center space-x-6">
                     <div>
-                        @if($pengawasProfile)
-                            <img src="{{ asset('storage/' . $pengawasProfile) }}" alt="Pengawas Profile Picture"
-                                class="w-20 h-20 rounded-full border border-gray-300 object-cover shadow">
-                        @else
-                            <p class="text-xs text-gray-400 italic">No picture</p>
-                        @endif
+                        <div class="text-sm text-gray-500 font-medium uppercase">Tanggal Hari Ini</div>
+                        <div class="text-lg font-semibold text-gray-800" id="tanggal-hari-ini"></div>
                     </div>
-                @endif
+                    <div class="border-l border-gray-300 h-8"></div>
+                    <div>
+                        <div class="text-sm text-gray-500 font-medium uppercase">Waktu Sekarang (WIB)</div>
+                        <div class="text-xl font-bold text-slate-900" id="jam-hari-ini"></div>
+                    </div>
+                </div>
+                <!-- Zone & Pengawas Info -->
+                <div class="bg-white shadow rounded-lg p-4 flex items-center min-w-[280px]">
+                        @if($zone)
+                            <!-- Text Section -->
+                            <div class="flex-1 pr-4">
+                                <p class="text-sm text-gray-500">Zone</p>
+                                <h3 class="text-lg font-semibold text-gray-800">{{ $zone->zone_name }}</h3>
+                                <p class="text-sm text-gray-500">Pengawas:</p>
+                                <p class="text-md font-medium text-gray-700">{{ $pengawasName }}</p>
+                            </div>
+
+                            <!-- Profile Image Section -->
+                            <div>
+                                @if($pengawasProfile)
+                                    <img src="{{ asset('storage/' . $pengawasProfile) }}" alt="Pengawas Profile Picture"
+                                        class="w-20 h-20 rounded-full border border-gray-300 object-cover shadow">
+                                @else
+                                    <p class="text-xs text-gray-400 italic">No picture</p>
+                                @endif
+                            </div>
+                        @endif
+                </div>
             </div>
-        </div>
-
-
-
-
-
+        @endunless
+    @endif
         <div id="nikModal" class="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-50 hidden z-50">
             <div class="bg-white p-6 rounded-lg shadow-lg w-1/3 relative z-50">
                 <h2 class="text-lg font-bold mb-4">Enter NIK & Password</h2>
@@ -309,6 +184,20 @@
                     </select>
                 </div>
 
+                <div id="otherOperatorSelectContainer" class="mb-3 hidden">
+                    <label for="other_operator_select" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                        Pilih Operator:
+                    </label>
+                    <select id="other_operator_select" class="border border-gray-300 rounded p-2 w-full text-xs shadow-sm focus:ring-slate-500 focus:border-slate-500">
+                        <option value="" data-password="">-- Pilih Nama --</option>
+                        @foreach($allOperators as $op)
+                            <option value="{{ $op->name }}" data-password="{{ $op->password }}">
+                                {{ $op->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <input type="text" id="nik" class="border p-2 w-full rounded" placeholder="Enter NIK...">
                 <input type="password" id="password" class="border p-2 w-full rounded mt-2" placeholder="Enter Password...">
                 
@@ -334,6 +223,26 @@
                     <input type="text" id="repair_start_problem" class="border border-gray-300 rounded-xl p-2 w-full text-xs shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Perbaikan motor hidrolik, ganti heater, dll.">
                 </div>
 
+                <div id="otherReasonContainer" class="mt-3 hidden space-y-2">
+                    <div>
+                        <label for="other_reason_select" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                            Kategori / Alasan Downtime (Wajib):
+                        </label>
+                        <select id="other_reason_select" class="border border-gray-300 rounded-xl p-2 w-full text-xs shadow-sm focus:ring-slate-500 focus:border-slate-500">
+                            <option value="">-- Pilih Alasan --</option>
+                            @foreach(($otherDowntimeReasons ?? []) as $reason)
+                                <option value="{{ $reason }}">{{ $reason }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="other_start_remark" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                            Detail / Keterangan (Wajib jika Lainnya):
+                        </label>
+                        <input type="text" id="other_start_remark" class="border border-gray-300 rounded-xl p-2 w-full text-xs shadow-sm focus:ring-slate-500 focus:border-slate-500" placeholder="Jelaskan alasan downtime...">
+                    </div>
+                </div>
+
 
                 <div class="flex justify-end mt-4">
                     <button id="closeNikModal" class="bg-gray-500 text-white px-4 py-2 rounded mr-2">Cancel</button>
@@ -342,13 +251,11 @@
             </div>
         </div>
 
-
         <!-- Edit Log Modal -->
         <div id="editLogModal" class="fixed inset-0 flex items-center justify-center bg-gray-900 bg-opacity-50 hidden z-50">
             <div class="bg-white p-6 rounded-2xl shadow-xl w-[90%] sm:w-[480px] max-h-[90vh] overflow-y-auto relative z-50 border border-slate-100 animate-in zoom-in-95 duration-200">
                 <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center space-x-2">
-                    <span>✏️</span>
-                    <span>Edit Log Pengerjaan</span>
+                    <span>Edit Downtime Log</span>
                 </h2>
 
                 <input type="hidden" id="edit_log_id">
@@ -387,195 +294,19 @@
 
                 <div class="flex justify-end mt-6 space-x-2">
                     <button id="closeEditLogModal" class="bg-gray-100 text-gray-700 px-4 py-2.5 rounded-xl text-xs font-semibold hover:bg-gray-200 transition">Cancel</button>
-                    <button id="saveEditLog" class="bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold hover:bg-indigo-700 transition">Save Changes</button>
+                    <button id="saveEditLog" class="bg-slate-900 text-white px-4 py-2.5 rounded-lg text-xs font-semibold hover:bg-slate-800 transition">Save Changes</button>
                 </div>
             </div>
         </div>
 
-
-
-        <div class="container mx-auto py-6" id="logsContainer">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                
-                <!-- Mould Change Log Card -->
-                <div class="bg-white p-5 border border-indigo-50 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200">
-                    <h2 class="text-md font-bold mb-4 text-indigo-700 tracking-tight flex items-center justify-between">
-                        <span>🔄 Mould Change Log</span>
-                        <span class="bg-indigo-50 text-indigo-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">{{ $mouldChangeLogs->count() }} Data</span>
-                    </h2>
-                    @if($mouldChangeLogs->isEmpty())
-                        <p class="text-gray-400 text-xs italic py-4 text-center">Tidak ada data mould change hari ini</p>
-                    @else
-                        <div class="space-y-3 max-h-[350px] overflow-y-auto pr-1">
-                            @foreach($mouldChangeLogs as $log)
-                                <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 shadow-sm hover:shadow-md transition-all">
-                                    <div class="flex justify-between items-center mb-2 border-b border-slate-200/60 pb-1.5">
-                                        <span class="text-[10px] font-bold text-slate-500 uppercase">Detail Log</span>
-                                        <button 
-                                            onclick="openEditLogModal('mould', {{ $log->id }}, '{{ \Carbon\Carbon::parse($log->created_at)->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') }}', '{{ $log->end_time ? \Carbon\Carbon::parse($log->end_time)->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') : '' }}', @js($log->remark))"
-                                            class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center space-x-1"
-                                        >
-                                            <span>✏️ Edit</span>
-                                        </button>
-                                    </div>
-                                    <div class="grid grid-cols-2 gap-y-1.5 text-[11px] gap-x-2">
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Waktu Mulai</span>
-                                            <span class="font-semibold text-gray-800">{{ \Carbon\Carbon::parse($log->created_at)->timezone('Asia/Jakarta')->format('d-m-Y H:i') }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Waktu Selesai</span>
-                                            <span class="font-semibold text-gray-800">{{ $log->end_time ? \Carbon\Carbon::parse($log->end_time)->timezone('Asia/Jakarta')->format('d-m-Y H:i') : '-' }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Item Code</span>
-                                            <span class="font-bold text-indigo-600">{{ $log->item_code ?? '-' }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">PIC</span>
-                                            <span class="font-semibold text-gray-800">{{ $log->pic }}</span>
-                                        </div>
-                                        <div class="col-span-2">
-                                            <span class="text-gray-400 block text-[9px] uppercase">Durasi Pengerjaan</span>
-                                            <span class="font-bold text-emerald-600">{{ $log->total_pengerjaan ?? '-' }} menit</span>
-                                        </div>
-                                        <div class="col-span-2">
-                                            <span class="text-gray-400 block text-[9px] uppercase">Remark</span>
-                                            <span class="text-gray-700 italic block">{{ $log->remark ?: '-' }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
-
-                <!-- Adjust Machine Log Card -->
-                <div class="bg-white p-5 border border-indigo-50 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200">
-                    <h2 class="text-md font-bold mb-4 text-blue-700 tracking-tight flex items-center justify-between">
-                        <span>⚙️ Adjust Machine Log</span>
-                        <span class="bg-blue-50 text-blue-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">{{ $adjustMachineLogs->count() }} Data</span>
-                    </h2>
-                    @if($adjustMachineLogs->isEmpty())
-                        <p class="text-gray-400 text-xs italic py-4 text-center">Tidak ada data adjust machine hari ini</p>
-                    @else
-                        <div class="space-y-3 max-h-[350px] overflow-y-auto pr-1">
-                            @foreach($adjustMachineLogs as $log)
-                                <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 shadow-sm hover:shadow-md transition-all">
-                                    <div class="flex justify-between items-center mb-2 border-b border-slate-200/60 pb-1.5">
-                                        <span class="text-[10px] font-bold text-slate-500 uppercase">Detail Log</span>
-                                        <button 
-                                            onclick="openEditLogModal('adjust', {{ $log->id }}, '{{ \Carbon\Carbon::parse($log->created_at)->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') }}', '{{ $log->end_time ? \Carbon\Carbon::parse($log->end_time)->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') : '' }}', @js($log->remark))"
-                                            class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center space-x-1"
-                                        >
-                                            <span>✏️ Edit</span>
-                                        </button>
-                                    </div>
-                                    <div class="grid grid-cols-2 gap-y-1.5 text-[11px] gap-x-2">
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Waktu Mulai</span>
-                                            <span class="font-semibold text-gray-800">{{ \Carbon\Carbon::parse($log->created_at)->timezone('Asia/Jakarta')->format('d-m-Y H:i') }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Waktu Selesai</span>
-                                            <span class="font-semibold text-gray-800">{{ $log->end_time ? \Carbon\Carbon::parse($log->end_time)->timezone('Asia/Jakarta')->format('d-m-Y H:i') : '-' }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Item Code</span>
-                                            <span class="font-bold text-indigo-600">{{ $log->item_code ?? '-' }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">PIC</span>
-                                            <span class="font-semibold text-gray-800">{{ $log->pic }}</span>
-                                        </div>
-                                        <div class="col-span-2">
-                                            <span class="text-gray-400 block text-[9px] uppercase">Durasi Pengerjaan</span>
-                                            <span class="font-bold text-emerald-600">{{ $log->total_pengerjaan ?? '-' }} menit</span>
-                                        </div>
-                                        <div class="col-span-2">
-                                            <span class="text-gray-400 block text-[9px] uppercase">Remark</span>
-                                            <span class="text-gray-700 italic block">{{ $log->remark ?: '-' }}</span>
-                                        </div>
-                                        @if(($log->total_ng ?? 0) > 0)
-                                        <div class="col-span-2 pt-1 border-t border-slate-200/60">
-                                            <span class="text-red-600 font-bold block text-[9px] uppercase">NG Adjuster ({{ $log->total_ng }} pcs):</span>
-                                            <div class="flex flex-wrap gap-1 mt-0.5">
-                                                @foreach($log->ngDetails as $ng)
-                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-red-100 text-red-700">
-                                                        {{ $ng->ngType?->ng_type ?? 'NG' }}: {{ $ng->ng_quantity }} pcs
-                                                    </span>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                        @endif
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
-
-                <!-- Repair Machine Log Card -->
-                <div class="bg-white p-5 border border-indigo-50 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200">
-                    <h2 class="text-md font-bold mb-4 text-red-700 tracking-tight flex items-center justify-between">
-                        <span>🔧 Repair Machine Log</span>
-                        <span class="bg-red-50 text-red-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">{{ $repairMachineLogs->count() }} Data</span>
-                    </h2>
-                    @if($repairMachineLogs->isEmpty())
-                        <p class="text-gray-400 text-xs italic py-4 text-center">Tidak ada data repair machine hari ini</p>
-                    @else
-                        <div class="space-y-3 max-h-[350px] overflow-y-auto pr-1">
-                            @foreach($repairMachineLogs as $log)
-                                <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 shadow-sm hover:shadow-md transition-all">
-                                    <div class="flex justify-between items-center mb-2 border-b border-slate-200/60 pb-1.5">
-                                        <span class="text-[10px] font-bold text-slate-500 uppercase">Detail Log</span>
-                                        <button 
-                                            onclick="openEditLogModal('repair', {{ $log->id }}, '{{ \Carbon\Carbon::parse($log->created_at)->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') }}', '{{ $log->finish_repair ? \Carbon\Carbon::parse($log->finish_repair)->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') : '' }}', @js($log->remark))"
-                                            class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center space-x-1"
-                                        >
-                                            <span>✏️ Edit</span>
-                                        </button>
-                                    </div>
-                                    <div class="grid grid-cols-2 gap-y-1.5 text-[11px] gap-x-2">
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Waktu Mulai</span>
-                                            <span class="font-semibold text-gray-800">{{ \Carbon\Carbon::parse($log->created_at)->timezone('Asia/Jakarta')->format('d-m-Y H:i') }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Waktu Selesai</span>
-                                            <span class="font-semibold text-gray-800">{{ $log->finish_repair ? \Carbon\Carbon::parse($log->finish_repair)->timezone('Asia/Jakarta')->format('d-m-Y H:i') : '-' }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Masalah / Problem</span>
-                                            <span class="font-semibold text-red-600">{{ $log->problem ?? '-' }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Item Code</span>
-                                            <span class="font-bold text-indigo-600">{{ $log->item_code ?? '-' }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">PIC</span>
-                                            <span class="font-semibold text-gray-800">{{ $log->pic }}</span>
-                                        </div>
-                                        <div>
-                                            <span class="text-gray-400 block text-[9px] uppercase">Durasi Pengerjaan</span>
-                                            <span class="font-bold text-emerald-600">{{ $log->total_pengerjaan ?? '-' }} menit</span>
-                                        </div>
-                                        <div class="col-span-2">
-                                            <span class="text-gray-400 block text-[9px] uppercase">Remark</span>
-                                            <span class="text-gray-700 italic block">{{ $log->remark ?: '-' }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
-                </div>
+    @if($activeState === 'RUNNING')
+        @unless($isCollabEmbed ?? false)
+            <div class="w-full px-4 py-4">
+                @include('dashboards.partials.operator-downtime-logs', ['allowEdit' => true])
             </div>
-        </div>
-    @endunless
-        
-
+        @endunless
+    @endif
+    @if($activeState === 'RUNNING')
         <div x-data="scanModeHandler({{ session('deactivateScanMode') ? 'true' : 'false' }}, {{ ($isCollabEmbed ?? false) ? 'true' : 'false' }})" x-init="initialize()" x-show="ready" x-cloak class="py-4">
             @unless($isCollabEmbed ?? false)
                 <!-- Scan Mode Toggle Section -->
@@ -616,12 +347,10 @@
             <!-- Other Sections to be Hidden in Scan Mode -->
             <div x-show="!scanMode" class="not-scan-section mt-2" x-cloak>
                 <!-- Active Job Section -->
-
                 <div class="mx-auto sm:px-4 lg:px-6 pt-2">
                     <div class="bg-white shadow-sm sm:rounded-lg p-4">
                         <div class="text-gray-900">
                             <span class="font-bold ">Active Job:</span>
-                            
                             @if ($itemCode)
                                 <span class="text-blue-500">{{ $itemCode }}</span>
                                 <a href="{{ route('reset.job') }}"
@@ -674,11 +403,9 @@
                                     </div>
                                 @endif
                             @endif
-
                         </div>
                     </div>
                 </div>
-
                 <!-- Files Section -->
                 <div class="mx-auto sm:px-4 lg:px-6 pt-2">
                     <div class="bg-white shadow-sm sm:rounded-lg p-4">
@@ -709,15 +436,13 @@
                         @endif
                     </div>
                 </div>
-
-
                 <!-- Daily Production Plan Section -->
                 <div id="productionPlanContainer" class="mx-auto sm:px-4 lg:px-6 pt-6">
                     <div class="bg-white shadow-sm sm:rounded-lg">
                         <div class="p-4">
-                            <h3 class="text-xl font-bold mb-2">Daily Production Plan <span
-                                    class="text-gray-400">(Assigned
-                                    Item Code)</span></h3>
+                            <h3 class="text-xl font-bold mb-2">
+                                Daily Production Plan <span class="text-gray-400">(Assigned Item Code)</span>
+                            </h3>
                             @if ($datas->isNotEmpty())
                                 <table
                                     class="min-w-full bg-white shadow-md rounded-lg overflow-hidden text-center mt-3">
@@ -873,7 +598,6 @@
                                                     >
                                                         Set Berat Purging
                                                     </button>
-
                                                 </td>
                                             </tr>
                                         @endforeach
@@ -1051,9 +775,6 @@
                                         </form>
                                     </div>
                                 </div>
-
-
-
                             @else
                                 <p class="text-red-500 text-sm">No assigned item code yet</p>
                             @endif
@@ -1124,7 +845,6 @@
                         </div>
                     </div>
                 @endunless
-
                 <div :style="collabActive && collabLayout === 'split' ? 'display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start;' : ''">
                     <div x-show="!collabActive || collabTab === 'm1' || collabLayout === 'split'" class="min-w-0">
                         @if(($isCollabEmbed ?? false))
@@ -1148,219 +868,215 @@
                             </div>
                         @endif
             
-                <div class="flex gap-6 items-start w-full">
-                    @unless($isCollabEmbed ?? false)
-                    <!-- Profile Section -->
-                    <div id="dashboardSection" tabindex="0" aria-label="Kartu operator"
-                        class="blur-md transition-[filter] duration-150 hover:blur-none focus-within:blur-none focus-visible:ring-2 focus-visible:ring-indigo-500 bg-white p-5 rounded-2xl shadow-md w-full sm:w-[320px] flex flex-col items-center border border-gray-100">
-                        <div class="flex flex-col items-center text-center w-full">
-                            <img id="profileImage" class="w-28 h-28 rounded-full border-4 border-indigo-100 object-cover shadow-sm"
-                                src="{{ asset('default-avatar.png') }}" alt="Profile Picture">
-                            <h2 class="mt-3 text-lg font-bold text-gray-800">
-                                Welcome, <span id="operatorName"></span>
-                            </h2>
-                            <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full mt-1">Operator Utama (1)</span>
-                        </div>
-
-                        <!-- Additional Operators Section (Operator 2 & 3) -->
-                        <div class="w-full mt-4 pt-4 border-t border-gray-100">
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="text-xs font-bold text-gray-600 uppercase tracking-wider">Operator Tambahan</span>
-                                <span id="operatorCountBadge" class="text-[10px] font-black bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">1 / 3</span>
+                    <div class="flex gap-6 items-start w-full">
+                        @unless($isCollabEmbed ?? false)
+                        <!-- Profile Section -->
+                        <div id="dashboardSection" tabindex="0" aria-label="Kartu operator"
+                            class="blur-md transition-[filter] duration-150 hover:blur-none focus-within:blur-none focus-visible:ring-2 focus-visible:ring-indigo-500 bg-white p-5 rounded-2xl shadow-md w-full sm:w-[320px] flex flex-col items-center border border-gray-100">
+                            <div class="flex flex-col items-center text-center w-full">
+                                <img id="profileImage" class="w-28 h-28 rounded-full border-4 border-indigo-100 object-cover shadow-sm"
+                                    src="{{ asset('default-avatar.png') }}" alt="Profile Picture">
+                                <h2 class="mt-3 text-lg font-bold text-gray-800">
+                                    Welcome, <span id="operatorName"></span>
+                                </h2>
+                                <span class="text-[10px] uppercase font-bold tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full mt-1">Operator Utama (1)</span>
                             </div>
 
-                            <!-- Rendered list of additional active operators -->
-                            <div id="activeAdditionalOperatorsList" class="space-y-2 mb-3"></div>
+                            <!-- Additional Operators Section (Operator 2 & 3) -->
+                            <div class="w-full mt-4 pt-4 border-t border-gray-100">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-bold text-gray-600 uppercase tracking-wider">Operator Tambahan</span>
+                                    <span id="operatorCountBadge" class="text-[10px] font-black bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">1 / 3</span>
+                                </div>
 
-                            <!-- Dropdown select wrapper to add 1 by 1 -->
-                            <div id="addOperatorSelectWrapper" class="hidden mb-2">
-                                <div class="space-y-2 p-2.5 bg-gray-50 rounded-xl border border-gray-200">
-                                    <label class="block text-[11px] font-bold text-gray-700">Pilih Operator Tambahan:</label>
-                                    <select id="select_additional_operator" class="w-full border border-gray-300 rounded-xl text-xs p-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm">
-                                        <option value="">-- Pilih Operator --</option>
-                                        @foreach(($allOperators ?? []) as $op)
-                                            <option value="{{ $op->name }}">
-                                                {{ $op->name }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    <div class="flex gap-2 justify-end">
-                                        <button type="button" id="btnCancelAddOperator" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold px-3 py-1.5 rounded-lg transition">
-                                            Batal
-                                        </button>
-                                        <button type="button" id="btnConfirmAddOperator" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow transition">
-                                            + Tambah
-                                        </button>
+                                <!-- Rendered list of additional active operators -->
+                                <div id="activeAdditionalOperatorsList" class="space-y-2 mb-3"></div>
+
+                                <!-- Dropdown select wrapper to add 1 by 1 -->
+                                <div id="addOperatorSelectWrapper" class="hidden mb-2">
+                                    <div class="space-y-2 p-2.5 bg-gray-50 rounded-xl border border-gray-200">
+                                        <label class="block text-[11px] font-bold text-gray-700">Pilih Operator Tambahan:</label>
+                                        <select id="select_additional_operator" class="w-full border border-gray-300 rounded-xl text-xs p-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm">
+                                            <option value="">-- Pilih Operator --</option>
+                                            @foreach(($allOperators ?? []) as $op)
+                                                <option value="{{ $op->name }}">
+                                                    {{ $op->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <div class="flex gap-2 justify-end">
+                                            <button type="button" id="btnCancelAddOperator" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                                                Batal
+                                            </button>
+                                            <button type="button" id="btnConfirmAddOperator" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow transition">
+                                                + Tambah
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
+
+                                <button type="button" id="btnShowAddOperator" class="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                                    <span>➕</span> <span>Tambah Operator (Maks 3)</span>
+                                </button>
                             </div>
-
-                            <button type="button" id="btnShowAddOperator" class="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
-                                <span>➕</span> <span>Tambah Operator (Maks 3)</span>
-                            </button>
                         </div>
-                    </div>
-                    @endunless
-                  
-
-                    <!-- SPK Table Section -->
+                        @endunless
+                        <!-- SPK Table Section -->
                         @php
                             $pairCode = $activeDIC->masterItem->pair ?? null;
                             $hasPair = $pairCode !== null && $pairCode !== '0';
                         @endphp
-                    <div id="pekerjaanTableContainer" class="bg-white overflow-hidden shadow-md rounded-lg p-4 flex-1">
-                      <span class="text-xl font-bold">
-                            Detail Pekerjaan - {{ optional($activeDIC)->item_code ?? '-' }} 
-                            (Shift: {{ optional($activeDIC)->shift ?? '-' }})
-                        </span>
-                        <table class="w-full bg-white mt-2 rounded-md shadow-md overflow-hidden">
-                            <thead class="bg-gray-100">
-                                <tr>
-                                    <th class="py-2 px-4">Item Code</th>
-                                    @if ($hasPair)
-                                        <th class="py-2 px-4">Pair Code</th>
-                                    @endif
-                                    <th class="py-2 px-4">Quantity</th>
-                                    <th class="py-2 px-4">Total Box Yang sudah discan</th>
-                                    <th class="py-2 px-4">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                           @if ($activeDIC)
-                                @if ($hasPair)
-                                    {{-- Jika punya pair, tampilkan versi table khusus --}}
-                                    <tr class="bg-white text-center">
-                                        <td class="py-2 px-4">{{ $activeDIC['item_code'] }} / {{ $pairCode }}</td>
-                                        <td class="py-2 px-4">{{ $totalScannedQuantity }}/{{ $activeDIC['quantity'] }}</td>
-                                        <td class="py-2 px-4">{{ $scannedCount }}</td>
-                                        <td class="py-2 px-4">
-                                            <div class="flex flex-wrap gap-2">
-                                                <button 
-                                                    onclick="document.getElementById('detailModal').showModal()" 
-                                                    class="bg-blue-500 text-white px-4 py-1 rounded-md text-sm shadow hover:bg-blue-600 transition duration-150">
-                                                    Detail Remark
-                                                </button>
-                                                <button 
-                                                    onclick="document.getElementById('detailDataModal').showModal()" 
-                                                    class="bg-green-500 text-white px-4 py-1 rounded-md text-sm shadow hover:bg-green-600 transition duration-150">
-                                                    Detail Data
-                                                </button>
-                                            </div>
-                                        </td>
+                        <div id="pekerjaanTableContainer" class="bg-white overflow-hidden shadow-md rounded-lg p-4 flex-1">
+                        <span class="text-xl font-bold">
+                                Detail Pekerjaan - {{ optional($activeDIC)->item_code ?? '-' }} 
+                                (Shift: {{ optional($activeDIC)->shift ?? '-' }})
+                            </span>
+                            <table class="w-full bg-white mt-2 rounded-md shadow-md overflow-hidden">
+                                <thead class="bg-gray-100">
+                                    <tr>
+                                        <th class="py-2 px-4">Item Code</th>
+                                        @if ($hasPair)
+                                            <th class="py-2 px-4">Pair Code</th>
+                                        @endif
+                                        <th class="py-2 px-4">Quantity</th>
+                                        <th class="py-2 px-4">Total Box Yang sudah discan</th>
+                                        <th class="py-2 px-4">Action</th>
                                     </tr>
+                                </thead>
+                                <tbody>
+                            @if ($activeDIC)
+                                    @if ($hasPair)
+                                        {{-- Jika punya pair, tampilkan versi table khusus --}}
+                                        <tr class="bg-white text-center">
+                                            <td class="py-2 px-4">{{ $activeDIC['item_code'] }} / {{ $pairCode }}</td>
+                                            <td class="py-2 px-4">{{ $totalScannedQuantity }}/{{ $activeDIC['quantity'] }}</td>
+                                            <td class="py-2 px-4">{{ $scannedCount }}</td>
+                                            <td class="py-2 px-4">
+                                                <div class="flex flex-wrap gap-2">
+                                                    <button 
+                                                        onclick="document.getElementById('detailModal').showModal()" 
+                                                        class="bg-blue-500 text-white px-4 py-1 rounded-md text-sm shadow hover:bg-blue-600 transition duration-150">
+                                                        Detail Remark
+                                                    </button>
+                                                    <button 
+                                                        onclick="document.getElementById('detailDataModal').showModal()" 
+                                                        class="bg-green-500 text-white px-4 py-1 rounded-md text-sm shadow hover:bg-green-600 transition duration-150">
+                                                        Detail Data
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @else
+                                        {{-- Versi default tanpa pair --}}
+                                        <tr class="bg-white text-center">
+                                            <td class="py-2 px-4">{{ $activeDIC['item_code'] }}</td>
+                                            <td class="py-2 px-4">{{ $totalScannedQuantity }}/{{ $activeDIC['quantity'] }}</td>
+                                            <td class="py-2 px-4">{{ $scannedCount }}</td>
+                                            <td class="py-2 px-4">
+                                                <div class="flex flex-wrap gap-2">
+                                                    <button 
+                                                        onclick="document.getElementById('detailModal').showModal()" 
+                                                        class="bg-blue-500 text-white px-4 py-1 rounded-md text-sm shadow hover:bg-blue-600 transition duration-150">
+                                                        Detail Remark
+                                                    </button>
+                                                    <button 
+                                                        onclick="document.getElementById('detailDataModal').showModal()" 
+                                                        class="bg-green-500 text-white px-4 py-1 rounded-md text-sm shadow hover:bg-green-600 transition duration-150">
+                                                        Detail Data
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endif
+
                                 @else
-                                    {{-- Versi default tanpa pair --}}
-                                    <tr class="bg-white text-center">
-                                        <td class="py-2 px-4">{{ $activeDIC['item_code'] }}</td>
-                                        <td class="py-2 px-4">{{ $totalScannedQuantity }}/{{ $activeDIC['quantity'] }}</td>
-                                        <td class="py-2 px-4">{{ $scannedCount }}</td>
-                                        <td class="py-2 px-4">
-                                            <div class="flex flex-wrap gap-2">
-                                                <button 
-                                                    onclick="document.getElementById('detailModal').showModal()" 
-                                                    class="bg-blue-500 text-white px-4 py-1 rounded-md text-sm shadow hover:bg-blue-600 transition duration-150">
-                                                    Detail Remark
-                                                </button>
-                                                <button 
-                                                    onclick="document.getElementById('detailDataModal').showModal()" 
-                                                    class="bg-green-500 text-white px-4 py-1 rounded-md text-sm shadow hover:bg-green-600 transition duration-150">
-                                                    Detail Data
-                                                </button>
-                                            </div>
-                                        </td>
+                                    <tr>
+                                        <td colspan="4" class="text-center text-gray-500 py-2">No data for selected item code</td>
                                     </tr>
                                 @endif
-
-                            @else
-                                <tr>
-                                    <td colspan="4" class="text-center text-gray-500 py-2">No data for selected item code</td>
-                                </tr>
-                            @endif
-                            </tbody>
-                        </table>
-                        <div x-data="{ openLog: false }" class="bg-white border border-gray-200 rounded-xl shadow-lg mt-6 p-6 transition-all duration-300">
-                            <div @click="openLog = !openLog" :class="openLog ? 'mb-6 pb-4 border-b border-gray-100' : ''" class="flex justify-between items-center cursor-pointer select-none transition-all duration-300">
-                                <div>
-                                    <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
-                                        📦 Output Log Produksi
-                                    </h3>
-                                    <p class="text-sm text-gray-500 mt-1">
-                                        Dicatat per produk keluar berdasarkan cycle time / cavity mesin
-                                    </p>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <!-- <span class="bg-indigo-50 text-indigo-700 font-semibold px-3 py-1.5 rounded-full text-xs border border-indigo-100">
-                                        Quantity per shot: <strong>{{ $activeDIC ? (!empty($activeDIC->temporal_cavity) && $activeDIC->temporal_cavity > 0 ? $activeDIC->temporal_cavity : ($activeDIC->masterItem->cavity ?? 1)) : 1 }}</strong>
-                                    </span> -->
-                                    <span class="bg-emerald-50 text-emerald-700 font-semibold px-3 py-1.5 rounded-full text-xs border border-emerald-100">
-                                        Total Logs Today: <strong id="total-logs-count">{{ $outputLogs->count() }}</strong>
-                                    </span>
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 transition-transform duration-200" :class="openLog ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </div>
-                            </div>
-
-                            <div x-show="openLog" x-transition>
-                                <!-- Form Submit Log -->
-                                <form id="output-log-form" action="{{ route('production.output-log.store') }}" method="POST" class="mb-6 flex gap-4 items-center">
-                                    @csrf
-                                    <input type="hidden" name="operator_name" :value="localStorage.getItem('operator_name') || ''" />
-                                    
-                                    <button type="submit" 
-                                        class="px-6 py-3 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition duration-200 flex items-center gap-2">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                                </tbody>
+                            </table>
+                            <div x-data="{ openLog: false }" class="bg-white border border-gray-200 rounded-xl shadow-lg mt-6 p-6 transition-all duration-300">
+                                <div @click="openLog = !openLog" :class="openLog ? 'mb-6 pb-4 border-b border-gray-100' : ''" class="flex justify-between items-center cursor-pointer select-none transition-all duration-300">
+                                    <div>
+                                        <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                                            📦 Output Log Produksi
+                                        </h3>
+                                        <p class="text-sm text-gray-500 mt-1">
+                                            Dicatat per produk keluar berdasarkan cycle time / cavity mesin
+                                        </p>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <!-- <span class="bg-indigo-50 text-indigo-700 font-semibold px-3 py-1.5 rounded-full text-xs border border-indigo-100">
+                                            Quantity per shot: <strong>{{ $activeDIC ? (!empty($activeDIC->temporal_cavity) && $activeDIC->temporal_cavity > 0 ? $activeDIC->temporal_cavity : ($activeDIC->masterItem->cavity ?? 1)) : 1 }}</strong>
+                                        </span> -->
+                                        <span class="bg-emerald-50 text-emerald-700 font-semibold px-3 py-1.5 rounded-full text-xs border border-emerald-100">
+                                            Total Logs Today: <strong id="total-logs-count">{{ $outputLogs->count() }}</strong>
+                                        </span>
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 transition-transform duration-200" :class="openLog ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                         </svg>
-                                        Tambah Log Output
-                                    </button>
-                                </form>
+                                    </div>
+                                </div>
 
-                                <!-- Table Log -->
-                                <div class="rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-                                    {{-- Sticky thead --}}
-                                    <table class="min-w-full bg-white text-center text-sm">
-                                        <thead class="bg-gray-50">
-                                            <tr>
-                                                <th class="py-3 px-4 text-gray-600 font-bold uppercase tracking-wider text-xs">Waktu (WIB)</th>
-                                                <th class="py-3 px-4 text-gray-600 font-bold uppercase tracking-wider text-xs">Operator</th>
-                                                <th class="py-3 px-4 text-gray-600 font-bold uppercase tracking-wider text-xs">Quantity</th>
-                                            </tr>
-                                        </thead>
-                                    </table>
-                                    {{-- Scrollable tbody — max ~5 rows (each row ≈ 48px, 5 rows = 240px) --}}
-                                    <div class="overflow-y-auto" style="max-height: 240px;">
+                                <div x-show="openLog" x-transition>
+                                    <!-- Form Submit Log -->
+                                    <form id="output-log-form" action="{{ route('production.output-log.store') }}" method="POST" class="mb-6 flex gap-4 items-center">
+                                        @csrf
+                                        <input type="hidden" name="operator_name" :value="localStorage.getItem('operator_name') || ''" />
+                                        
+                                        <button type="submit" 
+                                            class="px-6 py-3 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition duration-200 flex items-center gap-2">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                                            </svg>
+                                            Tambah Log Output
+                                        </button>
+                                    </form>
+
+                                    <!-- Table Log -->
+                                    <div class="rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+                                        {{-- Sticky thead --}}
                                         <table class="min-w-full bg-white text-center text-sm">
-                                            <tbody id="output-logs-tbody" class="divide-y divide-gray-100">
-                                                @forelse ($outputLogs as $log)
-                                                    <tr class="hover:bg-gray-50/50 transition-colors">
-                                                        <td class="py-3 px-4 font-semibold text-gray-700 w-1/3">
-                                                            {{ $log->logged_at ? $log->logged_at->format('H:i:s') : '-' }}
-                                                        </td>
-                                                        <td class="py-3 px-4 text-gray-700 w-1/3">
-                                                            <span class="bg-gray-100 text-gray-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">
-                                                                {{ $log->operator_name }}
-                                                            </span>
-                                                        </td>
-                                                        <td class="py-3 px-4 text-gray-900 font-bold w-1/3">
-                                                            {{ $log->quantity }}
-                                                        </td>
-                                                    </tr>
-                                                @empty
-                                                    <tr>
-                                                        <td colspan="3" class="text-center text-gray-400 py-6 italic bg-gray-50/20">
-                                                            Belum ada log output untuk DIC ini hari ini.
-                                                        </td>
-                                                    </tr>
-                                                @endforelse
-                                            </tbody>
+                                            <thead class="bg-gray-50">
+                                                <tr>
+                                                    <th class="py-3 px-4 text-gray-600 font-bold uppercase tracking-wider text-xs">Waktu (WIB)</th>
+                                                    <th class="py-3 px-4 text-gray-600 font-bold uppercase tracking-wider text-xs">Operator</th>
+                                                    <th class="py-3 px-4 text-gray-600 font-bold uppercase tracking-wider text-xs">Quantity</th>
+                                                </tr>
+                                            </thead>
                                         </table>
+                                        {{-- Scrollable tbody — max ~5 rows (each row ≈ 48px, 5 rows = 240px) --}}
+                                        <div class="overflow-y-auto" style="max-height: 240px;">
+                                            <table class="min-w-full bg-white text-center text-sm">
+                                                <tbody id="output-logs-tbody" class="divide-y divide-gray-100">
+                                                    @forelse ($outputLogs as $log)
+                                                        <tr class="hover:bg-gray-50/50 transition-colors">
+                                                            <td class="py-3 px-4 font-semibold text-gray-700 w-1/3">
+                                                                {{ $log->logged_at ? $log->logged_at->format('H:i:s') : '-' }}
+                                                            </td>
+                                                            <td class="py-3 px-4 text-gray-700 w-1/3">
+                                                                <span class="bg-gray-100 text-gray-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                                                                    {{ $log->operator_name }}
+                                                                </span>
+                                                            </td>
+                                                            <td class="py-3 px-4 text-gray-900 font-bold w-1/3">
+                                                                {{ $log->quantity }}
+                                                            </td>
+                                                        </tr>
+                                                    @empty
+                                                        <tr>
+                                                            <td colspan="3" class="text-center text-gray-400 py-6 italic bg-gray-50/20">
+                                                                Belum ada log output untuk DIC ini hari ini.
+                                                            </td>
+                                                        </tr>
+                                                    @endforelse
+                                                </tbody>
+                                            </table>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-
-
                             <dialog id="detailDataModal" class="p-6 rounded-lg w-11/12 max-w-4xl"
                                 @if (session('scan_edit_success') || $errors->getBag('scanEdit')->any())
                                     x-data x-init="$nextTick(() => $el.showModal())"
@@ -1478,7 +1194,6 @@
                                     </button>
                                 </div>
                             </dialog>
-
                             <dialog id="detailModal" class="rounded-md shadow-lg p-4 w-full max-w-3xl">
                                 <div class="flex justify-between items-center mb-4">
                                     <h3 class="text-lg font-bold">Detail Per Jam - {{ $activeDIC['item_code'] ?? '' }}</h3>
@@ -1562,7 +1277,7 @@
                                                     <td class="py-2 px-4 border">
                                                         {{ $slot->actual_production ? $slot->actual_production : 0 }}
                                                     </td>
-                                                      <td class="py-2 px-4 border">
+                                                        <td class="py-2 px-4 border">
                                                         {{ $slot->NG ? $slot->NG : 0 }}
                                                     </td>
                                                     <td class="py-2 px-4 border">
@@ -1734,7 +1449,6 @@
                                                         </div>
                                                     </div>
                             </dialog>
-
                             <dialog id="remarkModal" class="rounded-md shadow-lg p-4 w-full max-w-md">
                                 <div class="flex justify-between items-center mb-4">
                                     <h3 class="text-lg font-bold">Edit Remark &amp; Operator</h3>
@@ -1786,22 +1500,20 @@
                                     </div>
                                 </form>
                             </dialog>
+                            <form id="mainSubmitForm" method="POST" action="{{ route('submit.spk') }}">
+                                @csrf
+                                <input type="hidden" id="uniqueData" name="uniqueData"
+                                value="{{ json_encode($itemCollections) }}" />
+                                <input type="hidden" id="datas" name="datas" value="{{ json_encode($datas) }}" />
+                                <input type="hidden" id="activedic" name="activedic" value="{{ $activeDIC }}" />
+                                <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}" />
 
-                        <form id="mainSubmitForm" method="POST" action="{{ route('submit.spk') }}">
-                            @csrf
-                            <input type="hidden" id="uniqueData" name="uniqueData"
-                            value="{{ json_encode($itemCollections) }}" />
-                            <input type="hidden" id="datas" name="datas" value="{{ json_encode($datas) }}" />
-                            <input type="hidden" id="activedic" name="activedic" value="{{ $activeDIC }}" />
-                        <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}" />
-
-                            <button type="button"
-                                onclick="openConfirmModal()"
-                                class="w-full py-3 px-4 bg-green-600 text-white font-semibold rounded-md hover:bg-green-700 transition mt-4">
-                                Submit
-                            </button>
-                        </form>
-
+                                <button type="button"
+                                    onclick="openConfirmModal()"
+                                    class="w-full py-3 px-4 bg-green-600 text-white font-semibold rounded-md hover:bg-green-700 transition mt-4">
+                                    Submit
+                                </button>
+                            </form>
                             <dialog id="confirmModal" class="rounded-md shadow-lg p-6 w-full max-w-md">
                                 <h3 class="text-lg font-bold mb-4">Konfirmasi Submit</h3>
                                 <p class="text-sm text-gray-700 mb-4">
@@ -1816,221 +1528,163 @@
                                         class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">Ya, Submit</button>
                                 </div>
                             </dialog>
-
-                    </div>
-                </div>
-
-
-                <div class="bg-white shadow-sm sm:rounded-lg p-4 mt-6">
-                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 mb-3 border-b border-gray-100 gap-2">
-                        <div>
-                            <h3 class="text-xl font-bold text-gray-900 leading-tight">Scan Barcode</h3>
-                            <p class="text-xs text-gray-500">Scan label kardus hasil produksi secara berurutan</p>
-                        </div>
-                        <!-- Display Ringkasan Label Terakhir -->
-                        <div id="lastScannedBadgeContainer" class="flex items-center bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 shadow-sm transition-all duration-300">
-                            <span class="text-xs font-semibold text-blue-800 uppercase tracking-wider mr-2">Label Terakhir:</span>
-                            <span id="lastScannedLabelNumber" class="text-lg font-black font-mono text-blue-900 bg-white px-2 py-0.5 rounded border border-blue-300 shadow-inner">
-                                {{ (isset($spkData) && $spkData->isNotEmpty()) ? '#' . $spkData->last()->label : '-' }}
-                            </span>
-                            <span id="lastScannedSubMeta" class="ml-2 text-xs text-blue-700 hidden sm:inline-block">
-                                @if(isset($spkData) && $spkData->isNotEmpty())
-                                    (SPK: {{ $spkData->last()->spk_code }} | {{ $spkData->last()->quantity }} pcs)
-                                @endif
-                            </span>
                         </div>
                     </div>
-                    <div id="ajaxAlert" class="hidden p-4 rounded-lg mb-4 text-sm font-medium border shadow-sm transition-all duration-300"></div>
-                    <form id="scanForm" action="{{ route('process.productionbarcode') }}" method="POST"
-                        class="space-y-3">
-                        @csrf
-                        <input type="hidden" id="uniqueData" name="uniqueData"
-                            value="{{ json_encode($itemCollections) }}" />
-                        <input type="hidden" id="datas" name="datas" value="{{ json_encode($datas) }}" />
-                        <input type="hidden" id="activedic" name="activedic" value="{{ $activeDIC }}" />
-                        <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}" />
-                        <input type="hidden" name="nik" />
-                        <input type="hidden" id="pic_2" name="pic_2" />
-                        <input type="hidden" id="pic_3" name="pic_3" />
 
-                        <div>
-                            <label for="scan_barcode_input">Barcode</label>
-                            <input type="text" id="scan_barcode_input"
-                                autocomplete="off" autocapitalize="off" spellcheck="false"
-                                class="w-full rounded-md border border-gray-300 shadow-sm"
-                                placeholder="Scan barcode di sini" />
-                            <p id="scan_barcode_error" hidden class="mt-1 text-sm text-red-700" role="alert"></p>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div class="bg-white shadow-sm sm:rounded-lg p-4 mt-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 mb-3 border-b border-gray-100 gap-2">
                             <div>
-                                <label for="spk_code">SPK Code</label>
-                                <input type="text" id="spk_code" name="spk_code_auto" required
-                                    class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="SPK Code" />
+                                <h3 class="text-xl font-bold text-gray-900 leading-tight">Scan Barcode</h3>
+                                <p class="text-xs text-gray-500">Scan label kardus hasil produksi secara berurutan</p>
                             </div>
-                            <div>
-                                <label for="quantity">Quantity</label>
-                                <input type="number" id="quantity" name="quantity_auto" min="1" required
-                                    class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Quantity" />
-                            </div>
-                            <div>
-                                <label for="warehouse">Warehouse</label>
-                                <input type="text" id="warehouse" name="warehouse_auto" required
-                                    class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Warehouse" />
-                            </div>
-                            <div>
-                                <label for="label">Label</label>
-                                <input type="number" id="label" name="label_auto" min="1" max="999999" required
-                                    class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Label" />
+                            <!-- Display Ringkasan Label Terakhir -->
+                            <div id="lastScannedBadgeContainer" class="flex items-center bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 shadow-sm transition-all duration-300">
+                                <span class="text-xs font-semibold text-blue-800 uppercase tracking-wider mr-2">Label Terakhir:</span>
+                                <span id="lastScannedLabelNumber" class="text-lg font-black font-mono text-blue-900 bg-white px-2 py-0.5 rounded border border-blue-300 shadow-inner">
+                                    {{ (isset($spkData) && $spkData->isNotEmpty()) ? '#' . $spkData->last()->label : '-' }}
+                                </span>
+                                <span id="lastScannedSubMeta" class="ml-2 text-xs text-blue-700 hidden sm:inline-block">
+                                    @if(isset($spkData) && $spkData->isNotEmpty())
+                                        (SPK: {{ $spkData->last()->spk_code }} | {{ $spkData->last()->quantity }} pcs)
+                                    @endif
+                                </span>
                             </div>
                         </div>
-
-                        <!-- Submit Button -->
-                        <button type="submit"
-                            class="w-full py-2 px-4 bg-indigo-600 text-white font-semibold rounded-md hover:bg-indigo-700 transition mt-4">
-                            Scan
-                        </button>
-                    </form>
-                </div>
-
-                <div x-data="{ showLossScan: false }" class="bg-white shadow-sm sm:rounded-lg p-4 mt-6">
-                    <!-- Toggle Button -->
-                    <!-- <button type="button" @click="showLossScan = !showLossScan"
-                        class="text-xl font-bold flex items-center justify-between w-full text-left focus:outline-none">
-                        Scan Barcode (Loss Package)
-                        <svg :class="{'rotate-180': showLossScan}" class="h-5 w-5 transform transition-transform duration-200 ml-2"
-                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button> -->
-
-                    <!-- Hidden Form -->
-                    <!-- <div x-show="showLossScan" x-transition class="mt-4 space-y-3">
-                        <form id="scanForm" action="{{ route('process.productionbarcodeloss') }}" method="POST" x-data="autoSubmitForm()">
+                        <div id="ajaxAlert" class="hidden p-4 rounded-lg mb-4 text-sm font-medium border shadow-sm transition-all duration-300"></div>
+                        <form id="scanForm" action="{{ route('process.productionbarcode') }}" method="POST"
+                            class="space-y-3">
                             @csrf
-                            <input type="hidden" id="uniqueData" name="uniqueData" value="{{ json_encode($itemCollections) }}" />
+                            <input type="hidden" id="uniqueData" name="uniqueData"
+                                value="{{ json_encode($itemCollections) }}" />
                             <input type="hidden" id="datas" name="datas" value="{{ json_encode($datas) }}" />
-                            <input type="hidden" id="nik" name="nik" x-model="nikInput" />
+                            <input type="hidden" id="activedic" name="activedic" value="{{ $activeDIC }}" />
+                            <input type="hidden" name="target_user_id" value="{{ $targetUserId ?? $user->id }}" />
+                            <input type="hidden" name="nik" />
+                            <input type="hidden" id="pic_2" name="pic_2" />
+                            <input type="hidden" id="pic_3" name="pic_3" />
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="scan_barcode_input">Barcode</label>
+                                <input type="text" id="scan_barcode_input"
+                                    autocomplete="off" autocapitalize="off" spellcheck="false"
+                                    class="w-full rounded-md border border-gray-300 shadow-sm"
+                                    placeholder="Scan barcode di sini" />
+                                <p id="scan_barcode_error" hidden class="mt-1 text-sm text-red-700" role="alert"></p>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div>
                                     <label for="spk_code">SPK Code</label>
-                                     <input type="text" id="spk_code" name="spk_code" required
-                                        class="border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 w-full"
-                                        placeholder="SPK Code" x-on:input="checkAndSubmitForm()" />
+                                    <input type="text" id="spk_code" name="spk_code_auto" required
+                                        class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="SPK Code" />
                                 </div>
-
                                 <div>
                                     <label for="quantity">Quantity</label>
-                                    <input type="number" id="quantity" name="quantity" required
-                                        class="border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 w-full"
-                                        placeholder="Quantity" />
+                                    <input type="number" id="quantity" name="quantity_auto" min="1" required
+                                        class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Quantity" />
                                 </div>
-
                                 <div>
                                     <label for="warehouse">Warehouse</label>
-                                    <input type="text" id="warehouse" name="warehouse" required
-                                        class="border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 w-full"
-                                        placeholder="Warehouse" />
+                                    <input type="text" id="warehouse" name="warehouse_auto" required
+                                        class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Warehouse" />
                                 </div>
-
                                 <div>
                                     <label for="label">Label</label>
-                                    <input type="number" id="label" name="label" required
-                                        class="border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 w-full"
-                                        placeholder="Label" />
+                                    <input type="number" id="label" name="label_auto" min="1" max="999999" required
+                                        class="w-full rounded-md border border-gray-300 shadow-sm" placeholder="Label" />
                                 </div>
                             </div>
 
+                            <!-- Submit Button -->
                             <button type="submit"
                                 class="w-full py-2 px-4 bg-indigo-600 text-white font-semibold rounded-md hover:bg-indigo-700 transition mt-4">
                                 Scan
                             </button>
                         </form>
-                    </div> -->
+                    </div>
+
+                    <div x-data="{ showLossScan: false }" class="bg-white shadow-sm sm:rounded-lg p-4 mt-6">
                         <div id="summaryTableContainer">
-                  <table class="w-full border border-gray-200 text-sm mt-6">
-                            <thead class="bg-gray-100">
-                                <tr>
-                                    <th class="py-2 px-4 border">Jam Mulai</th>
-                                    <th class="py-2 px-4 border">Jam Selesai</th>
-                                    <th class="py-2 px-4 border">Target</th>
-                                    <th class="py-2 px-4 border">Actual Scan</th>
-                                    <th class="py-2 px-4 border">Actual Production</th>
-                                    <th class="py-2 px-4 border">NG</th>
-                                    <th class="py-2 px-4 border">Status</th>
-                                    <th class="py-2 px-4 border">PIC</th>
-                                    <th class="py-2 px-4 border">Remark</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($hourlyRemarks as $remark)
-                                    <tr class="text-center">
-                                        <td class="py-2 px-4 border">{{ \Carbon\Carbon::parse($remark->start_time)->format('H:i') }}</td>
-                                        <td class="py-2 px-4 border">{{ \Carbon\Carbon::parse($remark->end_time)->format('H:i') }}</td>
-                                        <td class="py-2 px-4 border">{{ $remark->target }}</td>
-                                        <td class="py-2 px-4 border">{{ $remark->actual }}</td>
-                                        <td class="py-2 px-4 border">{{ $remark->actual_production ? $remark->actual_production : 0 }}</td>
-                                        <td class="py-2 px-4 border">{{ $remark->NG ? $remark->NG : 0 }}</td> 
-                                        <td class="py-2 px-4 border">
-                                            @if ($remark->is_achieve)
-                                                <span class="text-green-600 font-semibold">Tercapai</span>
-                                            @else
-                                                <span class="text-red-600 font-semibold">Tidak Tercapai</span>
-                                            @endif
-                                        </td>
-                                        <td class="py-2 px-4 border">
-                                            <div class="flex flex-col gap-0.5 text-xs text-center items-center">
-                                                <span class="font-bold text-gray-800">{{ $remark->pic ?: '-' }}</span>
-                                                @if(!empty($remark->pic_2))
-                                                    <span class="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">+ {{ $remark->pic_2 }}</span>
-                                                @endif
-                                                @if(!empty($remark->pic_3))
-                                                    <span class="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">+ {{ $remark->pic_3 }}</span>
-                                                @endif
-                                                <button type="button"
-                                                        onclick="editRemark({{ $remark->id }}, @js($remark->remark), @js($remark->pic ?? ''), @js($remark->pic_2 ?? ''), @js($remark->pic_3 ?? ''))"
-                                                        class="mt-1 px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded text-[10px] font-semibold cursor-pointer">
-                                                    Edit PIC
-                                                </button>
-                                            </div>
-                                        </td>
-                                        <td class="py-2 px-4 border">{{ $remark->remark ?? '-' }}</td>
-                                    </tr>
-                                @empty
+                            <table class="w-full border border-gray-200 text-sm mt-6">
+                                <thead class="bg-gray-100">
                                     <tr>
-                                         <td colspan="9" class="text-center py-3 text-gray-500">Belum ada data summary</td>
+                                        <th class="py-2 px-4 border">Jam Mulai</th>
+                                        <th class="py-2 px-4 border">Jam Selesai</th>
+                                        <th class="py-2 px-4 border">Target</th>
+                                        <th class="py-2 px-4 border">Actual Scan</th>
+                                        <th class="py-2 px-4 border">Actual Production</th>
+                                        <th class="py-2 px-4 border">NG</th>
+                                        <th class="py-2 px-4 border">Status</th>
+                                        <th class="py-2 px-4 border">PIC</th>
+                                        <th class="py-2 px-4 border">Remark</th>
                                     </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                  </div>
-                    </div>
-                    </div>
-
-                    @unless($isCollabEmbed ?? false)
-                        <div x-show="collabActive && (collabTab === 'm2' || collabLayout === 'split')" x-cloak class="w-full min-w-0 bg-white rounded-xl border-2 border-blue-300 shadow-sm overflow-hidden">
-                            <div class="bg-blue-700 text-white px-5 py-3 flex items-center justify-between">
-                                <div>
-                                    <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-100">Mesin 2 (Pendamping)</div>
-                                    <div class="text-2xl font-bold tracking-tight" x-text="collabMachineLabel"></div>
-                                </div>
-                                <button type="button" @click="refreshCollabIframe()" class="px-3 py-1.5 bg-blue-800 hover:bg-blue-900 border border-blue-500 rounded-lg text-xs font-semibold cursor-pointer">
-                                    Refresh Mesin 2
-                                </button>
-                            </div>
-                            <iframe id="collabMachineIframe" :src="collabIframeUrl" class="w-full border-0 bg-gray-100" style="min-height: 85vh;"></iframe>
+                                </thead>
+                                <tbody>
+                                    @forelse($hourlyRemarks as $remark)
+                                        <tr class="text-center">
+                                            <td class="py-2 px-4 border">{{ \Carbon\Carbon::parse($remark->start_time)->format('H:i') }}</td>
+                                            <td class="py-2 px-4 border">{{ \Carbon\Carbon::parse($remark->end_time)->format('H:i') }}</td>
+                                            <td class="py-2 px-4 border">{{ $remark->target }}</td>
+                                            <td class="py-2 px-4 border">{{ $remark->actual }}</td>
+                                            <td class="py-2 px-4 border">{{ $remark->actual_production ? $remark->actual_production : 0 }}</td>
+                                            <td class="py-2 px-4 border">{{ $remark->NG ? $remark->NG : 0 }}</td> 
+                                            <td class="py-2 px-4 border">
+                                                @if ($remark->is_achieve)
+                                                    <span class="text-green-600 font-semibold">Tercapai</span>
+                                                @else
+                                                    <span class="text-red-600 font-semibold">Tidak Tercapai</span>
+                                                @endif
+                                            </td>
+                                            <td class="py-2 px-4 border">
+                                                <div class="flex flex-col gap-0.5 text-xs text-center items-center">
+                                                    <span class="font-bold text-gray-800">{{ $remark->pic ?: '-' }}</span>
+                                                    @if(!empty($remark->pic_2))
+                                                        <span class="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">+ {{ $remark->pic_2 }}</span>
+                                                    @endif
+                                                    @if(!empty($remark->pic_3))
+                                                        <span class="text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">+ {{ $remark->pic_3 }}</span>
+                                                    @endif
+                                                    <button type="button"
+                                                            onclick="editRemark({{ $remark->id }}, @js($remark->remark), @js($remark->pic ?? ''), @js($remark->pic_2 ?? ''), @js($remark->pic_3 ?? ''))"
+                                                            class="mt-1 px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded text-[10px] font-semibold cursor-pointer">
+                                                        Edit PIC
+                                                    </button>
+                                                </div>
+                                            </td>
+                                            <td class="py-2 px-4 border">{{ $remark->remark ?? '-' }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="9" class="text-center py-3 text-gray-500">Belum ada data summary</td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
                         </div>
-                    @endunless
+                    </div>
                 </div>
+
+                @unless($isCollabEmbed ?? false)
+                    <div x-show="collabActive && (collabTab === 'm2' || collabLayout === 'split')" x-cloak class="w-full min-w-0 bg-white rounded-xl border-2 border-blue-300 shadow-sm overflow-hidden">
+                        <div class="bg-blue-700 text-white px-5 py-3 flex items-center justify-between">
+                            <div>
+                                <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-100">Mesin 2 (Pendamping)</div>
+                                <div class="text-2xl font-bold tracking-tight" x-text="collabMachineLabel"></div>
+                            </div>
+                            <button type="button" @click="refreshCollabIframe()" class="px-3 py-1.5 bg-blue-800 hover:bg-blue-900 border border-blue-500 rounded-lg text-xs font-semibold cursor-pointer">
+                                Refresh Mesin 2
+                            </button>
+                        </div>
+                        <iframe id="collabMachineIframe" :src="collabIframeUrl" class="w-full border-0 bg-gray-100" style="min-height: 85vh;"></iframe>
+                    </div>
+                @endunless
             </div>
-    </div>
-    
-
-
+        </div>
+    @endif
 
     <script type="module">
+        window.isMachinePaused = {{ $activeState !== 'RUNNING' ? 'true' : 'false' }};
+
         document.addEventListener('DOMContentLoaded', function () {
             // Bind Fancybox
             try {
@@ -2055,6 +1709,10 @@
 
             function openRandomGallery() {
                 try {
+                    // Never auto-open Fancybox while machine is paused in any downtime state
+                    if (window.isMachinePaused) {
+                        return;
+                    }
                     // Cegah penumpukan jika Fancybox sudah terbuka (cek DOM element)
                     if (document.querySelector('.fancybox__container') || document.querySelector('.fancybox-container')) {
                         return;
@@ -2105,6 +1763,11 @@
             function resetIdleTimer() {
                 if (idleTimer) {
                     clearTimeout(idleTimer);
+                }
+
+                // Disable auto-slideshow while machine is paused in any downtime state
+                if (window.isMachinePaused) {
+                    return;
                 }
                 
                 // Set timer untuk membuka gallery setelah 20 detik idle (20000 ms)
@@ -2200,10 +1863,47 @@
                 }
             }
 
+            // Helper to extract specific validation/backend error messages from jQuery XHR responses
+            function extractAjaxError(xhr, fallback) {
+                const json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+                if (json) {
+                    if (json.errors && typeof json.errors === 'object') {
+                        const messages = Object.values(json.errors)
+                            .flat()
+                            .filter(Boolean);
+                        if (messages.length > 0) {
+                            return messages.join('\n');
+                        }
+                    }
+                    if (json.error) {
+                        return String(json.error);
+                    }
+                    if (json.message) {
+                        return String(json.message);
+                    }
+                }
+                if (xhr && xhr.status === 0) {
+                    return fallback + ' (Tidak ada koneksi ke server. Periksa jaringan lalu coba lagi.)';
+                }
+                if (xhr && xhr.status) {
+                    return fallback + ' (HTTP ' + xhr.status + (xhr.statusText ? ' ' + xhr.statusText : '') + ')';
+                }
+                return fallback;
+            }
+
             // Helper to dynamically update status widget container and other details
-            function refreshStatusAndContainers() {
+            function refreshStatusAndContainers(forceReload = false) {
+                if (forceReload) {
+                    window.location.reload();
+                    return;
+                }
                 $.get(window.location.href, function (html) {
                     const $html = $('<div>').html(html);
+                    const nextPaused = $html.find('#operatorPausedView').length > 0;
+                    if (nextPaused !== Boolean(window.isMachinePaused)) {
+                        window.location.reload();
+                        return;
+                    }
                     $('#machineStatusContainer').html($html.find('#machineStatusContainer').html());
                     $('#productionPlanContainer').html($html.find('#productionPlanContainer').html());
                     $('#pekerjaanTableContainer').html($html.find('#pekerjaanTableContainer').html());
@@ -2280,11 +1980,14 @@
                 $('#setupMolderSelectContainer').removeClass('hidden');
                 $('#adjusterSelectContainer').addClass('hidden');
                 $('#maintenanceSelectContainer').addClass('hidden');
+                $('#otherOperatorSelectContainer').addClass('hidden');
+                $('#otherReasonContainer').addClass('hidden');
                 $('#nik').val('');
                 $('#password').val('');
                 $('#setup_molder_select').val('');
                 $('#adjuster_select').val('');
                 $('#maintenance_select').val('');
+                $('#other_operator_select').val('');
             });
 
             $(document).on('click', '#startAdjustMachine', function () {
@@ -2301,11 +2004,14 @@
                 $('#adjusterSelectContainer').removeClass('hidden');
                 $('#setupMolderSelectContainer').addClass('hidden');
                 $('#maintenanceSelectContainer').addClass('hidden');
+                $('#otherOperatorSelectContainer').addClass('hidden');
+                $('#otherReasonContainer').addClass('hidden');
                 $('#nik').val('');
                 $('#password').val('');
                 $('#setup_molder_select').val('');
                 $('#adjuster_select').val('');
                 $('#maintenance_select').val('');
+                $('#other_operator_select').val('');
             });
 
             $(document).on('click', '#startRepairMachine', function () {
@@ -2325,11 +2031,42 @@
                 $('#maintenanceSelectContainer').removeClass('hidden');
                 $('#setupMolderSelectContainer').addClass('hidden');
                 $('#adjusterSelectContainer').addClass('hidden');
+                $('#otherOperatorSelectContainer').addClass('hidden');
+                $('#otherReasonContainer').addClass('hidden');
                 $('#nik').val('');
                 $('#password').val('');
                 $('#setup_molder_select').val('');
                 $('#adjuster_select').val('');
                 $('#maintenance_select').val('');
+                $('#other_operator_select').val('');
+            });
+
+            $(document).on('click', '#startOtherDowntime', function () {
+                $('#nikModal').removeClass('hidden').attr('data-action', 'other');
+                $('#nextItemCodeContainer').addClass('hidden');
+                $('#repairProblemContainer').addClass('hidden');
+                $('#setupMolderSelectContainer').addClass('hidden');
+                $('#adjusterSelectContainer').addClass('hidden');
+                $('#maintenanceSelectContainer').addClass('hidden');
+                $('#otherOperatorSelectContainer').removeClass('hidden');
+                $('#otherReasonContainer').removeClass('hidden');
+                $('#other_reason_select').val('');
+                $('#other_start_remark').val('');
+                $('#nik').val('');
+                $('#password').val('');
+                $('#setup_molder_select').val('');
+                $('#adjuster_select').val('');
+                $('#maintenance_select').val('');
+                $('#other_operator_select').val('');
+            });
+
+            // Handle Other operator selection
+            $(document).on('change', '#other_operator_select', function () {
+                let selectedOption = $(this).find('option:selected');
+                let name = selectedOption.val();
+                let password = selectedOption.attr('data-password') || '';
+                $('#nik').val(name);
+                $('#password').val(password);
             });
 
             // Handle Setup Molder selection
@@ -2371,6 +2108,8 @@
                 let actionType = $('#nikModal').attr('data-action');
                 let nextItemCode = $('#next_item_code').val();
                 let repairProblem = ($('#repair_start_problem').val() || '').trim();
+                let otherReason = ($('#other_reason_select').val() || '').trim();
+                let otherRemark = ($('#other_start_remark').val() || '').trim();
 
                 if (nik === '' || password === '') {
                     alert('Please enter both NIK and password.');
@@ -2393,6 +2132,19 @@
                     }
                 }
 
+                if (actionType === 'other') {
+                    if (otherReason === '') {
+                        alert('Silakan pilih kategori / alasan downtime.');
+                        $('#other_reason_select').focus();
+                        return;
+                    }
+                    if (otherReason === 'Lainnya' && otherRemark === '') {
+                        alert('Silakan isi detail keterangan untuk alasan Lainnya.');
+                        $('#other_start_remark').focus();
+                        return;
+                    }
+                }
+
                 $.ajax({
                     url: "{{ route('verify.nik') }}",
                     type: "POST",
@@ -2409,10 +2161,12 @@
                             startAdjustMachine(verifiedUser.name, nextItemCode);
                         } else if (actionType === 'repair') {
                             startRepairMachine(verifiedUser.name, nextItemCode, repairProblem);
+                        } else if (actionType === 'other') {
+                            startOtherDowntime(verifiedUser.name, otherReason, otherRemark, nik, password);
                         }
                     },
                     error: function (xhr) {
-                        alert(xhr.responseJSON?.error || 'Verifikasi gagal.');
+                        alert(extractAjaxError(xhr, 'Verifikasi NIK/password gagal. Periksa kembali NIK dan password.'));
                     }
                 });
             });
@@ -2434,7 +2188,7 @@
                         refreshStatusAndContainers();
                     },
                     error: function (xhr) {
-                        const msg = xhr.responseJSON?.error || 'Terjadi kesalahan saat memulai mould change';
+                        const msg = extractAjaxError(xhr, 'Gagal memulai Mould Change.');
                         alert(msg);
                     }
                 });
@@ -2455,7 +2209,7 @@
                         refreshStatusAndContainers();
                     },
                     error: function (xhr) {
-                        alert(xhr.responseJSON?.error || 'Gagal mengakhiri mould change.');
+                        alert(extractAjaxError(xhr, 'Gagal mengakhiri Mould Change.'));
                     }
                 });
             });
@@ -2480,7 +2234,7 @@
                         refreshStatusAndContainers();
                     },
                     error: function (xhr) {
-                        const msg = xhr.responseJSON?.error || 'Terjadi kesalahan saat memulai adjust machine';
+                        const msg = extractAjaxError(xhr, 'Gagal memulai Adjust Machine.');
                         alert(msg);
                     }
                 });
@@ -2516,7 +2270,7 @@
                         refreshStatusAndContainers();
                     },
                     error: function (xhr) {
-                        alert(xhr.responseJSON?.error || 'Gagal mengakhiri adjust machine.');
+                        alert(extractAjaxError(xhr, 'Gagal mengakhiri Adjust Machine.'));
                     }
                 });
             });
@@ -2534,7 +2288,7 @@
                         refreshStatusAndContainers();
                     },
                     error: function (xhr) {
-                        const msg = xhr.responseJSON?.message || xhr.responseJSON?.error || 'Gagal memulai perbaikan.';
+                        const msg = extractAjaxError(xhr, 'Gagal memulai Repair Machine.');
                         alert(msg);
                     }
                 });
@@ -2542,8 +2296,14 @@
 
             // Complete Repair Machine Process
             $(document).on('click', '#endRepairMachine', function () {
-                const problem = $('#repairProblem').val() || '';
-                const remarks = $('#repairRemarks').val() || '';
+                const problem = ($('#repairProblem').val() || '').trim();
+                const remarks = ($('#repairRemarks').val() || '').trim();
+
+                if (problem === '') {
+                    alert('Problem Description wajib diisi sebelum menyelesaikan perbaikan mesin.');
+                    $('#repairProblem').focus();
+                    return;
+                }
 
                 $.ajax({
                     url: "{{ route('repair.machine.end') }}",
@@ -2559,7 +2319,53 @@
                         refreshStatusAndContainers();
                     },
                     error: function (xhr) {
-                        alert(xhr.responseJSON?.error || 'Terjadi kesalahan.');
+                        alert(extractAjaxError(xhr, 'Gagal menyelesaikan Repair Machine.'));
+                    }
+                });
+            });
+
+            // Start Other Downtime Process
+            function startOtherDowntime(picName, reason, remark = '', nik = '', password = '') {
+                $.ajax({
+                    url: "{{ route('other.downtime.start') }}",
+                    type: "POST",
+                    headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                    data: {
+                        pic_name: picName,
+                        reason: reason,
+                        remark: remark,
+                        nik: nik,
+                        password: password
+                    },
+                    success: function (response) {
+                        alert(response.message);
+                        refreshStatusAndContainers(true);
+                    },
+                    error: function (xhr) {
+                        const msg = extractAjaxError(xhr, 'Gagal memulai Other Downtime.');
+                        alert(msg);
+                        if (xhr.status === 423) {
+                            refreshStatusAndContainers(true);
+                        }
+                    }
+                });
+            }
+
+            // Complete Other Downtime Process
+            $(document).on('click', '#endOtherDowntime', function () {
+                const remarks = $('#otherRemarks').val() || '';
+
+                $.ajax({
+                    url: "{{ route('other.downtime.end') }}",
+                    type: "POST",
+                    headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                    data: { remarks: remarks },
+                    success: function (response) {
+                        alert(response.message);
+                        refreshStatusAndContainers(true);
+                    },
+                    error: function (xhr) {
+                        alert(extractAjaxError(xhr, 'Gagal menyelesaikan Other Downtime.'));
                     }
                 });
             });
@@ -3205,6 +3011,9 @@
                 } else if (type === 'repair') {
                     url = `/repair-machine/update/${id}`;
                     data.finish_repair = endTime;
+                } else if (type === 'other') {
+                    url = `/other-downtime/update/${id}`;
+                    data.end_time = endTime;
                 }
 
                 $.ajax({
@@ -3218,7 +3027,7 @@
                         refreshStatusAndContainers();
                     },
                     error: function (xhr) {
-                        alert(xhr.responseJSON?.message || 'Gagal menyimpan perubahan log.');
+                        alert(extractAjaxError(xhr, 'Gagal menyimpan perubahan log downtime.'));
                     }
                 });
             });

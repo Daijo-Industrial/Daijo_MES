@@ -52,4 +52,9 @@ class MachineJob extends Model
     {
         return $this->hasMany(RepairMachineLog::class, 'user_id', 'user_id');
     }
+
+    public function otherDowntimeLogs()
+    {
+        return $this->hasMany(OtherDowntimeLog::class, 'user_id', 'user_id');
+    }
 }

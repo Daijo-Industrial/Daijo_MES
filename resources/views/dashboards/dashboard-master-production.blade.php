@@ -162,6 +162,8 @@
 
                         $remarksNotes = collect($data['daily_item_code'] ?? [])->filter(fn ($dic) => ! empty($dic['remark']));
                         $filteredRepairLogs = collect($data['repair_machine_logs'] ?? [])->values();
+                        $filteredOtherLogs = collect($data['other_downtime_logs'] ?? [])->values();
+                        $otherMin = (float) $filteredOtherLogs->sum('actual_time');
                         $combinedMouldAdjustLogs = array_merge($data['mould_change_log'] ?? [], $data['adjust_machine_logs'] ?? []);
                         usort($combinedMouldAdjustLogs, fn ($a, $b) => strcmp($a['item_code'] ?? '', $b['item_code'] ?? ''));
 
@@ -231,7 +233,7 @@
                                    @click.prevent="jumpTo('section-downtime')"
                                    :class="activeSection === 'section-downtime' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">
-                                    03 Downtime ({{ count($combinedMouldAdjustLogs) + count($filteredRepairLogs) }})
+                                    03 Downtime ({{ count($combinedMouldAdjustLogs) + count($filteredRepairLogs) + count($filteredOtherLogs) }})
                                 </a>
                                 <a href="#section-ipqc"
                                    @click.prevent="jumpTo('section-ipqc')"

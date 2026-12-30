@@ -1,7 +1,7 @@
 @php
     $hourlyCount = count($data['hourly_remarks'] ?? []);
     $scheduleCount = count($data['daily_item_code'] ?? []);
-    $downtimeCount = count($combinedMouldAdjustLogs) + count($filteredRepairLogs);
+    $downtimeCount = count($combinedMouldAdjustLogs) + count($filteredRepairLogs) + count($filteredOtherLogs ?? []);
     $ipqcCount = count($data['ipqc_reports'] ?? []);
 @endphp
 
