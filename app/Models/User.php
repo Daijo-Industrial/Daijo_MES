@@ -52,6 +52,7 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     protected $casts = [
+        'blocked_sidebar_routes' => 'array',
         'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
         'is_superuser' => 'boolean',
@@ -76,6 +77,11 @@ class User extends Authenticatable
     public function permissionGroup()
     {
         return $this->belongsTo(PermissionGroup::class);
+    }
+
+    public function blocksSidebarRoute(string $route): bool
+    {
+        return ! $this->isSuperuser() && in_array($route, $this->blocked_sidebar_routes ?? [], true);
     }
 
     public function isSuperuser(): bool

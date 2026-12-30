@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\UserSidebarAccessController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryVerificationController;
 use App\Http\Controllers\FileController;
@@ -66,6 +67,11 @@ Route::put('/adminoperator/daily-item-codes/{id}/item-code', [DashboardControlle
 // AUTHENTICATED ADMIN & SETTING ROUTES
 // ============================================
 Route::middleware('auth')->group(function () {
+    Route::middleware('can:manage-users-roles')->group(function () {
+        Route::get('/access-management/users/{user}/sidebar', [UserSidebarAccessController::class, 'edit'])->name('admin.user-sidebar.edit');
+        Route::put('/access-management/users/{user}/sidebar', [UserSidebarAccessController::class, 'update'])->name('admin.user-sidebar.update');
+    });
+
     // Access Management (Users, Roles, Permissions, and Matrix)
     Route::get('/access-management', function () {
         if (Gate::denies('manage-users-roles')) {

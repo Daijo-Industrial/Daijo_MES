@@ -201,6 +201,12 @@
                                             <span>Restore</span>
                                         </button>
                                     @else
+                                        @if(!$user->trashed() && !$user->isSuperuser() && $user->id !== auth()->id() && (auth()->user()->isSuperuser() || !$user->can('manage-users-roles')))
+                                            <a href="{{ route('admin.user-sidebar.edit', $user) }}" wire:navigate
+                                                class="inline-flex rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-700 hover:bg-zinc-100">
+                                                Akses Sidebar
+                                            </a>
+                                        @endif
                                         <button wire:click="selectUserForPasswordChange({{ $user->id }})"
                                             class="inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 hover:text-zinc-900 bg-white hover:bg-zinc-100 px-2.5 py-1 rounded border border-zinc-300 transition shadow-2xs" title="Change Password">
                                             <svg class="w-3 h-3 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
