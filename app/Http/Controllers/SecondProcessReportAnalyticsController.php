@@ -84,6 +84,37 @@ class SecondProcessReportAnalyticsController extends Controller
         if ($request->filled('unit_line')) {
             $baseQuery->where('unit_line', $request->unit_line);
         }
+
+        // Line Group filter (derived strictly from physical unit_line)
+        $lineGroups = SecondProcessReport::lineGroupOptions();
+        $selectedLineGroup = null;
+        if ($request->filled('line_group')) {
+            $requestedGroup = trim((string) $request->input('line_group'));
+            foreach ($lineGroups as $groupOption) {
+                if (strcasecmp($groupOption, $requestedGroup) === 0) {
+                    $selectedLineGroup = $groupOption;
+                    break;
+                }
+            }
+            if ($selectedLineGroup !== null) {
+                $distinctLines = (clone $baseQuery)->whereNotNull('unit_line')->select('unit_line')->distinct()->pluck('unit_line');
+                $matchingLines = [];
+
+                foreach ($distinctLines as $rawLine) {
+                    if (SecondProcessReport::resolveLineGroup($rawLine) === $selectedLineGroup) {
+                        $matchingLines[] = $rawLine;
+                    }
+                }
+
+                if (empty($matchingLines)) {
+                    $baseQuery->whereRaw('1 = 0');
+                } else {
+                    $baseQuery->whereIn('unit_line', $matchingLines);
+                }
+            } else {
+                $baseQuery->whereRaw('1 = 0');
+            }
+        }
         if ($request->filled('shift')) {
             $baseQuery->where('shift', $request->shift);
         }
@@ -236,6 +267,43 @@ class SecondProcessReportAnalyticsController extends Controller
             $byLine['ng'][] = (int) $row->total_ng;
             $byLine['ng_rate'][] = $row->total_output > 0
                 ? round(($row->total_ng / $row->total_output) * 100, 2)
+                : 0;
+        }
+
+        // 3b. Output & NG by Line Group (macro rollup of physical unit_line)
+        $lineGroupTotals = [];
+        foreach ($byLineRaw as $row) {
+            $groupName = SecondProcessReport::resolveLineGroup($row->unit_line);
+            if ($groupName === null) {
+                continue;
+            }
+            if (! isset($lineGroupTotals[$groupName])) {
+                $lineGroupTotals[$groupName] = [
+                    'ok' => 0,
+                    'ng' => 0,
+                    'output' => 0,
+                ];
+            }
+            $lineGroupTotals[$groupName]['ok'] += (int) $row->total_ok;
+            $lineGroupTotals[$groupName]['ng'] += (int) $row->total_ng;
+            $lineGroupTotals[$groupName]['output'] += (int) $row->total_output;
+        }
+
+        uasort($lineGroupTotals, fn ($a, $b) => $b['output'] <=> $a['output']);
+
+        $byLineGroup = [
+            'labels' => [],
+            'ok' => [],
+            'ng' => [],
+            'ng_rate' => [],
+        ];
+
+        foreach ($lineGroupTotals as $groupName => $totals) {
+            $byLineGroup['labels'][] = $groupName;
+            $byLineGroup['ok'][] = $totals['ok'];
+            $byLineGroup['ng'][] = $totals['ng'];
+            $byLineGroup['ng_rate'][] = $totals['output'] > 0
+                ? round(($totals['ng'] / $totals['output']) * 100, 2)
                 : 0;
         }
 
@@ -475,6 +543,7 @@ class SecondProcessReportAnalyticsController extends Controller
             'totalDowntimeHours',
             'dailyTrend',
             'byLine',
+            'byLineGroup',
             'topNg',
             'byShift',
             'downtime',
@@ -497,6 +566,8 @@ class SecondProcessReportAnalyticsController extends Controller
             'lastMonthEnd',
             'activePreset',
             'lines',
+            'lineGroups',
+            'selectedLineGroup',
             'processes',
             'selectedNgCategory',
             'ngCategories',
@@ -528,6 +599,7 @@ class SecondProcessReportAnalyticsController extends Controller
                 'ID',
                 'Date',
                 'Unit / Line',
+                'Line Group',
                 'Shift',
                 'Process',
                 'Status',
@@ -570,6 +642,7 @@ class SecondProcessReportAnalyticsController extends Controller
                             $r->id,
                             $r->date,
                             $this->sanitizeCsvCell($r->unit_line),
+                            $this->sanitizeCsvCell(SecondProcessReport::resolveLineGroup($r->unit_line) ?? ''),
                             $r->shift,
                             $this->sanitizeCsvCell($r->process_prod),
                             $this->sanitizeCsvCell($r->status),
@@ -620,6 +693,7 @@ class SecondProcessReportAnalyticsController extends Controller
                 'Report ID',
                 'Date',
                 'Unit / Line',
+                'Line Group',
                 'Shift',
                 'Process',
                 'Part Number',
@@ -691,6 +765,7 @@ class SecondProcessReportAnalyticsController extends Controller
                         $r->report_id,
                         $r->report_date,
                         $this->sanitizeCsvCell($r->report_unit_line),
+                        $this->sanitizeCsvCell(SecondProcessReport::resolveLineGroup($r->report_unit_line) ?? ''),
                         $r->report_shift,
                         $this->sanitizeCsvCell($r->report_process_prod),
                         $this->sanitizeCsvCell($r->report_part_number),

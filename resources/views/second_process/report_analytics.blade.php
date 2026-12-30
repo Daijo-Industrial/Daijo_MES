@@ -176,7 +176,17 @@
                 </div>
 
                 {{-- Row 2: Filter Form Inputs & Action Buttons --}}
-                <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3 items-end">
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end">
+                    {{-- Line Group --}}
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Line Group</label>
+                        <select name="line_group" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
+                            <option value="">All Line Groups</option>
+                            @foreach($lineGroups as $lg)
+                                <option value="{{ $lg }}" {{ ($selectedLineGroup ?? request('line_group')) === $lg ? 'selected' : '' }}>{{ $lg }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     {{-- Unit / Line --}}
                     <div>
                         <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Unit / Line</label>
@@ -484,6 +494,20 @@
                     <div class="relative h-72">
                         <canvas id="chartDailyNgRate"></canvas>
                     </div>
+                </div>
+            </div>
+
+            {{-- Chart 2b: Output & Quality by Line Group (Full-Width Macro View) --}}
+            <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm break-inside-avoid">
+                <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 mb-4">
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-sm">Output &amp; Quality by Line Group</h3>
+                        <p class="text-xs text-gray-400">Physical line families (Painting, Buffing, Packing, Assembly, Amplas)</p>
+                    </div>
+                    <span class="text-xs text-gray-400">Stacked Bar + NG Rate (%)</span>
+                </div>
+                <div class="relative h-72">
+                    <canvas id="chartByLineGroup"></canvas>
                 </div>
             </div>
 
@@ -1113,27 +1137,18 @@
             const form = document.getElementById('analytics-filter-form');
             if (form) {
                 showAnalyticsLoadingState();
-                form.action = "{{ route('second-process.report-analytics') }}#top-ng-card";
+                form.action = "{{ route('second-process.report-analytics') }}";
                 form.submit();
             }
         }
         document.addEventListener('DOMContentLoaded', function() {
-            // Auto-center view to Top NG Defects (Pareto Analysis) card if category filter was changed or applied
-            if (window.location.hash === '#top-ng-card' || @json(!empty($selectedNgCategory))) {
-                const card = document.getElementById('top-ng-card');
-                if (card) {
-                    setTimeout(function() {
-                        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }, 150);
-                }
-            }
-
             if (typeof window.Chart === 'undefined') {
                 console.error('Chart.js is not loaded');
                 return;
             }
 
             const dailyTrendData = @json($dailyTrend);
+            const byLineGroupData = @json($byLineGroup);
             const byLineData = @json($byLine);
             const topNgData = @json($topNg);
             const byShiftData = @json($byShift);
@@ -1205,6 +1220,73 @@
                     maintainAspectRatio: false,
                     scales: {
                         y: { beginAtZero: true, ticks: { callback: v => v + '%' } }
+                    },
+                    plugins: {
+                        legend: { position: 'top' }
+                    }
+                }
+            });
+
+            // Chart 2b: Output & Quality by Line Group
+            new window.Chart(document.getElementById('chartByLineGroup'), {
+                type: 'bar',
+                data: {
+                    labels: byLineGroupData.labels.length ? byLineGroupData.labels : ['No Data'],
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: 'NG Rate (%)',
+                            data: byLineGroupData.ng_rate.length ? byLineGroupData.ng_rate : [0],
+                            borderColor: '#f59e0b',
+                            backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                            yAxisID: 'y1',
+                            tension: 0.2,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#f59e0b',
+                            order: 0
+                        },
+                        {
+                            type: 'bar',
+                            label: 'OK Qty',
+                            data: byLineGroupData.ok.length ? byLineGroupData.ok : [0],
+                            backgroundColor: '#10b981',
+                            borderRadius: 4,
+                            stack: 'lineGroupQty',
+                            yAxisID: 'y',
+                            order: 1
+                        },
+                        {
+                            type: 'bar',
+                            label: 'NG Qty',
+                            data: byLineGroupData.ng.length ? byLineGroupData.ng : [0],
+                            backgroundColor: '#ef4444',
+                            borderRadius: 4,
+                            stack: 'lineGroupQty',
+                            yAxisID: 'y',
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true },
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            stacked: true,
+                            beginAtZero: true,
+                            title: { display: true, text: 'Qty (Pcs)' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            beginAtZero: true,
+                            grid: { drawOnChartArea: false },
+                            ticks: { callback: v => v + '%' },
+                            title: { display: true, text: 'NG Rate (%)' }
+                        }
                     },
                     plugins: {
                         legend: { position: 'top' }

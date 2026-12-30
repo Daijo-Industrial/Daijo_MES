@@ -93,6 +93,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Second Process Line Groups
+    |--------------------------------------------------------------------------
+    |
+    | Logical reporting groups for SP production lines (exact slugs or wildcards).
+    | Unmapped, null, or legacy unit_line values resolve to null.
+    |
+    */
+    'sp_line_groups' => [
+        'Painting' => ['line-a', 'line-b', 'line-c', 'line-d'],
+        'Buffing' => ['buffing-*'],
+        'Packing' => ['packing-*'],
+        'Assembly' => ['assy'],
+        'Amplas' => ['amplas'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Chemical / Material Parameter Processes
     |--------------------------------------------------------------------------
     |

@@ -1221,4 +1221,158 @@ class SecondProcessReportAnalyticsTest extends TestCase
         $this->assertStringContainsString('600', $csvContent);
         $this->assertStringContainsString('800', $csvContent);
     }
+
+    public function test_line_group_resolver_handles_slugs_display_names_wildcards_and_fallback(): void
+    {
+        $this->assertSame('Painting', SecondProcessReport::resolveLineGroup('line-a'));
+        $this->assertSame('Painting', SecondProcessReport::resolveLineGroup('Line A'));
+        $this->assertSame('Painting', SecondProcessReport::resolveLineGroup('  LINE-B  '));
+        $this->assertSame('Painting', SecondProcessReport::resolveLineGroup('Line D'));
+
+        $this->assertSame('Buffing', SecondProcessReport::resolveLineGroup('buffing-1'));
+        $this->assertSame('Buffing', SecondProcessReport::resolveLineGroup('Buffing 11'));
+        $this->assertSame('Buffing', SecondProcessReport::resolveLineGroup('Buffing 99'));
+
+        $this->assertSame('Packing', SecondProcessReport::resolveLineGroup('packing-1'));
+        $this->assertSame('Packing', SecondProcessReport::resolveLineGroup('Packing 12'));
+
+        $this->assertSame('Assembly', SecondProcessReport::resolveLineGroup('assy'));
+        $this->assertSame('Assembly', SecondProcessReport::resolveLineGroup('Area Assy'));
+
+        $this->assertSame('Amplas', SecondProcessReport::resolveLineGroup('amplas'));
+        $this->assertSame('Amplas', SecondProcessReport::resolveLineGroup('Area Amplas/Treatment'));
+
+        $this->assertNull(SecondProcessReport::resolveLineGroup('Line 1'));
+        $this->assertNull(SecondProcessReport::resolveLineGroup('Unknown Line'));
+        $this->assertNull(SecondProcessReport::resolveLineGroup(''));
+        $this->assertNull(SecondProcessReport::resolveLineGroup(null));
+
+        $this->assertSame(
+            ['Painting', 'Buffing', 'Packing', 'Assembly', 'Amplas'],
+            SecondProcessReport::lineGroupOptions()
+        );
+    }
+
+    public function test_analytics_line_group_chart_filter_and_csv_export(): void
+    {
+        $today = now()->format('Y-m-d');
+        $superuser = User::factory()->create([
+            'role_id' => $this->adminRole->id,
+            'is_superuser' => true,
+        ]);
+
+        // Painting (strictly by unit_line even though process_prod is Repair)
+        SecondProcessReport::create([
+            'date' => $today,
+            'unit_line' => 'Line A',
+            'shift' => 1,
+            'process_prod' => 'Repair',
+            'status' => 'submitted',
+            'part_number' => 'PNT-001',
+            'part_name' => 'Painted Cover',
+            'customer' => 'Customer A',
+            'jumlah_output' => 500,
+            'jumlah_ok' => 475,
+            'jumlah_ng' => 25,
+        ]);
+
+        // Buffing (dynamic line not explicitly listed in sp_lines)
+        SecondProcessReport::create([
+            'date' => $today,
+            'unit_line' => 'Buffing 15',
+            'shift' => 1,
+            'process_prod' => 'Buffing',
+            'status' => 'submitted',
+            'part_number' => 'BUF-001',
+            'part_name' => 'Buffed Handle',
+            'customer' => 'Customer A',
+            'jumlah_output' => 300,
+            'jumlah_ok' => 291,
+            'jumlah_ng' => 9,
+        ]);
+
+        // Legacy / Unmapped -> Other
+        SecondProcessReport::create([
+            'date' => $today,
+            'unit_line' => 'Legacy Line 9',
+            'shift' => 1,
+            'process_prod' => 'Painting',
+            'status' => 'submitted',
+            'part_number' => 'OTH-001',
+            'part_name' => 'Legacy Part',
+            'customer' => 'Customer A',
+            'jumlah_output' => 200,
+            'jumlah_ok' => 190,
+            'jumlah_ng' => 10,
+        ]);
+
+        // 1. Unfiltered view shows only configured line groups (unmapped Legacy Line 9 excluded)
+        $response = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
+            'date_from' => $today,
+            'date_to' => $today,
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('Output &amp; Quality by Line Group', false);
+        $response->assertSee('chartByLineGroup');
+        $response->assertDontSee('<option value="Other"', false);
+
+        $byLineGroup = $response->viewData('byLineGroup');
+        $this->assertSame(['Painting', 'Buffing'], $byLineGroup['labels']);
+        $this->assertSame([475, 291], $byLineGroup['ok']);
+        $this->assertSame([25, 9], $byLineGroup['ng']);
+        $this->assertSame([5.0, 3.0], $byLineGroup['ng_rate']);
+
+        // 2. Filter by Painting (includes Line A even with process_prod = Repair)
+        $paintingResponse = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
+            'date_from' => $today,
+            'date_to' => $today,
+            'line_group' => 'Painting',
+        ]));
+        $paintingResponse->assertOk();
+        $this->assertEquals(1, $paintingResponse->viewData('summary')->total_reports);
+        $this->assertEquals(500, $paintingResponse->viewData('summary')->total_output);
+
+        // 3. Filter by Buffing (includes Buffing 15)
+        $buffingResponse = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
+            'date_from' => $today,
+            'date_to' => $today,
+            'line_group' => 'Buffing',
+        ]));
+        $buffingResponse->assertOk();
+        $this->assertEquals(1, $buffingResponse->viewData('summary')->total_reports);
+        $this->assertEquals(300, $buffingResponse->viewData('summary')->total_output);
+
+        // 4. Filter by removed "Other" option returns empty state
+        $otherResponse = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
+            'date_from' => $today,
+            'date_to' => $today,
+            'line_group' => 'Other',
+        ]));
+        $otherResponse->assertOk();
+        $this->assertEquals(0, $otherResponse->viewData('summary')->total_reports);
+
+        // 5. Conflicting filter returns empty state
+        $conflictResponse = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
+            'date_from' => $today,
+            'date_to' => $today,
+            'line_group' => 'Painting',
+            'unit_line' => 'Buffing 15',
+        ]));
+        $conflictResponse->assertOk();
+        $this->assertEquals(0, $conflictResponse->viewData('summary')->total_reports);
+
+        // 6. CSV export includes Line Group column
+        $csvResponse = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
+            'date_from' => $today,
+            'date_to' => $today,
+            'export' => 'csv',
+        ]));
+        $csvResponse->assertOk();
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString('"Line Group"', $csvContent);
+        $this->assertStringContainsString('Painting', $csvContent);
+        $this->assertStringContainsString('Buffing', $csvContent);
+        $this->assertStringNotContainsString('Other', $csvContent);
+    }
 }
