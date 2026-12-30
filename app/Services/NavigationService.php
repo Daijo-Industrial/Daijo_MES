@@ -19,6 +19,10 @@ class NavigationService
             return false;
         }
 
+        if (isset($item['name']) && $user->blocksSidebarRoute($item['name'])) {
+            return false;
+        }
+
         if (isset($item['when'])) {
             $condition = is_callable($item['when']) ? $item['when']($user) : (bool) $item['when'];
             if (! $condition) {

@@ -86,7 +86,7 @@ new class extends Component {
                 :active="request()->routeIs('dashboard') || request()->routeIs('production-dashboard') || request()->routeIs('production-yearly-dashboard')" wire:navigate />
 
             <!-- Operator Daily Report (Shop floor machine operator interface) -->
-            @if (auth()->user()?->can('view-operator-links') || auth()->user()?->hasRole('OPERATOR'))
+            @if (!auth()->user()?->blocksSidebarRoute('operator.daily-report') && (auth()->user()?->can('view-operator-links') || auth()->user()?->hasRole('OPERATOR')))
                 <livewire:sidebar-link href="{{ route('operator.daily-report') }}" label="Laporan Harian Mesin"
                     :active="request()->routeIs('operator.daily-report')" wire:navigate />
             @endif

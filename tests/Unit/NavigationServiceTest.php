@@ -68,9 +68,7 @@ class NavigationServiceTest extends TestCase
     public function test_get_menu_groups_includes_standalone_when_requested(): void
     {
         $user = new User;
-        $role = new Role;
-        $role->name = 'SUPER-ADMIN';
-        $user->setRelation('role', $role);
+        $user->is_superuser = true;
 
         // Sidebar mode (standalone excluded)
         $sidebarGroups = $this->service->getMenuGroups($user, false);
@@ -97,5 +95,25 @@ class NavigationServiceTest extends TestCase
         $secondProcessGroup = collect($groups)->firstWhere('label', 'Second Process');
 
         $this->assertNull($secondProcessGroup);
+    }
+
+    public function test_sidebar_restriction_hides_link_and_blocks_direct_request(): void
+    {
+        $user = new User;
+        $user->blocked_sidebar_routes = ['store-moulding.index'];
+
+        $this->assertFalse($this->service->userCanAccess($user, ['name' => 'store-moulding.index']));
+        $this->assertTrue($this->service->userCanAccess($user, ['name' => 'wms.dashboard']));
+
+        $route = (new \Illuminate\Routing\Route('GET', 'store-moulding', fn () => response('OK')))
+            ->name('store-moulding.index');
+        $request = \Illuminate\Http\Request::create('/store-moulding');
+        $request->setRouteResolver(fn () => $route);
+        $request->setUserResolver(fn () => $user);
+
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $this->expectExceptionMessage('Akses menu ini dibatasi oleh admin.');
+
+        (new \App\Http\Middleware\RestrictSidebarRoutes)->handle($request, fn () => response('OK'));
     }
 }
