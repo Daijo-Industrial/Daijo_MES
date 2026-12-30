@@ -16,6 +16,21 @@
         <form method="POST" action="{{ route('admin.user-sidebar.update', $user) }}" class="space-y-4">
             @csrf
             @method('PUT')
+            <fieldset class="rounded-xl border border-slate-200 bg-white px-4 pb-4">
+                <legend class="px-2 text-sm font-bold text-slate-800">Tambah Menu Store</legend>
+                <p class="mb-3 text-sm text-slate-700">Centang menu yang ingin ditampilkan. Halaman tetap mengikuti izin akses pengguna.</p>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    @foreach($storeOptions as $menu)
+                        <label class="flex items-center gap-3 text-sm text-slate-700">
+                            <input type="checkbox" name="extra[]" value="{{ $menu['name'] }}"
+                                class="rounded border-slate-300 text-blue-700"
+                                @checked(in_array($menu['name'], (array) old('extra', $user->extra_sidebar_routes ?? []), true))>
+                            {{ $menu['label'] }}
+                        </label>
+                    @endforeach
+                </div>
+            </fieldset>
+            <h2 class="font-bold text-slate-900">Batasi Menu dari Role</h2>
             <p class="text-sm text-slate-700">Centang menu yang ingin dibatasi. Pilihan mengikuti akses role dan permission group pengguna.</p>
             <div class="grid gap-4 sm:grid-cols-2">
                 @forelse($groups as $group)

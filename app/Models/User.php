@@ -52,6 +52,7 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     protected $casts = [
+        'extra_sidebar_routes' => 'array',
         'blocked_sidebar_routes' => 'array',
         'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
