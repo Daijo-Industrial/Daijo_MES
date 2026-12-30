@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -347,5 +348,61 @@ class SecondProcessReport extends Model
         }
 
         return $query;
+    }
+
+    /**
+     * Resolve a raw unit_line value (slug or display name) to its configured Line Group.
+     * Returns null for blank, unmapped, or legacy values.
+     */
+    public static function resolveLineGroup(?string $unitLine): ?string
+    {
+        $trimmed = trim((string) $unitLine);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $lower = strtolower($trimmed);
+        $spLines = config('mes.sp_lines', []);
+
+        $slug = null;
+        if (array_key_exists($lower, $spLines)) {
+            $slug = $lower;
+        } else {
+            foreach ($spLines as $key => $displayName) {
+                if (strtolower(trim((string) $displayName)) === $lower) {
+                    $slug = strtolower((string) $key);
+                    break;
+                }
+            }
+        }
+
+        if ($slug === null) {
+            $slug = Str::slug($trimmed);
+        }
+
+        if ($slug === '') {
+            return null;
+        }
+
+        foreach (config('mes.sp_line_groups', []) as $groupName => $patterns) {
+            foreach ((array) $patterns as $pattern) {
+                $normalizedPattern = strtolower(trim((string) $pattern));
+                if ($normalizedPattern !== '' && Str::is($normalizedPattern, $slug)) {
+                    return (string) $groupName;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Ordered list of Line Group options for analytics filters.
+     *
+     * @return list<string>
+     */
+    public static function lineGroupOptions(): array
+    {
+        return array_keys(config('mes.sp_line_groups', []));
     }
 }

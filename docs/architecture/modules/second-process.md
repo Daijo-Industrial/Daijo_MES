@@ -91,3 +91,15 @@ Manages daily secondary processing across multiple operational categories: Paint
 - **CSV Export (`exportCsv`)**:
   - Streams a UTF-8 BOM CSV (`one row per catalog`) respecting the active `$search` filter, with spreadsheet formula neutralization (`=`, `+`, `-`, `@`, `\t`, `\r`).
 
+---
+
+## Line Groups & Analytics Rollup (`config/mes.php`)
+- `config('mes.sp_line_groups')` maps physical production lines (`unit_line`) to macro reporting groups using exact slugs and wildcard prefixes:
+  - **Painting**: `line-a`, `line-b`, `line-c`, `line-d`
+  - **Buffing**: `buffing-*`
+  - **Packing**: `packing-*`
+  - **Assembly**: `assy`
+  - **Amplas**: `amplas`
+- `SecondProcessReport::resolveLineGroup(?string $unitLine): ?string` normalizes both slugs and display names (via `config('mes.sp_lines')` and `Str::slug()`), classifies strictly by physical `unit_line` (independent of `process_prod`), and returns `null` for unmapped/legacy/blank values.
+- `SecondProcessReportAnalyticsController` uses this resolver for the `line_group` filter, the full-width **Output & Quality by Line Group** chart (stacked OK/NG bars + NG Rate % line, excluding unmapped lines), and the `Line Group` column in both summary and materials CSV exports.
+
