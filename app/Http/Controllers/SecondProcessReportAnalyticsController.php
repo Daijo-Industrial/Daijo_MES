@@ -37,6 +37,76 @@ class SecondProcessReportAnalyticsController extends Controller
             'last_month' => [$lastMonthStart, $lastMonthEnd],
         ];
 
+        $filterKeys = [
+            'preset',
+            'date_from',
+            'date_to',
+            'line_group',
+            'unit_line',
+            'shift',
+            'process_prod',
+            'customer',
+            'industry',
+            'status',
+            'sisa_filter',
+            'ng_category',
+            'part_number',
+            'search',
+            'export',
+        ];
+        $hasFilterParams = false;
+        foreach ($filterKeys as $fk) {
+            if ($request->filled($fk)) {
+                $hasFilterParams = true;
+                break;
+            }
+        }
+
+        // Filter-First Setup Screen when no filter/export params are provided (zero heavy queries)
+        if (! $hasFilterParams) {
+            $lines = array_values(config('mes.sp_lines', []));
+            $lineGroups = SecondProcessReport::lineGroupOptions();
+            $processes = array_values(config('mes.sp_processes', []));
+            $customers = SecondProcessReport::query()
+                ->whereNotNull('customer')
+                ->whereRaw("TRIM(customer) != ''")
+                ->selectRaw('DISTINCT TRIM(customer) as customer')
+                ->orderBy('customer')
+                ->pluck('customer');
+            $industries = [
+                'AUTOMOTIVE' => 'Automotive',
+                'ELECTRONICS' => 'Electronics',
+                'MOULDING' => 'Moulding',
+                'GENERAL' => 'General',
+            ];
+            $activePreset = 'this_month';
+            $selectedLineGroup = null;
+            $selectedIndustry = null;
+            $selectedNgCategory = null;
+            $dateFrom = $thisMonthStart;
+            $dateTo = $today;
+
+            return view('second_process.report_analytics_setup', compact(
+                'lines',
+                'lineGroups',
+                'selectedLineGroup',
+                'processes',
+                'customers',
+                'industries',
+                'selectedIndustry',
+                'selectedNgCategory',
+                'activePreset',
+                'dateFrom',
+                'dateTo',
+                'today',
+                'yesterday',
+                'thisWeekStart',
+                'thisMonthStart',
+                'lastMonthStart',
+                'lastMonthEnd'
+            ));
+        }
+
         if ($preset === 'all') {
             $activePreset = null;
             $dateFrom = null;

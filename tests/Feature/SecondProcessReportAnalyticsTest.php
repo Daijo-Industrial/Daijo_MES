@@ -1375,4 +1375,31 @@ class SecondProcessReportAnalyticsTest extends TestCase
         $this->assertStringContainsString('Buffing', $csvContent);
         $this->assertStringNotContainsString('Other', $csvContent);
     }
+
+    public function test_analytics_bare_url_renders_filter_first_setup_and_params_render_fullscreen_report(): void
+    {
+        $superuser = User::factory()->create([
+            'role_id' => $this->adminRole->id,
+            'is_superuser' => true,
+        ]);
+
+        // Bare URL renders lightweight Filter-First Setup Screen (no summary KPIs queried)
+        $setupResponse = $this->actingAs($superuser)->get(route('second-process.report-analytics'));
+        $setupResponse->assertOk();
+        $setupResponse->assertViewIs('second_process.report_analytics_setup');
+        $setupResponse->assertSee('View Report');
+        $setupResponse->assertSee('Line Group');
+        $setupResponse->assertViewMissing('summary');
+
+        // Any filter query param jumps straight into Full-Screen Report Mode (dashboard layout)
+        $reportResponse = $this->actingAs($superuser)->get(route('second-process.report-analytics', [
+            'preset' => 'this_month',
+        ]));
+        $reportResponse->assertOk();
+        $reportResponse->assertViewIs('second_process.report_analytics');
+        $reportResponse->assertSee('Filters Setup');
+        $reportResponse->assertSee('Apply Filters');
+        $reportResponse->assertSee('Filters (1)');
+        $reportResponse->assertDontSee('lg:pl-64');
+    }
 }

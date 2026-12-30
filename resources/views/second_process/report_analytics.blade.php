@@ -1,286 +1,202 @@
-<x-app-layout>
+<x-dashboard-layout>
     <style>
         @media print {
             .no-print { display: none !important; }
             body { background: white !important; font-size: 11px; }
-            .max-w-7xl { max-width: 100% !important; padding: 0 !important; }
-            .shadow-sm, .shadow { box-shadow: none !important; }
+            .shadow-sm, .shadow, .shadow-md, .shadow-xl { box-shadow: none !important; }
             .border { border-color: #e2e8f0 !important; }
             .break-inside-avoid { break-inside: avoid; }
         }
     </style>
 
-    <x-slot name="header">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-                <h2 class="font-bold text-2xl text-gray-800 leading-tight">
-                    {{ __('Second Process Daily Reports Analytics') }}
-                </h2>
-                <p class="text-xs text-gray-500 mt-1">
-                    Historical performance analysis, defect breakdown, material reconciliation, and line comparison
-                </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 no-print">
-                <button type="button" onclick="window.print()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2 px-3.5 rounded shadow-sm text-xs transition flex items-center gap-1.5 border border-gray-300">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-                    Print Report
-                </button>
-                <a href="{{ route('second-process-reports.index', array_filter([
-                    'preset' => $activePreset ?? request('preset'),
-                    'date_from' => $dateFrom ?? request('date_from'),
-                    'date_to' => $dateTo ?? request('date_to'),
-                    'unit_line' => request('unit_line'),
-                    'shift' => request('shift'),
-                    'process_prod' => request('process_prod'),
-                    'industry' => $selectedIndustry ?? request('industry'),
-                    'customer' => request('customer'),
-                    'status' => request('status'),
-                    'search' => request('search'),
-                    'part_number' => request('part_number'),
-                    'sisa_filter' => request('sisa_filter'),
-                ], fn($v) => !is_null($v) && $v !== '')) }}" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-3.5 rounded shadow-sm text-xs transition flex items-center gap-1.5" title="Kembali ke Tabel Laporan dengan filter yang sama">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-                    <span>Back to Reports List</span>
-                </a>
-                <a href="{{ route('second-process.dashboard') }}" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-3.5 rounded shadow-sm text-xs transition flex items-center gap-1">
-                    Floor Live Dashboard
-                </a>
+    @php
+        $activePresetLabels = [
+            'today' => 'Today',
+            'yesterday' => 'Yesterday',
+            'this_week' => 'This Week',
+            'this_month' => 'This Month',
+            'last_month' => 'Last Month',
+            'custom' => ($dateFrom || $dateTo) ? trim(($dateFrom ?? '...') . ' - ' . ($dateTo ?? '...')) : 'Custom Range',
+            'all' => 'All Dates',
+        ];
+        $activeRangeLabel = $activePresetLabels[$activePreset ?? request('preset', 'this_month')] ?? 'This Month';
+        $activeFilterChips = array_values(array_filter([
+            ['label' => 'Date', 'value' => $activeRangeLabel],
+            ($selectedLineGroup ?? request('line_group')) ? ['label' => 'Group', 'value' => $selectedLineGroup ?? request('line_group')] : null,
+            request('unit_line') ? ['label' => 'Line', 'value' => request('unit_line')] : null,
+            request('shift') ? ['label' => 'Shift', 'value' => 'Shift ' . request('shift')] : null,
+            request('process_prod') ? ['label' => 'Process', 'value' => request('process_prod')] : null,
+            request('customer') ? ['label' => 'Customer', 'value' => request('customer')] : null,
+            ($selectedIndustry ?? request('industry')) ? ['label' => 'Industry', 'value' => $industries[$selectedIndustry ?? request('industry')] ?? ($selectedIndustry ?? request('industry'))] : null,
+            request('status') ? ['label' => 'Status', 'value' => ucwords(str_replace('_', ' ', request('status')))] : null,
+            request('sisa_filter') ? ['label' => 'Sisa', 'value' => ucwords(str_replace('_', ' ', request('sisa_filter')))] : null,
+            ($selectedNgCategory ?? request('ng_category')) ? ['label' => 'NG', 'value' => $selectedNgCategory ?? request('ng_category')] : null,
+        ]));
+        $activeFilterCount = count($activeFilterChips);
+    @endphp
+
+    <div x-data="{ drawerOpen: false }" @keydown.escape.window="drawerOpen = false" class="min-h-screen w-full bg-slate-100">
+        {{-- Analytics Loading Overlay --}}
+        <div id="analytics-loading-overlay" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] flex items-center justify-center z-50 transition-opacity no-print">
+            <div class="inline-flex items-center gap-2.5 px-4 py-3 rounded-xl bg-white shadow-2xl border border-slate-200 text-sm font-bold text-slate-800">
+                <svg class="animate-spin h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Loading analytics...</span>
             </div>
         </div>
-    </x-slot>
 
-    <div class="py-6">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            {{-- Analytics Loading Overlay --}}
-            <div id="analytics-loading-overlay" class="hidden fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] flex items-center justify-center z-50 transition-opacity">
-                <div class="inline-flex items-center gap-2.5 px-4 py-3 rounded-xl bg-white shadow-2xl border border-gray-200 text-sm font-bold text-gray-800">
-                    <svg class="animate-spin h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <span>Memuat data analitik...</span>
-                </div>
-            </div>
-
-            {{-- Filter Bar --}}
-            <form id="analytics-filter-form" method="GET" action="{{ route('second-process.report-analytics') }}"
-                class="relative bg-white p-5 rounded-xl shadow-sm border border-gray-200 no-print space-y-4 pt-0"
-                onsubmit="showAnalyticsLoadingState()"
-                x-data="{ showCustomDates: {{ ($activePreset ?? '') === 'custom' ? 'true' : 'false' }} }">
-                {{-- Top loading progress bar --}}
-                <div id="analytics-progress-bar" class="hidden absolute top-0 left-0 right-0 h-1 bg-blue-100 overflow-hidden rounded-t-xl z-30">
-                    <div class="w-full h-full bg-blue-600 animate-pulse origin-left"></div>
-                </div>
-                <input type="hidden" name="preset" id="analytics-preset-input" value="{{ $activePreset ?? request('preset', 'this_month') }}">
-                <input type="hidden" name="ng_category" value="{{ $selectedNgCategory ?? request('ng_category') }}">
-                {{-- Row 1: Quick Range Presets & Action Buttons --}}
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-gray-100">
-                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <span class="text-xs font-bold text-gray-500 uppercase flex items-center gap-1 mr-1">
-                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                            Quick Range:
-                        </span>
-                        <button type="button" onclick="setDatePreset('today')"
-                            class="px-2.5 py-1 text-xs rounded-lg font-semibold transition border {{ ($activePreset ?? '') === 'today' ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200' }}">
-                            Today
-                        </button>
-                        <button type="button" onclick="setDatePreset('yesterday')"
-                            class="px-2.5 py-1 text-xs rounded-lg font-semibold transition border {{ ($activePreset ?? '') === 'yesterday' ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200' }}">
-                            Yesterday
-                        </button>
-                        <button type="button" onclick="setDatePreset('this_week')"
-                            class="px-2.5 py-1 text-xs rounded-lg font-semibold transition border {{ ($activePreset ?? '') === 'this_week' ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200' }}">
-                            This Week
-                        </button>
-                        <button type="button" onclick="setDatePreset('this_month')"
-                            class="px-2.5 py-1 text-xs rounded-lg font-semibold transition border {{ ($activePreset ?? '') === 'this_month' ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200' }}">
-                            This Month
-                        </button>
-                        <button type="button" onclick="setDatePreset('last_month')"
-                            class="px-2.5 py-1 text-xs rounded-lg font-semibold transition border {{ ($activePreset ?? '') === 'last_month' ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200' }}">
-                            Last Month
-                        </button>
-
-                        {{-- Custom Date Range Quick Pill --}}
-                        <button type="button"
-                            @click="showCustomDates = !showCustomDates; if (showCustomDates) { document.getElementById('analytics-preset-input').value = 'custom'; $nextTick(() => document.getElementById('analytics-date-from')?.focus()); }"
-                            :class="showCustomDates ? 'bg-blue-600 text-white border-blue-600 shadow-xs ring-2 ring-blue-300 font-bold' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200'"
-                            class="px-2.5 py-1 text-xs rounded-lg font-semibold transition border flex items-center gap-1 {{ ($activePreset ?? '') === 'custom' ? 'bg-blue-600 text-white border-blue-600 shadow-xs ring-2 ring-blue-300 font-bold' : 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-200' }}">
-                            Custom Range
-                        </button>
-
-                        {{-- Direct inline date inputs: zero extra banners or verbose text --}}
-                        <div x-show="showCustomDates" {{ ($activePreset ?? '') !== 'custom' ? 'x-cloak style=display:none;' : '' }}
-                            class="inline-flex items-center gap-1.5 ml-1 transition-all">
-                            <input type="date" name="date_from" id="analytics-date-from"
-                                value="{{ ($activePreset ?? '') === 'custom' || (!request()->filled('preset') && request()->filled('date_from')) ? ($dateFrom ?? request('date_from', '')) : '' }}"
-                                onchange="applyCustomDateIfComplete()"
-                                class="px-2 py-0.5 border-gray-300 bg-white rounded-md text-xs focus:ring-blue-500 focus:border-blue-500 font-medium">
-                            <span class="text-xs text-gray-400 font-semibold">–</span>
-                            <input type="date" name="date_to" id="analytics-date-to"
-                                value="{{ ($activePreset ?? '') === 'custom' || (!request()->filled('preset') && request()->filled('date_to')) ? ($dateTo ?? request('date_to', '')) : '' }}"
-                                onchange="applyCustomDateIfComplete()"
-                                class="px-2 py-0.5 border-gray-300 bg-white rounded-md text-xs focus:ring-blue-500 focus:border-blue-500 font-medium">
-                        </div>
+        {{-- Constant-Height 1-Row Sticky Top Bar (zero auto-collapse, zero scroll flicker) --}}
+        <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm no-print">
+            <div class="w-full px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+                {{-- Left: Back to Filters + Title + Active Filter Chips --}}
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <a href="{{ route('second-process.report-analytics') }}"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg px-2.5 py-1.5 transition shrink-0"
+                        title="Back to Filter Setup">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                        <span class="hidden sm:inline">Filters Setup</span>
+                    </a>
+                    <h1 class="font-bold text-sm sm:text-base text-slate-800 whitespace-nowrap shrink-0 hidden md:block">
+                        Second Process Analytics
+                    </h1>
+                    <div class="h-4 w-px bg-slate-200 shrink-0 hidden md:block"></div>
+                    <div class="flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">
+                        @foreach($activeFilterChips as $chip)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 whitespace-nowrap shrink-0">
+                                <span class="text-slate-400 font-normal">{{ $chip['label'] }}:</span>
+                                <span>{{ $chip['value'] }}</span>
+                            </span>
+                        @endforeach
                     </div>
+                </div>
 
-                    {{-- Secondary Actions (Table shortcut & CSV Export) --}}
-                    <div class="flex flex-wrap items-center gap-2">
-                        {{-- Multi-Option CSV Export Dropdown --}}
-                        <div class="relative" x-data="{ openExport: false }">
-                            <button type="button" @click="openExport = !openExport" @click.away="openExport = false"
-                                class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-1.5 px-3 rounded-lg text-xs shadow transition cursor-pointer">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                                <span>Export CSV</span>
-                                <svg class="w-3 h-3 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </button>
-                            <div x-show="openExport" x-cloak
-                                class="absolute right-0 mt-1.5 w-64 bg-white rounded-lg shadow-xl border border-gray-200 py-1.5 z-50 text-xs text-gray-700">
-                                <div class="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                                    Report Summary
-                                </div>
-                                <a href="{{ request()->fullUrlWithQuery(['export' => 'csv', 'material_type' => null]) }}"
-                                    class="flex items-center gap-2 px-3 py-2 hover:bg-gray-50 text-gray-800 transition">
-                                    <div>
-                                        <div class="font-bold">Reports Summary CSV</div>
-                                        <div class="text-[10px] text-gray-500">Output, OK, NG, Target, Yield</div>
-                                    </div>
-                                </a>
-                                <div class="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-t border-b border-gray-100 mt-1">
-                                    Materials Breakdown
-                                </div>
-                                <a href="{{ request()->fullUrlWithQuery(['export' => 'materials', 'material_type' => null]) }}"
-                                    class="flex items-center gap-2 px-3 py-2 hover:bg-gray-50 text-gray-800 transition">
-                                    <div>
-                                        <div class="font-bold">All Materials CSV</div>
-                                        <div class="text-[10px] text-gray-500">Parts & Paints itemized rows</div>
-                                    </div>
-                                </a>
-                                <a href="{{ request()->fullUrlWithQuery(['export' => 'materials', 'material_type' => 'paint']) }}"
-                                    class="flex items-center gap-2 px-3 py-2 hover:bg-gray-50 text-gray-800 transition">
-                                    <div>
-                                        <div class="font-bold">Paint & Chemicals Only</div>
-                                        <div class="text-[10px] text-gray-500">Viscosity, ratio, usage per 1k pcs</div>
-                                    </div>
-                                </a>
-                                <a href="{{ request()->fullUrlWithQuery(['export' => 'materials', 'material_type' => 'part']) }}"
-                                    class="flex items-center gap-2 px-3 py-2 hover:bg-gray-50 text-gray-800 transition">
-                                    <div>
-                                        <div class="font-bold">Part / WIP Only</div>
-                                        <div class="text-[10px] text-gray-500">Input WIP, part yield, line variance</div>
-                                    </div>
-                                </a>
+                {{-- Right: Edit Filters Drawer Button + Export CSV + Print --}}
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" @click="drawerOpen = true"
+                        class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1.5 px-3 rounded-lg text-xs shadow-sm transition whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                        <span>Filters ({{ $activeFilterCount }})</span>
+                    </button>
+
+                    {{-- Multi-Option CSV Export Dropdown --}}
+                    <div class="relative hidden sm:block" x-data="{ openExport: false }">
+                        <button type="button" @click="openExport = !openExport" @click.away="openExport = false"
+                            class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-lg text-xs shadow-sm transition whitespace-nowrap">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                            <span>Export CSV</span>
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                        <div x-show="openExport" x-cloak
+                            class="absolute right-0 mt-1.5 w-64 bg-white rounded-lg shadow-xl border border-slate-200 py-1.5 z-40 text-xs text-slate-700">
+                            <div class="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                                Report Summary
                             </div>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Row 2: Filter Form Inputs & Action Buttons --}}
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end">
-                    {{-- Line Group --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Line Group</label>
-                        <select name="line_group" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
-                            <option value="">All Line Groups</option>
-                            @foreach($lineGroups as $lg)
-                                <option value="{{ $lg }}" {{ ($selectedLineGroup ?? request('line_group')) === $lg ? 'selected' : '' }}>{{ $lg }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    {{-- Unit / Line --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Unit / Line</label>
-                        <select name="unit_line" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
-                            <option value="">All Lines</option>
-                            @foreach($lines as $l)
-                                <option value="{{ $l }}" {{ request('unit_line') == $l ? 'selected' : '' }}>{{ $l }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    {{-- Shift --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Shift</label>
-                        <select name="shift" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
-                            <option value="">All Shifts</option>
-                            <option value="1" {{ request('shift') == '1' ? 'selected' : '' }}>Shift 1</option>
-                            <option value="2" {{ request('shift') == '2' ? 'selected' : '' }}>Shift 2</option>
-                            <option value="3" {{ request('shift') == '3' ? 'selected' : '' }}>Shift 3</option>
-                        </select>
-                    </div>
-                    {{-- Process --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Process</label>
-                        <select name="process_prod" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
-                            <option value="">All Processes</option>
-                            @foreach($processes as $p)
-                                <option value="{{ $p }}" {{ request('process_prod') == $p ? 'selected' : '' }}>{{ $p }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    {{-- Customer (Simple HTML Dropdown) --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Customer</label>
-                        <select name="customer" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
-                            <option value="">All Customers</option>
-                            @foreach($customers as $c)
-                                <option value="{{ $c }}" {{ request('customer') == $c ? 'selected' : '' }}>{{ $c }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    {{-- Sektor / Industry --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Sektor / Industri</label>
-                        <select name="industry" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
-                            <option value="">Semua Sektor</option>
-                            @foreach($industries as $key => $label)
-                                <option value="{{ $key }}" {{ ($selectedIndustry ?? request('industry')) == $key ? 'selected' : '' }}>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    {{-- Status --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Status</label>
-                        <select name="status" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
-                            <option value="">All Statuses</option>
-                            @foreach(['draft', 'submitted', 'pqc_approved', 'leader_approved', 'acknowledged'] as $s)
-                                <option value="{{ $s }}" {{ request('status') == $s ? 'selected' : '' }}>{{ ucwords(str_replace('_', ' ', $s)) }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    {{-- Sisa Filter --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 uppercase mb-1">Status Sisa</label>
-                        <select name="sisa_filter" class="w-full border-gray-300 rounded-lg text-xs focus:ring-blue-500 focus:border-blue-500 py-1.5">
-                            <option value="">Semua Sisa</option>
-                            <option value="open" {{ request('sisa_filter') === 'open' ? 'selected' : '' }}>⚠️ Open Sisa</option>
-                            <option value="reconciled" {{ request('sisa_filter') === 'reconciled' ? 'selected' : '' }}>Sisa Tertutup</option>
-                            <option value="has_sisa" {{ request('sisa_filter') === 'has_sisa' ? 'selected' : '' }}>Ada Sisa (&gt; 0)</option>
-                            <option value="ideal" {{ request('sisa_filter') === 'ideal' ? 'selected' : '' }}>Ideal (= 0)</option>
-                            <option value="deficit" {{ request('sisa_filter') === 'deficit' ? 'selected' : '' }}>Defisit (&lt; 0)</option>
-                        </select>
-                    </div>
-                    {{-- Action Buttons: Apply Filter & Reset --}}
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1 hidden sm:block">Aksi</label>
-                        <div class="flex items-center gap-1.5">
-                            <button type="submit" id="analytics-submit-btn"
-                                class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-2.5 rounded-lg text-xs shadow transition text-center flex items-center justify-center gap-1 whitespace-nowrap"
-                                title="Terapkan filter dropdown untuk memperbarui laporan">
-                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
-                                <span>Apply</span>
-                            </button>
-                            <a href="{{ route('second-process.report-analytics') }}"
-                                class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-1.5 px-2.5 rounded-lg text-xs border border-gray-300 transition text-center whitespace-nowrap"
-                                title="Reset semua filter">
-                                Reset
+                            <a href="{{ request()->fullUrlWithQuery(['export' => 'csv', 'material_type' => null]) }}"
+                                class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-slate-800 transition">
+                                <div>
+                                    <div class="font-bold">Reports Summary CSV</div>
+                                    <div class="text-[10px] text-slate-500">Output, OK, NG, Target, Yield</div>
+                                </div>
+                            </a>
+                            <div class="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-t border-b border-slate-100 mt-1">
+                                Materials Breakdown
+                            </div>
+                            <a href="{{ request()->fullUrlWithQuery(['export' => 'materials', 'material_type' => null]) }}"
+                                class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-slate-800 transition">
+                                <div>
+                                    <div class="font-bold">All Materials CSV</div>
+                                    <div class="text-[10px] text-slate-500">Parts &amp; Paints itemized rows</div>
+                                </div>
+                            </a>
+                            <a href="{{ request()->fullUrlWithQuery(['export' => 'materials', 'material_type' => 'paint']) }}"
+                                class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-slate-800 transition">
+                                <div>
+                                    <div class="font-bold">Paint &amp; Chemicals Only</div>
+                                    <div class="text-[10px] text-slate-500">Viscosity, ratio, usage per 1k pcs</div>
+                                </div>
+                            </a>
+                            <a href="{{ request()->fullUrlWithQuery(['export' => 'materials', 'material_type' => 'part']) }}"
+                                class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-slate-800 transition">
+                                <div>
+                                    <div class="font-bold">Part / WIP Only</div>
+                                    <div class="text-[10px] text-slate-500">Input WIP, part yield, line variance</div>
+                                </div>
                             </a>
                         </div>
                     </div>
+
+                    <button type="button" onclick="window.print()"
+                        class="hidden sm:inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-1.5 px-3 rounded-lg text-xs border border-slate-300 transition whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                        <span>Print</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        {{-- Slide-Over Filter Drawer (right side, zero layout shift, Esc/backdrop close) --}}
+        <div x-show="drawerOpen" x-cloak class="fixed inset-0 z-40 flex justify-end no-print" role="dialog" aria-modal="true" aria-label="Edit Report Filters">
+            <div x-show="drawerOpen"
+                x-transition:enter="transition-opacity ease-out duration-200"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="transition-opacity ease-in duration-150"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
+                @click="drawerOpen = false"
+                class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"></div>
+
+            <form id="analytics-filter-form" method="GET" action="{{ route('second-process.report-analytics') }}"
+                onsubmit="showAnalyticsLoadingState()"
+                x-show="drawerOpen"
+                x-transition:enter="transition ease-out duration-200 transform"
+                x-transition:enter-start="translate-x-full"
+                x-transition:enter-end="translate-x-0"
+                x-transition:leave="transition ease-in duration-150 transform"
+                x-transition:leave-start="translate-x-0"
+                x-transition:leave-end="translate-x-full"
+                class="relative w-full max-w-lg bg-white h-full shadow-2xl flex flex-col z-10">
+                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800">Report Filters</h2>
+                        <p class="text-xs text-slate-500">Adjust filters and click Apply to reload report</p>
+                    </div>
+                    <button type="button" @click="drawerOpen = false"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                        aria-label="Close filters">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-5">
+                    @include('second_process.partials._analytics_filter_fields', ['layout' => 'drawer'])
+                </div>
+
+                <div class="px-5 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+                    <a href="{{ route('second-process.report-analytics') }}"
+                        class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 transition">
+                        Reset
+                    </a>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="drawerOpen = false"
+                            class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 transition">
+                            Cancel
+                        </button>
+                        <button type="submit" id="analytics-submit-btn"
+                            class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-5 py-2 rounded-lg shadow-sm transition">
+                            <span>Apply Filters</span>
+                        </button>
+                    </div>
                 </div>
             </form>
+        </div>
 
+        {{-- Full-Width Report Body --}}
+        <div class="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
             {{-- Summary KPI Cards --}}
-            <div class="space-y-4">
+            <div id="section-kpis" data-analytics-section="section-kpis" class="space-y-4 scroll-mt-20">
                 <div>
                     <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Production & Quality Performance</h3>
                 </div>
@@ -473,7 +389,7 @@
             </div>
 
             {{-- Charts Row 1: Daily Production Trend & Daily NG Rate --}}
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div id="section-daily-trends" data-analytics-section="section-daily-trends" class="grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-20">
                 {{-- Chart 1: Daily Output Stacked --}}
                 <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
                     <div class="flex justify-between items-center mb-4">
@@ -498,7 +414,7 @@
             </div>
 
             {{-- Chart 2b: Output & Quality by Line Group (Full-Width Macro View) --}}
-            <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm break-inside-avoid">
+            <div id="section-line-group" data-analytics-section="section-line-group" class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm break-inside-avoid scroll-mt-20">
                 <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 mb-4">
                     <div>
                         <h3 class="font-bold text-gray-800 text-sm">Output &amp; Quality by Line Group</h3>
@@ -512,7 +428,7 @@
             </div>
 
             {{-- Charts Row 2: Output by Line & Top NG Categories (Pareto) --}}
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div id="section-lines-pareto" data-analytics-section="section-lines-pareto" class="grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-20">
                 {{-- Chart 3: Line Output Comparison --}}
                 <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
                     <div class="flex justify-between items-center mb-4">
@@ -562,15 +478,15 @@
                     @if(!empty($categoryBreakdown))
                         <div class="flex flex-wrap items-center gap-1.5 mb-3 no-print">
                             <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mr-0.5">Distribution:</span>
-                            <a href="{{ request()->fullUrlWithQuery(['ng_category' => null]) }}#top-ng-card"
+                            <a href="{{ request()->fullUrlWithQuery(['ng_category' => null]) }}"
                                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition {{ empty($selectedNgCategory) ? 'bg-gray-800 text-white shadow-sm' : 'bg-gray-100 hover:bg-gray-200 text-gray-700' }}"
                                 title="Show all defect categories">
                                 <span>All:</span>
                                 <span>{{ number_format(array_sum(array_column($categoryBreakdown, 'qty'))) }}</span>
                             </a>
                             @foreach($categoryBreakdown as $catName => $catData)
-                                <a href="{{ request()->fullUrlWithQuery(['ng_category' => $selectedNgCategory == $catName ? null : $catName]) }}#top-ng-card"
-                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition {{ $selectedNgCategory == $catName ? 'bg-purple-600 text-white shadow-sm ring-2 ring-purple-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-700' }}"
+                                <a href="{{ request()->fullUrlWithQuery(['ng_category' => $selectedNgCategory == $catName ? null : $catName]) }}"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition {{ $selectedNgCategory == $catName ? 'bg-purple-600 text-white shadow-sm ring-2 ring-purple-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-700' }}"
                                     title="Filter by {{ $catName }}">
                                     <span>{{ $catName }}:</span>
                                     <span>{{ number_format($catData['qty']) }}</span>
@@ -587,7 +503,7 @@
             </div>
 
             {{-- Charts Row 3: Output by Shift & Downtime by Category --}}
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div id="section-shift-downtime" data-analytics-section="section-shift-downtime" class="grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-20">
                 {{-- Chart 5: Output by Shift --}}
                 <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
                     <div class="flex justify-between items-center mb-4">
@@ -612,7 +528,7 @@
             </div>
 
             {{-- Section 4: Top Production & Defect Parts Table (Dual Tab) --}}
-            <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden break-inside-avoid" x-data="{ rankingTab: 'volume' }">
+            <div id="section-top-parts" data-analytics-section="section-top-parts" class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden break-inside-avoid scroll-mt-20" x-data="{ rankingTab: 'volume' }">
                 <div class="p-5 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div>
                         <h3 class="font-bold text-gray-800 text-sm" x-text="rankingTab === 'volume' ? 'Top Production Parts by Volume' : 'Top Defect / High-Risk Parts (Quality Alert)'"></h3>
@@ -753,7 +669,7 @@
             </div>
 
             {{-- Section 5: Top Downtime Incidents & Countermeasures Table --}}
-            <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div id="section-downtime-incidents" data-analytics-section="section-downtime-incidents" class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden scroll-mt-20">
                 <div class="p-5 border-b border-gray-200 flex justify-between items-center">
                     <div>
                         <h3 class="font-bold text-gray-800 text-sm">Top Downtime Incidents & Countermeasures</h3>
@@ -834,7 +750,7 @@
             </div>
             
             {{-- Section 6: Materials Consumption & Efficiency Analytics --}}
-            <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden break-inside-avoid">
+            <div id="section-materials" data-analytics-section="section-materials" class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden break-inside-avoid scroll-mt-20">
                 <div class="p-5 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div>
                         <h3 class="font-bold text-gray-800 text-sm flex items-center gap-2">
@@ -991,9 +907,7 @@
     <script>
         function showAnalyticsLoadingState() {
             const overlay = document.getElementById('analytics-loading-overlay');
-            const bar = document.getElementById('analytics-progress-bar');
             if (overlay) overlay.classList.remove('hidden');
-            if (bar) bar.classList.remove('hidden');
             const btn = document.getElementById('analytics-submit-btn');
             if (btn) {
                 btn.disabled = true;
@@ -1001,127 +915,48 @@
             }
         }
 
-        function setDatePreset(preset) {
-            const presets = {
-                today: {
-                    from: '{{ $today }}',
-                    to: '{{ $today }}'
-                },
-                yesterday: {
-                    from: '{{ $yesterday }}',
-                    to: '{{ $yesterday }}'
-                },
-                this_week: {
-                    from: '{{ $thisWeekStart }}',
-                    to: '{{ $today }}'
-                },
-                this_month: {
-                    from: '{{ $thisMonthStart }}',
-                    to: '{{ $today }}'
-                },
-                last_month: {
-                    from: '{{ $lastMonthStart }}',
-                    to: '{{ $lastMonthEnd }}'
-                }
-            };
-
-            if (presets[preset]) {
-                const form = document.getElementById('analytics-filter-form');
-                if (form) {
-                    showAnalyticsLoadingState();
-                    const fromInput = document.getElementById('analytics-date-from');
-                    const toInput = document.getElementById('analytics-date-to');
-                    const presetInput = document.getElementById('analytics-preset-input');
-                    
-                    if (fromInput) fromInput.value = '';
-                    if (toInput) toInput.value = '';
-                    if (presetInput) presetInput.value = preset;
-                    form.submit();
-                }
-            }
-        }
-
-        let isSubmittingDate = false;
-        function applyCustomDateIfComplete() {
-            if (isSubmittingDate) return;
-
+        function selectAnalyticsPreset(preset) {
+            const presetInput = document.getElementById('analytics-preset-input');
+            const customDates = document.getElementById('analytics-custom-dates');
             const fromInput = document.getElementById('analytics-date-from');
             const toInput = document.getElementById('analytics-date-to');
-            const presetInput = document.getElementById('analytics-preset-input');
-            const form = document.getElementById('analytics-filter-form');
 
             if (presetInput) {
-                presetInput.value = 'custom';
+                presetInput.value = preset;
             }
 
-            const fromVal = fromInput ? fromInput.value : '';
-            const toVal = toInput ? toInput.value : '';
+            const activeClasses = ['bg-blue-600', 'text-white', 'border-blue-600', 'shadow-sm'];
+            const inactiveClasses = ['bg-slate-50', 'text-slate-700', 'border-slate-200', 'hover:bg-slate-100'];
 
-            // If only 'from' is filled and 'to' is empty, guide user directly to 'to'
-            if (fromVal && !toVal) {
-                if (toInput) {
-                    toInput.focus();
-                    try {
-                        if (typeof toInput.showPicker === 'function') {
-                            toInput.showPicker();
-                        }
-                    } catch (e) {}
+            document.querySelectorAll('[data-preset]').forEach((btn) => {
+                const isActive = btn.getAttribute('data-preset') === preset;
+                if (isActive) {
+                    btn.classList.remove(...inactiveClasses);
+                    btn.classList.add(...activeClasses);
+                } else {
+                    btn.classList.remove(...activeClasses);
+                    btn.classList.add(...inactiveClasses);
                 }
-                return;
-            }
+            });
 
-            // If only 'to' is filled and 'from' is empty, guide user directly to 'from'
-            if (!fromVal && toVal) {
-                if (fromInput) {
-                    fromInput.focus();
-                    try {
-                        if (typeof fromInput.showPicker === 'function') {
-                            fromInput.showPicker();
-                        }
-                    } catch (e) {}
+            if (customDates) {
+                if (preset === 'custom') {
+                    customDates.classList.remove('hidden');
+                    customDates.classList.add('flex');
+                    if (fromInput && !fromInput.value) {
+                        fromInput.focus();
+                    }
+                } else {
+                    customDates.classList.add('hidden');
+                    customDates.classList.remove('flex');
+                    if (fromInput) fromInput.value = '';
+                    if (toInput) toInput.value = '';
                 }
-                return;
-            }
-
-            // When both are filled
-            if (fromVal && toVal && form) {
-                // If end date is earlier than start date, reset end date and focus it
-                if (fromVal > toVal) {
-                    toInput.value = '';
-                    toInput.focus();
-                    try {
-                        if (typeof toInput.showPicker === 'function') {
-                            toInput.showPicker();
-                        }
-                    } catch (e) {}
-                    return;
-                }
-
-                isSubmittingDate = true;
-                showAnalyticsLoadingState();
-                form.submit();
             }
         }
 
-        document.addEventListener('DOMContentLoaded', function() {
-            const form = document.getElementById('analytics-filter-form');
-            if (form) {
-                form.addEventListener('submit', function() {
-                    showAnalyticsLoadingState();
-                    const fromInput = document.getElementById('analytics-date-from');
-                    const toInput = document.getElementById('analytics-date-to');
-                    const presetInput = document.getElementById('analytics-preset-input');
-                    if (presetInput && (fromInput?.value || toInput?.value)) {
-                        if (!['today', 'yesterday', 'this_week', 'this_month', 'last_month'].includes(presetInput.value)) {
-                            presetInput.value = 'custom';
-                        }
-                    }
-                });
-            }
-        });
-
         function filterByNgCategory(val) {
-            let catInput = document.querySelector('input[name="ng_category"]');
+            let catInput = document.querySelector('#analytics-filter-form input[name="ng_category"]');
             if (!catInput) {
                 const form = document.getElementById('analytics-filter-form');
                 if (form) {
@@ -1141,6 +976,7 @@
                 form.submit();
             }
         }
+
         document.addEventListener('DOMContentLoaded', function() {
             if (typeof window.Chart === 'undefined') {
                 console.error('Chart.js is not loaded');
@@ -1424,4 +1260,4 @@
             });
         });
     </script>
-</x-app-layout>
+</x-dashboard-layout>
