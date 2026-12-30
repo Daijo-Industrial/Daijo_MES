@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreDailyItemCodeRequest;
 use App\Models\DailyItemCode;
-use App\Models\delivery\sapInventoryFg;
-use App\Models\delivery\sapLineProduction;
+use App\Models\Delivery\sapInventoryFg;
+use App\Models\Delivery\sapLineProduction;
 use App\Models\MasterListItem;
 use App\Models\ProductionScannedData;
 use App\Models\SpkMaster;

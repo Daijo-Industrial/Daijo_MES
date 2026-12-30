@@ -13,6 +13,7 @@ use App\Models\MasterMachine;
 use App\Models\MasterZone;
 use App\Models\MouldChangeLog;
 use App\Models\OperatorUser;
+use App\Models\OtherDowntimeLog;
 use App\Models\RepairMachineLog;
 use App\Models\User;
 use App\Models\WmsPalletFormDetail;
@@ -116,6 +117,9 @@ class ProductionDashboardController extends Controller
                 'repairMachineLogs' => function ($query) use ($startDateStr, $endDateStr) {
                     $query->whereBetween('created_at', [$startDateStr, $endDateStr]);
                 },
+                'otherDowntimeLogs' => function ($query) use ($startDateStr, $endDateStr) {
+                    $query->whereBetween('created_at', [$startDateStr, $endDateStr]);
+                },
             ])
                 ->where('user_id', $machineId)
                 ->get();
@@ -216,7 +220,8 @@ class ProductionDashboardController extends Controller
                 $operatorNames = $operatorNames
                     ->merge($mj->mouldChangeLogs->pluck('pic'))
                     ->merge($mj->adjustMachineLogs->pluck('pic'))
-                    ->merge($mj->repairMachineLogs->pluck('pic'));
+                    ->merge($mj->repairMachineLogs->pluck('pic'))
+                    ->merge($mj->otherDowntimeLogs->pluck('pic'));
                 foreach ($mj->dailyItemCode as $dic) {
                     $operatorNames = $operatorNames
                         ->merge($dic->scannedData->pluck('user'))
@@ -267,6 +272,7 @@ class ProductionDashboardController extends Controller
                         'mould_change_log' => [],
                         'adjust_machine_logs' => [],
                         'repair_machine_logs' => [],
+                        'other_downtime_logs' => [],
                         'daily_item_code' => [],
                         'hourly_production' => [],
                         'hourly_remarks' => [],
@@ -342,6 +348,27 @@ class ProductionDashboardController extends Controller
                         'is_completed' => ! is_null($repairLog->finish_repair),
                         'pic' => $repairLog->pic,
                         'pic_profile_path' => $resolveProfile($repairLog->pic),
+                        'status' => ($actualTime > 30) ? 'problem' : 'safe',
+                    ];
+                }
+
+                foreach ($machineJob->otherDowntimeLogs as $otherLog) {
+                    $startTime = Carbon::parse($otherLog->created_at);
+                    $endTime = $otherLog->end_time ? Carbon::parse($otherLog->end_time) : null;
+                    $actualTime = $endTime ? $startTime->diffInMinutes($endTime) : $startTime->diffInMinutes(now());
+
+                    $structuredData[$userName]['other_downtime_logs'][] = [
+                        'id' => $otherLog->id,
+                        'machine_name' => $userName,
+                        'item_code' => $otherLog->item_code,
+                        'start_time' => $startTime->format('Y-m-d H:i:s'),
+                        'end_time' => $endTime ? $endTime->format('Y-m-d H:i:s') : null,
+                        'reason' => $otherLog->reason,
+                        'remark' => $otherLog->remark,
+                        'actual_time' => $actualTime,
+                        'is_completed' => ! is_null($otherLog->end_time),
+                        'pic' => $otherLog->pic,
+                        'pic_profile_path' => $resolveProfile($otherLog->pic),
                         'status' => ($actualTime > 30) ? 'problem' : 'safe',
                     ];
                 }
@@ -714,6 +741,15 @@ class ProductionDashboardController extends Controller
                 ->keyBy('user_id')
             : collect();
 
+        $activeOthersByUserId = $userIds->isNotEmpty()
+            ? OtherDowntimeLog::whereIn('user_id', $userIds)
+                ->whereNull('end_time')
+                ->orderByDesc('id')
+                ->get()
+                ->unique('user_id')
+                ->keyBy('user_id')
+            : collect();
+
         $now = now();
 
         $machineStatuses = $machines->map(function ($name, $userId) use (
@@ -721,6 +757,7 @@ class ProductionDashboardController extends Controller
             $activeRepairsByUserId,
             $activeMouldChangesByUserId,
             $activeAdjustsByUserId,
+            $activeOthersByUserId,
             $plantsByName,
             $now
         ) {
@@ -731,6 +768,7 @@ class ProductionDashboardController extends Controller
             $repair = $activeRepairsByUserId->get($userId);
             $mould = $activeMouldChangesByUserId->get($userId);
             $adjust = $activeAdjustsByUserId->get($userId);
+            $other = $activeOthersByUserId->get($userId);
 
             $activeLog = null;
             if ($repair) {
@@ -745,6 +783,10 @@ class ProductionDashboardController extends Controller
                 $status = 'adjusting';
                 $statusLabel = 'Adjusting';
                 $activeLog = $adjust;
+            } elseif ($other) {
+                $status = 'other_downtime';
+                $statusLabel = 'Other Downtime';
+                $activeLog = $other;
             } elseif ($isRunning) {
                 $status = 'running';
                 $statusLabel = 'Running';
@@ -1055,6 +1097,7 @@ class ProductionDashboardController extends Controller
         $mouldLogs = collect($machineData['mould_change_log'] ?? []);
         $adjustLogs = collect($machineData['adjust_machine_logs'] ?? []);
         $repairLogs = collect($machineData['repair_machine_logs'] ?? []);
+        $otherLogs = collect($machineData['other_downtime_logs'] ?? []);
         $dailyItems = collect($machineData['daily_item_code'] ?? []);
         $ipqcReports = collect($machineData['ipqc_reports'] ?? []);
         $pengawas = $machineData['pengawas'] ?? [];
@@ -1070,8 +1113,9 @@ class ProductionDashboardController extends Controller
         $mouldChangeMinutes = (int) $mouldLogs->sum('actual_time');
         $adjustMinutes = (int) $adjustLogs->sum('actual_time');
         $repairMinutes = (int) $repairLogs->sum('actual_time');
+        $otherMinutes = (int) $otherLogs->sum('actual_time');
         $ongoingRepairCount = $repairLogs->where('is_completed', false)->count();
-        $unplannedLossMinutes = max((float) ($machineData['total_downtime_menit'] ?? 0) - $repairMinutes, 0);
+        $unplannedLossMinutes = max((float) ($machineData['total_downtime_menit'] ?? 0) - $repairMinutes - $otherMinutes, 0);
 
         $totalPurgingKg = round((float) $dailyItems->sum(fn ($item) => (float) ($item['resin_usage'] ?? 0)), 2);
 

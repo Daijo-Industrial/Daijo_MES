@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class OtherDowntimeLog extends Model
+{
+    use HasFactory;
+
+    protected $table = 'other_downtime_logs';
+
+    protected $fillable = [
+        'user_id',
+        'item_code',
+        'reason',
+        'pic',
+        'end_time',
+        'remark',
+        'created_at',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function masterListItem()
+    {
+        return $this->belongsTo(MasterListItem::class, 'item_code', 'item_code');
+    }
+}

@@ -187,6 +187,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/repair-machine/start', [DashboardController::class, 'startRepairMachine'])->name('repair.machine.start');
     Route::post('/repair-machine/end', [DashboardController::class, 'endRepairMachine'])->name('repair.machine.end');
     Route::post('/repair-machine/update/{id}', [DashboardController::class, 'updateRepairMachineLog'])->name('repair.machine.update');
+    Route::post('/other-downtime/start', [DashboardController::class, 'startOtherDowntime'])->name('other.downtime.start');
+    Route::post('/other-downtime/end', [DashboardController::class, 'endOtherDowntime'])->name('other.downtime.end');
+    Route::post('/other-downtime/update/{id}', [DashboardController::class, 'updateOtherDowntimeLog'])->name('other.downtime.update');
 
     Route::get('/dashboardplastic', [DashboardController::class, 'dashboardPlastic']);
     Route::get('/reset-job', [DashboardController::class, 'resetJob'])->name('reset.job');

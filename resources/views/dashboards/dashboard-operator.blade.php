@@ -28,10 +28,37 @@
         @endif
     </div>
 
+    @if($activeState !== 'RUNNING')
+        <div id="machinePauseBackdrop" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-30" aria-hidden="true"></div>
+    @endif
+
+    @if(($isCollabEmbed ?? false) && $activeState !== 'RUNNING')
+        <div class="relative z-40 mx-4 mt-4 p-6 bg-white border border-slate-300 rounded-xl shadow-lg text-center space-y-3">
+            <div class="inline-flex items-center px-3 py-1 rounded bg-rose-100 text-rose-800 text-xs font-bold uppercase tracking-wider border border-rose-200">
+                Mesin Sedang Pause
+            </div>
+            <h2 class="text-lg font-bold text-slate-900">{{ $activeState }}</h2>
+            @if(!empty($activeDowntimeReason))
+                <p class="text-sm text-slate-700 font-medium">{{ $activeDowntimeReason }}</p>
+            @endif
+            @if(!empty($activeOperatorName))
+                <p class="text-xs text-slate-500">Operator: {{ $activeOperatorName }}</p>
+            @endif
+            <div class="inline-block bg-slate-900 text-white px-4 py-2 rounded-lg font-mono text-sm font-bold">
+                <span id="activityTimer" data-start="{{ $activeStateStartTime }}">00:00:00</span>
+            </div>
+            <div>
+                <button type="button" onclick="window.location.reload()" class="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg">
+                    Refresh
+                </button>
+            </div>
+        </div>
+    @endif
+
     @unless($isCollabEmbed ?? false)
-    <div class="w-full px-4 pt-4" id="machineStatusContainer">
+    <div class="w-full px-4 pt-4 {{ $activeState !== 'RUNNING' ? 'relative z-40' : '' }}" id="machineStatusContainer">
         <!-- Unified Machine Status & Control Widget -->
-        <div class="bg-gradient-to-r from-slate-50 to-indigo-50 border border-indigo-100 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
+        <div class="bg-gradient-to-r from-slate-50 to-slate-100 border {{ $activeState !== 'RUNNING' ? 'border-rose-300 ring-2 ring-rose-500/30' : 'border-slate-200' }} rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-4">
             
             <!-- Left Section: Current Status & Pulse Indicator -->
             <div class="flex items-center space-x-4">
@@ -48,10 +75,13 @@
                     @elseif($activeState === 'REPAIRING')
                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                         <span class="relative inline-flex rounded-full h-4 w-4 bg-red-500"></span>
+                    @elseif($activeState === 'OTHER')
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-slate-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-4 w-4 bg-slate-700"></span>
                     @endif
                 </div>
                 <div>
-                    <span class="text-[10px] font-semibold text-indigo-600 tracking-wider uppercase block">Status Mesin</span>
+                    <span class="text-[10px] font-semibold text-slate-600 tracking-wider uppercase block">Status Mesin</span>
                     <h2 class="text-md font-bold text-gray-800">
                         @if($activeState === 'RUNNING')
                             Mesin Berjalan (Running)
@@ -61,8 +91,13 @@
                             Sedang Adjust Mesin
                         @elseif($activeState === 'REPAIRING')
                             Perbaikan Mesin (Repairing)
+                        @elseif($activeState === 'OTHER')
+                            Downtime Lainnya (Other)
                         @endif
                     </h2>
+                    @if($activeState !== 'RUNNING' && !empty($activeDowntimeReason))
+                        <span class="text-xs font-semibold text-rose-700 block mt-0.5">{{ $activeDowntimeReason }}</span>
+                    @endif
                 </div>
             </div>
 
@@ -120,28 +155,41 @@
                         id="startRepairMachine" 
                         class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
                     >
-                        🔧 Repair Machine
+                        Repair Machine
+                    </button>
+                    <button 
+                        id="startOtherDowntime" 
+                        class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
+                    >
+                        Other Downtime
                     </button>
                 @elseif($activeState === 'MOULD_CHANGE')
                     <button 
                         id="endMouldChange" 
                         class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
                     >
-                        ✅ Selesai Ganti Mould
+                        Selesai Ganti Mould
                     </button>
                 @elseif($activeState === 'ADJUSTING')
                     <button 
                         id="endAdjustMachine" 
-                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
+                        class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
                     >
-                        ✅ Selesai Adjust Mesin
+                        Selesai Adjust Mesin
                     </button>
                 @elseif($activeState === 'REPAIRING')
                     <button 
                         id="endRepairMachine" 
                         class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
                     >
-                        ✅ Selesai Perbaikan
+                        Selesai Perbaikan
+                    </button>
+                @elseif($activeState === 'OTHER')
+                    <button 
+                        id="endOtherDowntime" 
+                        class="px-4 py-2 bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-150"
+                    >
+                        Selesai Other Downtime
                     </button>
                 @endif
 
@@ -209,15 +257,33 @@
                 </div>
             </div>
         @elseif($activeState === 'REPAIRING')
-            <div id="repairMachineInfo" class="bg-white border border-indigo-100 rounded-2xl p-4 shadow-sm mt-3 space-y-3">
+            <div id="repairMachineInfo" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm mt-3 space-y-3">
                 <div>
                     <label for="repairProblem" class="block text-xs font-semibold text-red-600 tracking-wider uppercase mb-1">Masalah / Problem (Wajib)</label>
-                    <input type="text" id="repairProblem" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-xs" placeholder="Jelaskan masalah perbaikan mesin...">
+                    <input type="text" id="repairProblem" value="{{ $activeRepair->problem ?? '' }}" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-slate-500 focus:border-slate-500 text-xs" placeholder="Jelaskan masalah perbaikan mesin...">
                 </div>
                 <div>
-                    <label for="repairRemarks" class="block text-xs font-semibold text-indigo-600 tracking-wider uppercase mb-1">Remarks Perbaikan (Opsional)</label>
-                    <textarea id="repairRemarks" rows="2" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-xs" placeholder="Ketik remark perbaikan di sini..."></textarea>
+                    <label for="repairRemarks" class="block text-xs font-semibold text-slate-600 tracking-wider uppercase mb-1">Remarks Perbaikan (Opsional)</label>
+                    <textarea id="repairRemarks" rows="2" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-slate-500 focus:border-slate-500 text-xs" placeholder="Ketik remark perbaikan di sini..."></textarea>
                 </div>
+            </div>
+        @elseif($activeState === 'OTHER')
+            <div id="otherDowntimeInfo" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm mt-3 space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 tracking-wider uppercase mb-1">Alasan Downtime</label>
+                    <p class="text-sm font-bold text-slate-900">{{ $activeOther->reason ?? '-' }}</p>
+                </div>
+                <div>
+                    <label for="otherRemarks" class="block text-xs font-semibold text-slate-600 tracking-wider uppercase mb-1">Remarks (Opsional)</label>
+                    <textarea id="otherRemarks" rows="2" class="mt-1 block w-full rounded-xl border-gray-200 shadow-sm focus:ring-slate-500 focus:border-slate-500 text-xs" placeholder="Ketik remark downtime di sini...">{{ $activeOther->remark ?? '' }}</textarea>
+                </div>
+            </div>
+        @endif
+
+        @if($activeState !== 'RUNNING')
+            <div class="mt-3 px-4 py-2.5 bg-rose-50 border border-rose-200 rounded-xl text-xs font-semibold text-rose-800 flex items-center justify-between gap-2">
+                <span>Layar produksi sedang dikunci selama status {{ $activeState }}. Selesaikan downtime untuk melanjutkan produksi.</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 bg-rose-100 border border-rose-300 rounded">Paused</span>
             </div>
         @endif
     </div>
@@ -309,6 +375,20 @@
                     </select>
                 </div>
 
+                <div id="otherOperatorSelectContainer" class="mb-3 hidden">
+                    <label for="other_operator_select" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                        Pilih Operator:
+                    </label>
+                    <select id="other_operator_select" class="border border-gray-300 rounded p-2 w-full text-xs shadow-sm focus:ring-slate-500 focus:border-slate-500">
+                        <option value="" data-password="">-- Pilih Nama --</option>
+                        @foreach($allOperators as $op)
+                            <option value="{{ $op->name }}" data-password="{{ $op->password }}">
+                                {{ $op->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <input type="text" id="nik" class="border p-2 w-full rounded" placeholder="Enter NIK...">
                 <input type="password" id="password" class="border p-2 w-full rounded mt-2" placeholder="Enter Password...">
                 
@@ -332,6 +412,26 @@
                         Alasan Maintenance / Masalah Mesin:
                     </label>
                     <input type="text" id="repair_start_problem" class="border border-gray-300 rounded-xl p-2 w-full text-xs shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Contoh: Perbaikan motor hidrolik, ganti heater, dll.">
+                </div>
+
+                <div id="otherReasonContainer" class="mt-3 hidden space-y-2">
+                    <div>
+                        <label for="other_reason_select" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                            Kategori / Alasan Downtime (Wajib):
+                        </label>
+                        <select id="other_reason_select" class="border border-gray-300 rounded-xl p-2 w-full text-xs shadow-sm focus:ring-slate-500 focus:border-slate-500">
+                            <option value="">-- Pilih Alasan --</option>
+                            @foreach(($otherDowntimeReasons ?? []) as $reason)
+                                <option value="{{ $reason }}">{{ $reason }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="other_start_remark" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">
+                            Detail / Keterangan (Wajib jika Lainnya):
+                        </label>
+                        <input type="text" id="other_start_remark" class="border border-gray-300 rounded-xl p-2 w-full text-xs shadow-sm focus:ring-slate-500 focus:border-slate-500" placeholder="Jelaskan alasan downtime...">
+                    </div>
                 </div>
 
 
@@ -394,8 +494,8 @@
 
 
 
-        <div class="container mx-auto py-6" id="logsContainer">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="container mx-auto py-6 {{ $activeState !== 'RUNNING' ? 'relative z-40' : '' }}" id="logsContainer">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
                 
                 <!-- Mould Change Log Card -->
                 <div class="bg-white p-5 border border-indigo-50 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200">
@@ -571,12 +671,69 @@
                         </div>
                     @endif
                 </div>
+
+                <!-- Other Downtime Log Card -->
+                <div class="bg-white p-5 border border-slate-200 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200">
+                    <h2 class="text-md font-bold mb-4 text-slate-800 tracking-tight flex items-center justify-between">
+                        <span>Other Downtime Log</span>
+                        <span class="bg-slate-100 text-slate-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">{{ ($otherDowntimeLogs ?? collect())->count() }} Data</span>
+                    </h2>
+                    @if(($otherDowntimeLogs ?? collect())->isEmpty())
+                        <p class="text-gray-400 text-xs italic py-4 text-center">Tidak ada data other downtime hari ini</p>
+                    @else
+                        <div class="space-y-3 max-h-[350px] overflow-y-auto pr-1">
+                            @foreach($otherDowntimeLogs as $log)
+                                <div class="bg-slate-50 border border-slate-100 rounded-xl p-3 shadow-sm hover:shadow-md transition-all">
+                                    <div class="flex justify-between items-center mb-2 border-b border-slate-200/60 pb-1.5">
+                                        <span class="text-[10px] font-bold text-slate-500 uppercase">Detail Log</span>
+                                        <button
+                                            onclick="openEditLogModal('other', {{ $log->id }}, '{{ \Carbon\Carbon::parse($log->created_at)->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') }}', '{{ $log->end_time ? \Carbon\Carbon::parse($log->end_time)->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') : '' }}', @js($log->remark))"
+                                            class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center space-x-1"
+                                        >
+                                            <span>Edit</span>
+                                        </button>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-y-1.5 text-[11px] gap-x-2">
+                                        <div>
+                                            <span class="text-gray-400 block text-[9px] uppercase">Waktu Mulai</span>
+                                            <span class="font-semibold text-gray-800">{{ \Carbon\Carbon::parse($log->created_at)->timezone('Asia/Jakarta')->format('d-m-Y H:i') }}</span>
+                                        </div>
+                                        <div>
+                                            <span class="text-gray-400 block text-[9px] uppercase">Waktu Selesai</span>
+                                            <span class="font-semibold text-gray-800">{{ $log->end_time ? \Carbon\Carbon::parse($log->end_time)->timezone('Asia/Jakarta')->format('d-m-Y H:i') : '-' }}</span>
+                                        </div>
+                                        <div class="col-span-2">
+                                            <span class="text-gray-400 block text-[9px] uppercase">Alasan</span>
+                                            <span class="font-semibold text-slate-900">{{ $log->reason ?? '-' }}</span>
+                                        </div>
+                                        <div>
+                                            <span class="text-gray-400 block text-[9px] uppercase">Item Code</span>
+                                            <span class="font-bold text-slate-700">{{ $log->item_code ?? '-' }}</span>
+                                        </div>
+                                        <div>
+                                            <span class="text-gray-400 block text-[9px] uppercase">PIC</span>
+                                            <span class="font-semibold text-gray-800">{{ $log->pic }}</span>
+                                        </div>
+                                        <div class="col-span-2">
+                                            <span class="text-gray-400 block text-[9px] uppercase">Durasi Pengerjaan</span>
+                                            <span class="font-bold text-emerald-600">{{ $log->total_pengerjaan ?? '-' }} menit</span>
+                                        </div>
+                                        <div class="col-span-2">
+                                            <span class="text-gray-400 block text-[9px] uppercase">Remark</span>
+                                            <span class="text-gray-700 italic block">{{ $log->remark ?: '-' }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
             </div>
         </div>
     @endunless
         
 
-        <div x-data="scanModeHandler({{ session('deactivateScanMode') ? 'true' : 'false' }}, {{ ($isCollabEmbed ?? false) ? 'true' : 'false' }})" x-init="initialize()" x-show="ready" x-cloak class="py-4">
+        <div {{ $activeState !== 'RUNNING' ? 'inert aria-hidden=true' : '' }} x-data="scanModeHandler({{ session('deactivateScanMode') ? 'true' : 'false' }}, {{ ($isCollabEmbed ?? false) ? 'true' : 'false' }})" x-init="initialize()" x-show="ready" x-cloak class="py-4 {{ $activeState !== 'RUNNING' ? 'pointer-events-none select-none opacity-25 max-h-64 overflow-hidden' : '' }}">
             @unless($isCollabEmbed ?? false)
                 <!-- Scan Mode Toggle Section -->
                 <div class="px-6">
@@ -2031,6 +2188,8 @@
 
 
     <script type="module">
+        window.isMachinePaused = {{ $activeState !== 'RUNNING' ? 'true' : 'false' }};
+
         document.addEventListener('DOMContentLoaded', function () {
             // Bind Fancybox
             try {
@@ -2055,6 +2214,10 @@
 
             function openRandomGallery() {
                 try {
+                    // Never auto-open Fancybox while machine is paused in any downtime state
+                    if (window.isMachinePaused) {
+                        return;
+                    }
                     // Cegah penumpukan jika Fancybox sudah terbuka (cek DOM element)
                     if (document.querySelector('.fancybox__container') || document.querySelector('.fancybox-container')) {
                         return;
@@ -2105,6 +2268,11 @@
             function resetIdleTimer() {
                 if (idleTimer) {
                     clearTimeout(idleTimer);
+                }
+
+                // Disable auto-slideshow while machine is paused in any downtime state
+                if (window.isMachinePaused) {
+                    return;
                 }
                 
                 // Set timer untuk membuka gallery setelah 20 detik idle (20000 ms)
@@ -2201,9 +2369,18 @@
             }
 
             // Helper to dynamically update status widget container and other details
-            function refreshStatusAndContainers() {
+            function refreshStatusAndContainers(forceReload = false) {
+                if (forceReload) {
+                    window.location.reload();
+                    return;
+                }
                 $.get(window.location.href, function (html) {
                     const $html = $('<div>').html(html);
+                    const nextPaused = $html.find('#machinePauseBackdrop').length > 0;
+                    if (nextPaused !== Boolean(window.isMachinePaused)) {
+                        window.location.reload();
+                        return;
+                    }
                     $('#machineStatusContainer').html($html.find('#machineStatusContainer').html());
                     $('#productionPlanContainer').html($html.find('#productionPlanContainer').html());
                     $('#pekerjaanTableContainer').html($html.find('#pekerjaanTableContainer').html());
@@ -2280,11 +2457,14 @@
                 $('#setupMolderSelectContainer').removeClass('hidden');
                 $('#adjusterSelectContainer').addClass('hidden');
                 $('#maintenanceSelectContainer').addClass('hidden');
+                $('#otherOperatorSelectContainer').addClass('hidden');
+                $('#otherReasonContainer').addClass('hidden');
                 $('#nik').val('');
                 $('#password').val('');
                 $('#setup_molder_select').val('');
                 $('#adjuster_select').val('');
                 $('#maintenance_select').val('');
+                $('#other_operator_select').val('');
             });
 
             $(document).on('click', '#startAdjustMachine', function () {
@@ -2301,11 +2481,14 @@
                 $('#adjusterSelectContainer').removeClass('hidden');
                 $('#setupMolderSelectContainer').addClass('hidden');
                 $('#maintenanceSelectContainer').addClass('hidden');
+                $('#otherOperatorSelectContainer').addClass('hidden');
+                $('#otherReasonContainer').addClass('hidden');
                 $('#nik').val('');
                 $('#password').val('');
                 $('#setup_molder_select').val('');
                 $('#adjuster_select').val('');
                 $('#maintenance_select').val('');
+                $('#other_operator_select').val('');
             });
 
             $(document).on('click', '#startRepairMachine', function () {
@@ -2325,11 +2508,42 @@
                 $('#maintenanceSelectContainer').removeClass('hidden');
                 $('#setupMolderSelectContainer').addClass('hidden');
                 $('#adjusterSelectContainer').addClass('hidden');
+                $('#otherOperatorSelectContainer').addClass('hidden');
+                $('#otherReasonContainer').addClass('hidden');
                 $('#nik').val('');
                 $('#password').val('');
                 $('#setup_molder_select').val('');
                 $('#adjuster_select').val('');
                 $('#maintenance_select').val('');
+                $('#other_operator_select').val('');
+            });
+
+            $(document).on('click', '#startOtherDowntime', function () {
+                $('#nikModal').removeClass('hidden').attr('data-action', 'other');
+                $('#nextItemCodeContainer').addClass('hidden');
+                $('#repairProblemContainer').addClass('hidden');
+                $('#setupMolderSelectContainer').addClass('hidden');
+                $('#adjusterSelectContainer').addClass('hidden');
+                $('#maintenanceSelectContainer').addClass('hidden');
+                $('#otherOperatorSelectContainer').removeClass('hidden');
+                $('#otherReasonContainer').removeClass('hidden');
+                $('#other_reason_select').val('');
+                $('#other_start_remark').val('');
+                $('#nik').val('');
+                $('#password').val('');
+                $('#setup_molder_select').val('');
+                $('#adjuster_select').val('');
+                $('#maintenance_select').val('');
+                $('#other_operator_select').val('');
+            });
+
+            // Handle Other operator selection
+            $(document).on('change', '#other_operator_select', function () {
+                let selectedOption = $(this).find('option:selected');
+                let name = selectedOption.val();
+                let password = selectedOption.attr('data-password') || '';
+                $('#nik').val(name);
+                $('#password').val(password);
             });
 
             // Handle Setup Molder selection
@@ -2371,6 +2585,8 @@
                 let actionType = $('#nikModal').attr('data-action');
                 let nextItemCode = $('#next_item_code').val();
                 let repairProblem = ($('#repair_start_problem').val() || '').trim();
+                let otherReason = ($('#other_reason_select').val() || '').trim();
+                let otherRemark = ($('#other_start_remark').val() || '').trim();
 
                 if (nik === '' || password === '') {
                     alert('Please enter both NIK and password.');
@@ -2393,6 +2609,19 @@
                     }
                 }
 
+                if (actionType === 'other') {
+                    if (otherReason === '') {
+                        alert('Silakan pilih kategori / alasan downtime.');
+                        $('#other_reason_select').focus();
+                        return;
+                    }
+                    if (otherReason === 'Lainnya' && otherRemark === '') {
+                        alert('Silakan isi detail keterangan untuk alasan Lainnya.');
+                        $('#other_start_remark').focus();
+                        return;
+                    }
+                }
+
                 $.ajax({
                     url: "{{ route('verify.nik') }}",
                     type: "POST",
@@ -2409,6 +2638,8 @@
                             startAdjustMachine(verifiedUser.name, nextItemCode);
                         } else if (actionType === 'repair') {
                             startRepairMachine(verifiedUser.name, nextItemCode, repairProblem);
+                        } else if (actionType === 'other') {
+                            startOtherDowntime(verifiedUser.name, otherReason, otherRemark, nik, password);
                         }
                     },
                     error: function (xhr) {
@@ -2557,6 +2788,52 @@
                         alert(response.message);
                         localStorage.removeItem('repairMachineOperator');
                         refreshStatusAndContainers();
+                    },
+                    error: function (xhr) {
+                        alert(xhr.responseJSON?.error || 'Terjadi kesalahan.');
+                    }
+                });
+            });
+
+            // Start Other Downtime Process
+            function startOtherDowntime(picName, reason, remark = '', nik = '', password = '') {
+                $.ajax({
+                    url: "{{ route('other.downtime.start') }}",
+                    type: "POST",
+                    headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                    data: {
+                        pic_name: picName,
+                        reason: reason,
+                        remark: remark,
+                        nik: nik,
+                        password: password
+                    },
+                    success: function (response) {
+                        alert(response.message);
+                        refreshStatusAndContainers(true);
+                    },
+                    error: function (xhr) {
+                        const msg = xhr.responseJSON?.message || xhr.responseJSON?.error || 'Gagal memulai other downtime.';
+                        alert(msg);
+                        if (xhr.status === 423) {
+                            refreshStatusAndContainers(true);
+                        }
+                    }
+                });
+            }
+
+            // Complete Other Downtime Process
+            $(document).on('click', '#endOtherDowntime', function () {
+                const remarks = $('#otherRemarks').val() || '';
+
+                $.ajax({
+                    url: "{{ route('other.downtime.end') }}",
+                    type: "POST",
+                    headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                    data: { remarks: remarks },
+                    success: function (response) {
+                        alert(response.message);
+                        refreshStatusAndContainers(true);
                     },
                     error: function (xhr) {
                         alert(xhr.responseJSON?.error || 'Terjadi kesalahan.');
@@ -3205,6 +3482,9 @@
                 } else if (type === 'repair') {
                     url = `/repair-machine/update/${id}`;
                     data.finish_repair = endTime;
+                } else if (type === 'other') {
+                    url = `/other-downtime/update/${id}`;
+                    data.end_time = endTime;
                 }
 
                 $.ajax({
