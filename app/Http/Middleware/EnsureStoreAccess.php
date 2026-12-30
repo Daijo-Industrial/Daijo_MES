@@ -41,7 +41,13 @@ class EnsureStoreAccess
             $allowedRoles[] = 'PPIC';
         }
 
-        $hasAccess = in_array($userRole, $allowedRoles)
+        $routeName = $request->route()?->getName();
+        $hasDirectGrant = $request->isMethodSafe()
+            && $routeName
+            && in_array($routeName, $user->extra_sidebar_routes ?? [], true)
+            && ! $user->blocksSidebarRoute($routeName);
+        $hasAccess = $hasDirectGrant
+            || in_array($userRole, $allowedRoles)
             || $user->hasRoleAccess('STORE')
             || $user->can('view-store-links')
             || ($isCrosscheckOrHandover && (
