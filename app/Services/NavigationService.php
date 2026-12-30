@@ -110,12 +110,38 @@ class NavigationService
             }
         }
 
+        $extra = array_diff($user->extra_sidebar_routes ?? [], $user->blocked_sidebar_routes ?? []);
+        $shown = collect($filtered)->pluck('children')->flatten(1)->pluck('name')->all();
+        $additional = array_values(array_intersect_key($this->storeSidebarOptions(), array_flip(array_diff($extra, $shown))));
+        if ($additional) {
+            $filtered[] = ['label' => 'Menu Store Tambahan', 'children' => $additional];
+        }
+
         return $filtered;
     }
 
     /**
      * Standalone links rendered at top of sidebar (Access Management, Operator Report).
      */
+    public function storeSidebarOptions(): array
+    {
+        $options = [];
+        foreach ($this->navigationSchema() as $group) {
+            if (! in_array($group['label'], ['WMS & Warehouse', 'Material Warehouse', 'Packaging Menu'], true)) {
+                continue;
+            }
+            foreach ($group['children'] as $item) {
+                $options[$item['name']] = [
+                    'name' => $item['name'],
+                    'label' => $item['label'],
+                    'params' => $item['params'] ?? [],
+                ];
+            }
+        }
+
+        return $options;
+    }
+
     public function standaloneSchema(): array
     {
         return [

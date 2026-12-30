@@ -14,7 +14,9 @@ class UserSidebarAccessController extends Controller
     {
         $groups = $this->editableGroups($request, $user, $navigation);
 
-        return view('admin.user_role_manager.sidebar-access', compact('user', 'groups'));
+        $storeOptions = $navigation->storeSidebarOptions();
+
+        return view('admin.user_role_manager.sidebar-access', compact('user', 'groups', 'storeOptions'));
     }
 
     public function update(Request $request, User $user, NavigationService $navigation)
@@ -22,12 +24,15 @@ class UserSidebarAccessController extends Controller
         $groups = $this->editableGroups($request, $user, $navigation);
         $routes = collect($groups)->pluck('children')->flatten(1)->pluck('name')->unique()->all();
         $data = $request->validate([
+            'extra' => ['sometimes', 'array', 'max:500'],
+            'extra.*' => ['string', Rule::in(array_keys($navigation->storeSidebarOptions()))],
             'blocked' => ['sometimes', 'array', 'max:500'],
             'blocked.*' => ['string', Rule::in($routes)],
         ]);
 
         $previous = array_diff($user->blocked_sidebar_routes ?? [], $routes);
         $user->blocked_sidebar_routes = array_values(array_unique(array_merge($previous, $data['blocked'] ?? [])));
+        $user->extra_sidebar_routes = array_values(array_unique($data['extra'] ?? []));
         $user->save();
 
         return back()->with('status', 'Akses sidebar berhasil disimpan.');
@@ -40,6 +45,7 @@ class UserSidebarAccessController extends Controller
 
         $baseline = clone $user;
         $baseline->blocked_sidebar_routes = [];
+        $baseline->extra_sidebar_routes = [];
 
         $groups = [];
         $seen = [];
