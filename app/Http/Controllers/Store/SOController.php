@@ -298,6 +298,20 @@ class SOController extends Controller
 
         DB::beginTransaction();
         try {
+            if (! empty($packagingName)) {
+                \App\Models\StoreBoxData::where('part_no', $packagingName)->lockForUpdate()->first();
+                $labels = array_unique(array_map(fn ($label) => (string) ($packagingLabel ?? $label), $labels));
+                foreach ($labels as $boxLabel) {
+                    if ($usage->latestMovementIsOut($packagingName, $boxLabel)) {
+                        DB::rollBack();
+                        $message = "Label {$packagingName}/{$boxLabel} masih OUT. Scan IN dulu sebelum OUT lagi.";
+
+                        return $request->ajax() || $request->wantsJson()
+                            ? response()->json(['success' => false, 'message' => $message])
+                            : redirect()->back()->withErrors(['error' => $message]);
+                    }
+                }
+            }
             foreach ($labels as $label) {
                 if (empty($packagingName)) {
                     // STEP 1: Create Product Scan Record

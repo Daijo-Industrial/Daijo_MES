@@ -34,6 +34,25 @@ class PackagingUsageService
         return ! $this->cutoffDate() || $serial->afterPackagingCutoff()->exists();
     }
 
+    public function latestMovementIsOut(string $partNo, string $label): bool
+    {
+        $last = DB::table('barcode_packaging_details as detail')
+            ->leftJoin('barcode_packaging_master as document', 'document.id', '=', 'detail.masterId')
+            ->where('detail.partNo', $partNo)->where('detail.label', $label)
+            ->orderByDesc('detail.id')->lockForUpdate()->first(['detail.position', 'document.tipeBarcode']);
+
+        if (! $last) {
+            return false;
+        }
+
+        $direction = strtolower(trim($last->tipeBarcode ?? ''));
+        if (in_array($direction, ['in', 'out'], true)) {
+            return $direction === 'out';
+        }
+
+        return in_array(strtolower(trim($last->position ?? '')), ['customer', 'customerjakarta', 'customerkarawang'], true);
+    }
+
     public function completedCycles(?string $cutoff = null): Builder
     {
         $events = $this->applyCutoff(DB::table('barcode_packaging_details as movement'), 'movement', $cutoff)
