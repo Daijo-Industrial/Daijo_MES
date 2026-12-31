@@ -465,43 +465,55 @@ class BarcodeController extends Controller
 
         $idmaster = $master->id;
 
-        $counter = 1;
-        $successfulLabels = [];
-        $excludedLabels = [];
-        while (isset($data['partno' . $counter])) {
+        [$successfulLabels, $excludedLabels, $awaitingIn] = DB::transaction(function () use ($data, $idmaster, $master, $position, $usageService) {
+            $counter = 1;
+            $successfulLabels = [];
+            $excludedLabels = [];
+            $awaitingIn = [];
+            $isOut = strtolower(trim($master->tipeBarcode ?? '')) === 'out';
+            while (isset($data['partno' . $counter])) {
 
-            $partNo = $data['partno' . $counter];
-            $label = $data['label' . $counter];
-            if (! $usageService->allowsLabel($partNo, (string) $label)) {
-                $excludedLabels[] = $partNo.'/'.$label;
-                $counter++;
-                continue;
-            }
+                $partNo = $data['partno' . $counter];
+                $label = $data['label' . $counter];
+                if (! $usageService->allowsLabel($partNo, (string) $label)) {
+                    $excludedLabels[] = $partNo.'/'.$label;
+                    $counter++;
+                    continue;
+                }
 
-            // Check for duplicates
-            // Ambil position terbaru dari kombinasi partNo + label
-            $latestPosition = BarcodePackagingDetail::where('partNo', $partNo)
-                ->where('label', $label)
-                ->latest('created_at') // atau ->latest('id') kalau pakai id auto increment
-                ->value('position');
+                // Serialize packaging movements for this part across manual scanning and SO.
+                $box = StoreBoxData::where('part_no', $partNo)->lockForUpdate()->first();
+                if (! $box) {
+                    $counter++;
+                    continue;
+                }
+                $lastWasOut = $usageService->latestMovementIsOut($partNo, (string) $label);
+                if ($isOut && $lastWasOut) {
+                    $awaitingIn[] = $partNo.'/'.$label;
+                    $counter++;
+                    continue;
+                }
 
-            // Cek apakah posisi terbaru sama dengan yang sekarang di-scan
-            $exists = ($latestPosition === $position);
+                // Check for duplicates
+                // Ambil position terbaru dari kombinasi partNo + label
+                $latestPosition = BarcodePackagingDetail::where('partNo', $partNo)
+                    ->where('label', $label)
+                    ->latest('id')
+                    ->value('position');
 
-            if (! $exists) {
-                $scanTime = $data['scantime' . $counter];
-                // dd($scanTime);
-                // Replace koma dengan spasi dan titik dengan colon
-                $scanTime = str_replace(['.', ','], [':', ' '], $scanTime);
+                // Cek apakah posisi terbaru sama dengan yang sekarang di-scan
+                $exists = ! $lastWasOut && $latestPosition === $position;
 
-                // Parse format waktu
-                $formattedScanTime = \Carbon\Carbon::createFromFormat('d/m/Y H:i:s', $scanTime)
-                    ->format('Y-m-d H:i:s');
+                if (! $exists) {
+                    $scanTime = $data['scantime' . $counter];
+                    // dd($scanTime);
+                    // Replace koma dengan spasi dan titik dengan colon
+                    $scanTime = str_replace(['.', ','], [':', ' '], $scanTime);
 
-                // Cek apakah partNo valid di tabel store_box_data
-                $isValidPart = \App\Models\StoreBoxData::where('part_no', $partNo)->exists();
+                    // Parse format waktu
+                    $formattedScanTime = \Carbon\Carbon::createFromFormat('d/m/Y H:i:s', $scanTime)
+                        ->format('Y-m-d H:i:s');
 
-                if ($isValidPart) {
                     BarcodePackagingDetail::create([
                         'masterId' => $idmaster,
                         'noDokumen' => $data['noDokumen'],
@@ -514,9 +526,11 @@ class BarcodeController extends Controller
 
                     $successfulLabels[] = $label;
                 }
+                $counter++;
             }
-            $counter++;
-        }
+
+            return [$successfulLabels, $excludedLabels, $awaitingIn];
+        }, 3);
 
         if (count($successfulLabels) > 0) {
             $labelsList = implode(', ', $successfulLabels);
@@ -527,6 +541,10 @@ class BarcodeController extends Controller
 
         if ($excludedLabels) {
             $successMessage .= ' Label di luar cutoff atau sudah dihapus: '.implode(', ', $excludedLabels).'.';
+        }
+
+        if ($awaitingIn) {
+            $successMessage .= ' Scan IN dulu sebelum OUT lagi: '.implode(', ', $awaitingIn).'.';
         }
 
         return redirect()->route('inandout.index')->with('success', $successMessage);

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\BarcodeController;
 use App\Models\StoreBoxData;
+use App\Models\User;
 use App\Services\PackagingUsageService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -47,6 +48,65 @@ class PackagingUsageTest extends TestCase
             $table->dateTime('scantime');
             $table->string('noDokumen');
         });
+    }
+
+    public function test_packaging_requires_in_between_first_and_second_out_across_manual_and_so(): void
+    {
+        foreach ([
+            '2026_12_22_000007_create_operational_cutoffs_table.php',
+            '2026_04_02_075100_create_store_box_details_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+        Schema::table('barcode_packaging_details', function (Blueprint $table) {
+            $table->integer('quantity')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('spk_item_histories', function (Blueprint $table) {
+            $table->string('spk_number');
+            $table->string('item_code');
+        });
+        Schema::create('so_datas', function (Blueprint $table) {
+            $table->string('doc_num');
+            $table->string('item_code');
+            $table->integer('quantity');
+            $table->integer('packaging_quantity');
+        });
+        Schema::create('scanned_data', function (Blueprint $table) {
+            $table->string('doc_num');
+            $table->string('item_code');
+            $table->integer('quantity');
+        });
+        StoreBoxData::create(['part_no' => 'BOX-A']);
+        DB::table('spk_item_histories')->insert(['spk_number' => 'SPK-1', 'item_code' => 'ITEM-1']);
+        DB::table('so_datas')->insert(['doc_num' => 'SO-1', 'item_code' => 'ITEM-1', 'quantity' => 10, 'packaging_quantity' => 1]);
+        DB::table('barcode_packaging_master')->insert([
+            ['noDokumen' => 'FIRST-OUT', 'so_number' => null, 'tipeBarcode' => 'out', 'location' => 'Jakarta'],
+            ['noDokumen' => 'RETURN-IN', 'so_number' => null, 'tipeBarcode' => 'in', 'location' => 'Karawang'],
+            ['noDokumen' => 'SECOND-OUT', 'so_number' => null, 'tipeBarcode' => 'out', 'location' => 'Karawang'],
+            ['noDokumen' => 'OUT/SO/SO-1', 'so_number' => 'SO-1', 'tipeBarcode' => 'out', 'location' => 'Karawang'],
+        ]);
+
+        $this->actingAs(new User(['name' => 'Packaging Operator']));
+        $manual = fn ($document, $position) => $this->post(route('processbarcodeinandout'), [
+            'noDokumen' => $document, 'position' => $position, 'partno1' => 'BOX-A', 'label1' => '1', 'scantime1' => '29/12/2026 08:00:00',
+        ]);
+        $so = fn () => $this->postJson(route('so.scanBarcode'), [
+            'so_number' => 'SO-1', 'spk_code' => 'SPK-1', 'warehouse' => 'FG', 'quantity' => 1,
+            'label' => '1', 'packaging_name' => 'BOX-A', 'packaging_label' => '1', 'packaging_warehouse' => 'CustomerKarawang',
+        ]);
+
+        $manual('FIRST-OUT', 'CustomerJakarta')->assertRedirect();
+        $this->assertDatabaseCount('barcode_packaging_details', 1);
+        $manual('SECOND-OUT', 'CustomerKarawang')->assertSessionHas('success', fn ($message) => str_contains($message, 'Scan IN dulu'));
+        $so()->assertJsonPath('success', false)->assertJsonFragment(['message' => 'Label BOX-A/1 masih OUT. Scan IN dulu sebelum OUT lagi.']);
+        $this->assertDatabaseCount('barcode_packaging_details', 1);
+
+        $manual('RETURN-IN', 'Karawang')->assertRedirect();
+        $so()->assertJsonPath('success', true);
+        $this->assertDatabaseCount('barcode_packaging_details', 3);
+        $manual('SECOND-OUT', 'CustomerKarawang')->assertSessionHas('success', fn ($message) => str_contains($message, 'Scan IN dulu'));
+        $this->assertDatabaseCount('barcode_packaging_details', 3);
     }
 
     public function test_packaging_dashboard_counts_completed_customer_cycles_per_box(): void
