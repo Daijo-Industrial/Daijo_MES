@@ -82,6 +82,39 @@ class PackagingZebraLabelTest extends TestCase
         });
     }
 
+    public function test_total_delete_requires_two_confirmations_and_preserves_scanned_boxes(): void
+    {
+        Schema::create('barcode_packaging_details', function (Blueprint $table) {
+            $table->id();
+            $table->string('partNo');
+        });
+        $unused = \App\Models\StoreBoxData::create(['part_no' => '']);
+        $used = \App\Models\StoreBoxData::create(['part_no' => 'BOX-USED']);
+        StoreBoxDetail::create(['part_no' => '', 'label' => 1]);
+        StoreBoxDetail::create(['part_no' => '', 'label' => 2, 'status' => 'removed']);
+        StoreBoxDetail::create(['part_no' => 'BOX-USED', 'label' => 1]);
+        \Illuminate\Support\Facades\DB::table('barcode_packaging_details')->insert(['partNo' => 'BOX-USED']);
+
+        $this->actingAs($this->user)->get(route('barcode.box_master.index'))->assertOk()->assertSee('Hapus Total');
+        $url = route('barcode.box_master.destroy-total', $unused);
+        $this->deleteJson($url, ['confirmation' => "HAPUS TOTAL {$unused->id}"])
+            ->assertUnprocessable()->assertJsonValidationErrors('acknowledge');
+        $this->deleteJson($url, ['acknowledge' => 1, 'confirmation' => 'HAPUS TOTAL 999'])
+            ->assertUnprocessable()->assertJsonValidationErrors('confirmation');
+        $this->assertDatabaseCount('store_box_details', 3);
+
+        $this->delete(route('barcode.box_master.destroy-total', $used), [
+            'acknowledge' => 1, 'confirmation' => "HAPUS TOTAL {$used->id}",
+        ])->assertRedirect()->assertSessionHasErrors('confirmation');
+
+        $this->delete($url, ['acknowledge' => 1, 'confirmation' => "HAPUS TOTAL {$unused->id}"])
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseMissing('store_box_data', ['id' => $unused->id]);
+        $this->assertDatabaseMissing('store_box_details', ['part_no' => '']);
+        $this->assertDatabaseHas('store_box_details', ['part_no' => 'BOX-USED']);
+        $this->assertDatabaseCount('barcode_packaging_details', 1);
+    }
+
     public function test_reprint_can_browse_all_labels_and_print_a_range_across_pages(): void
     {
         foreach (range(1, 60) as $label) {

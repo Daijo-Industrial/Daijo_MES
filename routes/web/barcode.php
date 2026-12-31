@@ -56,6 +56,9 @@ Route::middleware('auth')->group(function () {
     Route::put('barcode/box-master/{id}', [BarcodeController::class, 'updateStoreBoxData'])->name('barcode.box_master.update');
     Route::delete('barcode/box-master/{id}', [BarcodeController::class, 'destroyStoreBoxData'])->name('barcode.box_master.destroy');
 
+    Route::delete('barcode/box-master/{id}/total', [BarcodeController::class, 'destroyStoreBoxTotal'])
+        ->whereNumber('id')->name('barcode.box_master.destroy-total');
+
     // Route history barcode generated
     Route::get('barcode/history', [BarcodeController::class, 'historyStoreBoxDetails'])->name('barcode.history.index');
     Route::get('barcode/box-detail', [BarcodeController::class, 'indexStoreBoxDetail'])->name('barcode.box_detail.index');
