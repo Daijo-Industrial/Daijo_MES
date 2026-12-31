@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\ProductionScannedData;
 use App\Models\ProductionStoreHandover;
 use App\Models\ProductionStoreHandoverLog;
@@ -13,6 +14,8 @@ use Livewire\WithPagination;
 
 class ProductionStoreHandoverIndex extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     protected $paginationTheme = 'tailwind';
@@ -128,6 +131,8 @@ class ProductionStoreHandoverIndex extends Component
 
     public function refreshData(ProductionStoreHandoverService $service)
     {
+        $this->authorizeSidebarWrite('production.store-handover');
+
         $shift = (! empty($this->shiftFilter) && $this->shiftFilter !== 'ALL') ? (int) $this->shiftFilter : null;
         $service->syncDailyProduction($this->selectedDate, $shift);
         $this->dispatch('notify', ['type' => 'info', 'message' => 'Data produksi berhasil disinkronisasi ulang.']);
@@ -136,7 +141,7 @@ class ProductionStoreHandoverIndex extends Component
     public function getCanManageStoreReceiptProperty(): bool
     {
         $user = auth()->user();
-        if (! $user) {
+        if (! $user || ! $this->canWriteSidebarFeature('production.store-handover')) {
             return false;
         }
 
@@ -155,6 +160,8 @@ class ProductionStoreHandoverIndex extends Component
 
     public function receiveAllInTransit(int $handoverId, ProductionStoreHandoverService $service)
     {
+        $this->authorizeSidebarWrite('production.store-handover');
+
         if (! $this->canManageStoreReceipt) {
             $this->dispatch('notify', [
                 'type' => 'error',
@@ -223,6 +230,8 @@ class ProductionStoreHandoverIndex extends Component
 
     public function submitCustomReceive(ProductionStoreHandoverService $service)
     {
+        $this->authorizeSidebarWrite('production.store-handover');
+
         if (! $this->canManageStoreReceipt) {
             $this->dispatch('notify', [
                 'type' => 'error',
@@ -302,6 +311,8 @@ class ProductionStoreHandoverIndex extends Component
 
     public function receivePalletAction(string $palletId, ProductionStoreHandoverService $service)
     {
+        $this->authorizeSidebarWrite('production.store-handover');
+
         if (! $this->canManageStoreReceipt) {
             $this->dispatch('notify', [
                 'type' => 'error',
@@ -338,6 +349,8 @@ class ProductionStoreHandoverIndex extends Component
 
     public function receiveAllPalletsAction(ProductionStoreHandoverService $service)
     {
+        $this->authorizeSidebarWrite('production.store-handover');
+
         if (! $this->canManageStoreReceipt) {
             $this->dispatch('notify', [
                 'type' => 'error',
@@ -390,6 +403,8 @@ class ProductionStoreHandoverIndex extends Component
 
     public function scanBarcodeReceive(ProductionStoreHandoverService $service)
     {
+        $this->authorizeSidebarWrite('production.store-handover');
+
         if (! $this->canManageStoreReceipt) {
             $this->dispatch('notify', [
                 'type' => 'error',
@@ -529,6 +544,8 @@ class ProductionStoreHandoverIndex extends Component
 
     public function receivePalletFromQueue(string $palletId, ProductionStoreHandoverService $service)
     {
+        $this->authorizeSidebarWrite('production.store-handover');
+
         if (! $this->canManageStoreReceipt) {
             $this->dispatch('notify', [
                 'type' => 'error',
@@ -610,6 +627,8 @@ class ProductionStoreHandoverIndex extends Component
 
     public function receiveAllPendingQueue(ProductionStoreHandoverService $service)
     {
+        $this->authorizeSidebarWrite('production.store-handover');
+
         if (! $this->canManageStoreReceipt) {
             $this->dispatch('notify', [
                 'type' => 'error',
@@ -648,7 +667,7 @@ class ProductionStoreHandoverIndex extends Component
     public function render(ProductionStoreHandoverService $service)
     {
         $shift = (! empty($this->shiftFilter) && $this->shiftFilter !== 'ALL') ? (int) $this->shiftFilter : null;
-        $data = $service->getSummary($this->selectedDate, $shift, $this->plantFilter, $this->search, $this->perPage);
+        $data = $service->getSummary($this->selectedDate, $shift, $this->plantFilter, $this->search, $this->perPage, $this->canWriteSidebarFeature('production.store-handover'));
         $queue = $service->getPalletsQueue($this->selectedDate, $shift, $this->search);
 
         return view('livewire.production-store-handover-index', [

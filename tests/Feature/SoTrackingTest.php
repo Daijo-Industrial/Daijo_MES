@@ -83,6 +83,33 @@ class SoTrackingTest extends TestCase
         });
     }
 
+    public function test_read_only_so_detail_does_not_create_packaging_or_update_status(): void
+    {
+        Schema::create('barcode_packaging_master', function (Blueprint $table) {
+            $table->id();
+            $table->string('so_number');
+            $table->string('location');
+        });
+        $user = new User(['name' => 'SO Viewer']);
+        $user->sidebar_feature_modes = ['so.index' => 'view'];
+        $this->actingAs($user);
+        \Illuminate\Support\Facades\DB::table('so_datas')->insert([
+            'doc_num' => 'SO-VIEW', 'item_code' => 'PART-1', 'quantity' => 10,
+            'packaging_quantity' => 10, 'posting_date' => '2026-12-29',
+        ]);
+        \Illuminate\Support\Facades\DB::table('scanned_data')->insert([
+            'doc_num' => 'SO-VIEW', 'item_code' => 'PART-1', 'quantity' => 10,
+        ]);
+
+        $request = \Illuminate\Http\Request::create('/so/process/SO-VIEW');
+        $request->setUserResolver(fn () => $user);
+        $response = app(\App\Http\Controllers\Store\SOController::class)
+            ->process($request, 'SO-VIEW');
+        $this->assertTrue($response->getData()['allFinished']);
+        $this->assertDatabaseCount('barcode_packaging_master', 0);
+        $this->assertDatabaseHas('so_datas', ['doc_num' => 'SO-VIEW', 'is_finish' => 0]);
+    }
+
     public function test_can_render_so_tracking_page(): void
     {
         $role = \App\Models\Role::firstOrCreate(['name' => 'ADMIN']);
@@ -96,7 +123,7 @@ class SoTrackingTest extends TestCase
         $this->actingAs($user)
             ->get(route('so.tracking'))
             ->assertStatus(200)
-            ->assertSee('Tracking SPK & Label DO');
+            ->assertSeeText('Tracking SPK & Label DO', false);
     }
 
     public function test_can_search_by_spk_code_and_locate_do(): void

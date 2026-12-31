@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterCustomerDelivery;
 use App\Models\MasterCustomerLog;
 use Livewire\Component;
@@ -9,6 +10,8 @@ use Livewire\WithPagination;
 
 class CustomerDeliveryManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public $search = '';
@@ -53,6 +56,8 @@ class CustomerDeliveryManager extends Component
 
     public function saveEdit()
     {
+        $this->authorizeSidebarWrite('admin.customer-delivery-manager');
+
         $customer = MasterCustomerDelivery::findOrFail($this->editingItemId);
         $field = $this->editingField;
 
@@ -104,6 +109,8 @@ class CustomerDeliveryManager extends Component
 
     public function createCustomer()
     {
+        $this->authorizeSidebarWrite('admin.customer-delivery-manager');
+
         $this->validate([
             'newCustomerCode' => 'required|string|max:255|unique:master_customer_delivery,customer_code',
             'newCustomerName' => 'required|string|max:255',
@@ -136,6 +143,8 @@ class CustomerDeliveryManager extends Component
 
     public function deleteCustomer($id)
     {
+        $this->authorizeSidebarWrite('admin.customer-delivery-manager');
+
         $customer = MasterCustomerDelivery::findOrFail($id);
         $name = $customer->customer_name;
         $code = $customer->customer_code;

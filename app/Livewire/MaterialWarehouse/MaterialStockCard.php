@@ -2,6 +2,7 @@
 
 namespace App\Livewire\MaterialWarehouse;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListMaterial;
 use App\Models\MwhOutgoing;
 use App\Models\MwhPallet;
@@ -13,6 +14,8 @@ use Livewire\WithPagination;
 
 class MaterialStockCard extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $selectedItemCode = '';
@@ -85,7 +88,7 @@ class MaterialStockCard extends Component
     public function mount(): void
     {
         $this->warehouses = \App\Models\MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
-        if (empty($this->warehouses)) {
+        if (empty($this->warehouses) && $this->canWriteSidebarFeature('mwh.stock-card.index')) {
             \App\Models\MwhWarehouse::firstOrCreate(['whse_code' => 'KBN'], ['whse_name' => 'Gudang Material KBN']);
             \App\Models\MwhWarehouse::firstOrCreate(['whse_code' => 'KRW'], ['whse_name' => 'Gudang Material Karawang']);
             $this->warehouses = \App\Models\MwhWarehouse::orderBy('id', 'asc')->get()->toArray();

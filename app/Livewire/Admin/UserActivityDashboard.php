@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
@@ -13,6 +14,8 @@ use Spatie\Activitylog\Models\Activity;
 
 class UserActivityDashboard extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $activeTab = 'activities'; // activities | inactive | auth | api
@@ -212,6 +215,9 @@ class UserActivityDashboard extends Component
 
     public function deactivateUser(): void
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.activity-logs');
+
         if (! $this->userToDeactivateId) {
             return;
         }
@@ -261,6 +267,9 @@ class UserActivityDashboard extends Component
 
     public function bulkDeactivate(): void
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.activity-logs');
+
         $this->selectedUsers = array_diff($this->selectedUsers, [(string) auth()->id()]);
 
         if (empty($this->selectedUsers)) {

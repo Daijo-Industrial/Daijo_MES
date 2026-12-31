@@ -28,25 +28,31 @@ class BarcodeController extends Controller
 
     public function indexBarcode(Request $request)
     {
-        $filters = $request->validate([
-            'reprint_part_no' => ['nullable', 'required_with:reprint_label', 'string', 'max:255'],
-            'reprint_label' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
-        ]);
-        $reprintPartNo = $filters['reprint_part_no'] ?? '';
-        $reprintLabel = $filters['reprint_label'] ?? '';
-        $isReprintSearch = $reprintPartNo !== '';
-
+        $filters = $request->validate($this->reprintFilterRules());
+        $isReprintSearch = (bool) array_filter($filters);
         $datas = StoreBoxData::orderBy('part_no')->get();
-        $labels = StoreBoxDetail::afterPackagingCutoff()->with('boxData')->orderByDesc('id');
-        $recentLabels = $isReprintSearch
-            ? $labels->where('part_no', $reprintPartNo)
-                ->when($reprintLabel !== '', fn ($query) => $query->where('label', $reprintLabel))
-                ->paginate(50)->withQueryString()
-            : $labels->limit(50)->get();
+        $recentLabels = $this->reprintLabels($filters)->with('boxData')->orderByDesc('id')
+            ->paginate(50)->withQueryString()->appends('tab', 'reprint');
 
-        return view('barcodeinandout.indexbarcode', compact(
-            'datas', 'recentLabels', 'reprintPartNo', 'reprintLabel', 'isReprintSearch'
-        ));
+        return view('barcodeinandout.indexbarcode', compact('datas', 'recentLabels', 'filters', 'isReprintSearch'));
+    }
+
+    private function reprintFilterRules(): array
+    {
+        return [
+            'reprint_part_no' => ['nullable', 'string', 'max:255'],
+            'reprint_label' => ['nullable', 'integer', 'min:1', 'max:2147483647', 'prohibits:reprint_from,reprint_to'],
+            'reprint_from' => ['nullable', 'required_with:reprint_to', 'integer', 'min:1', 'max:2147483647'],
+            'reprint_to' => ['nullable', 'required_with:reprint_from', 'integer', 'min:1', 'max:2147483647', 'gte:reprint_from'],
+        ];
+    }
+
+    private function reprintLabels(array $filters): \Illuminate\Database\Eloquent\Builder
+    {
+        return StoreBoxDetail::afterPackagingCutoff()
+            ->when($filters['reprint_part_no'] ?? null, fn ($query, $part) => $query->where('part_no', $part))
+            ->when($filters['reprint_label'] ?? null, fn ($query, $label) => $query->where('label', $label))
+            ->when($filters['reprint_from'] ?? null, fn ($query, $from) => $query->whereBetween('label', [$from, $filters['reprint_to']]));
     }
 
     // unused | index untuk create barcode yang missing (notstable)
@@ -520,7 +526,7 @@ class BarcodeController extends Controller
         }
 
         if ($excludedLabels) {
-            $successMessage .= ' Label di luar cutoff: '.implode(', ', $excludedLabels).'.';
+            $successMessage .= ' Label di luar cutoff atau sudah dihapus: '.implode(', ', $excludedLabels).'.';
         }
 
         return redirect()->route('inandout.index')->with('success', $successMessage);
@@ -1471,7 +1477,7 @@ class BarcodeController extends Controller
 
     public function indexStoreBoxData()
     {
-        $boxes = StoreBoxData::withCount('details')->orderBy('part_no')->get();
+        $boxes = StoreBoxData::withCount(['details' => fn ($query) => $query->withoutRemovedLabels()])->orderBy('part_no')->get();
 
         return view('barcode.store_box_index', compact('boxes'));
     }
@@ -1524,6 +1530,10 @@ class BarcodeController extends Controller
     {
         $query = StoreBoxDetail::afterPackagingCutoff()->with('boxData');
 
+        if ($request->filled('label')) {
+            $query->where('label', $request->integer('label'));
+        }
+
         if ($request->filled('part_no')) {
             $query->where('part_no', 'like', '%' . $request->part_no . '%');
         }
@@ -1537,53 +1547,76 @@ class BarcodeController extends Controller
         return view('barcode.store_box_detail', compact('details'));
     }
 
-    public function updateStoreBoxDetail(Request $request, $id)
+    public function updateStoreBoxDetail(Request $request, int $id)
     {
-        $detail = StoreBoxDetail::afterPackagingCutoff()->findOrFail($id);
-
-        $request->validate([
+        $data = $request->validate([
             'status' => 'required|in:active,non-active',
             'remark' => 'nullable|string|max:255',
         ]);
 
-        $detail->update([
-            'status' => $request->status,
-            'remark' => $request->remark,
-        ]);
+        DB::transaction(function () use ($id, $data) {
+            StoreBoxDetail::afterPackagingCutoff()->lockForUpdate()->findOrFail($id)
+                ->update(['status' => $data['status'], 'remark' => $data['remark'] ?? null]);
+        });
 
-        return redirect()->back()->with('success', 'Detail box berhasi diupdate!');
+        return back()->with('success', 'Label kemasan berhasil diperbarui.');
+    }
+
+    public function destroyStoreBoxDetail(int $id)
+    {
+        $removed = DB::transaction(function () use ($id) {
+            $detail = StoreBoxDetail::afterPackagingCutoff()->lockForUpdate()->findOrFail($id);
+            if (BarcodePackagingDetail::where('partNo', $detail->part_no)->where('label', (string) $detail->label)->exists()) {
+                return false;
+            }
+
+            $detail->update(['status' => StoreBoxDetail::STATUS_REMOVED]);
+
+            return true;
+        });
+
+        if (! $removed) {
+            return back()->with('error', 'Label sudah pernah discan. Ubah status menjadi Nonaktif untuk menyimpan riwayatnya.');
+        }
+
+        return back()->with('success', 'Label dihapus dari daftar. Nomor serial tetap dicadangkan.');
     }
 
     public function reprintBarcode(Request $request)
     {
-        $ids = $request->ids;
+        $data = $request->validate($this->reprintFilterRules() + [
+            'selection' => ['nullable', 'in:selected,filtered'],
+            'ids' => ['nullable', 'array'],
+            'ids.*' => ['integer', 'min:1'],
+            'format' => ['nullable', 'in:zebra30x20,zebra40x15,zebra,a4'],
+        ]);
 
-        if (! $ids || count($ids) == 0) {
-            return redirect()->back()->with('error', 'Pilih barcode yang ingin di-print ulang!');
+        $filtered = ($data['selection'] ?? 'selected') === 'filtered';
+        if (! $filtered && empty($data['ids'])) {
+            return back()->with('error', 'Pilih barcode yang ingin dicetak ulang.');
         }
 
-        $records = StoreBoxDetail::afterPackagingCutoff()->whereIn('id', $ids)->orderBy('part_no')->orderBy('label')->get();
+        $records = $this->reprintLabels($filtered ? $data : [])
+            ->when(! $filtered, fn ($query) => $query->whereIntegerInRaw('id', $data['ids']))
+            ->with('boxData')->orderBy('part_no')->orderBy('label')->get();
         if ($records->isEmpty()) {
             return redirect()->back()->with('error', 'Label yang dipilih tidak tersedia untuk cetak ulang.');
         }
 
         $barcodes = [];
 
+        $barcodeObj = new DNS2D;
         foreach ($records as $record) {
             $partNumber = $record->part_no;
             $currentLabelNo = $record->label;
             $qrData = $partNumber . "\t" . $currentLabelNo . "\tTRIAL";
 
-            $barcodeObj = new DNS2D;
             $barcodeBase64 = $barcodeObj->getBarcodePNG($qrData, 'QRCODE', 6, 6);
             $barcodeUrl = 'data:image/png;base64,' . $barcodeBase64;
 
-            // Fetch master part name for display
-            $master = StoreBoxData::where('part_no', $partNumber)->first();
-
             $barcodes[] = [
                 'partno' => $partNumber,
-                'partname' => $master->part_name ?? '-',
+                'partname' => $record->boxData?->part_name ?: '-',
                 'label' => $currentLabelNo,
                 'barcodeUrl' => $barcodeUrl,
                 'qrData' => $qrData,

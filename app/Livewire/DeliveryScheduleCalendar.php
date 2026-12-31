@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterCustomerDelivery;
 use App\Models\MasterDeliverySchedule;
 use Carbon\Carbon;
@@ -9,6 +10,8 @@ use Livewire\Component;
 
 class DeliveryScheduleCalendar extends Component
 {
+    use ChecksSidebarWrites;
+
     public $customerSearch = '';
 
     public $selectedCustomer = null;
@@ -168,6 +171,8 @@ class DeliveryScheduleCalendar extends Component
 
     public function saveSchedule()
     {
+        $this->authorizeSidebarWrite('delivery-schedule.calendar');
+
         $this->validate([
             'editingQuantity' => 'required|integer|min:0',
         ]);
@@ -200,6 +205,8 @@ class DeliveryScheduleCalendar extends Component
 
     public function deleteSchedule($scheduleId)
     {
+        $this->authorizeSidebarWrite('delivery-schedule.calendar');
+
         $schedule = MasterDeliverySchedule::find($scheduleId);
         if ($schedule) {
             $schedule->delete();

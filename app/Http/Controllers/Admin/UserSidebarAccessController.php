@@ -24,6 +24,13 @@ class UserSidebarAccessController extends Controller
         $groups = $this->editableGroups($request, $user, $navigation);
         $routes = collect($groups)->pluck('children')->flatten(1)->pluck('name')->unique()->all();
         $data = $request->validate([
+            'feature_modes' => ['sometimes', 'array', function ($attribute, $value, $fail) use ($request) {
+                $submitted = $request->input('feature_modes');
+                if (is_array($submitted) && array_diff_key($submitted, config('sidebar-feature-access', []))) {
+                    $fail('Ada menu yang belum mendukung pengaturan mode akses.');
+                }
+            }],
+            'feature_modes.*' => ['required', Rule::in(['view', 'full'])],
             'extra' => ['sometimes', 'array', 'max:500'],
             'extra.*' => ['string', Rule::in(array_keys($navigation->sidebarOptions()))],
             'blocked' => ['sometimes', 'array', 'max:500'],
@@ -33,6 +40,10 @@ class UserSidebarAccessController extends Controller
         $previous = array_diff($user->blocked_sidebar_routes ?? [], $routes);
         $user->blocked_sidebar_routes = array_values(array_unique(array_merge($previous, $data['blocked'] ?? [])));
         $user->extra_sidebar_routes = array_values(array_unique($data['extra'] ?? []));
+        $user->sidebar_feature_modes = array_intersect_key(
+            $data['feature_modes'] ?? [],
+            array_flip($user->extra_sidebar_routes)
+        );
         $user->save();
 
         return back()->with('status', 'Akses sidebar berhasil disimpan.');

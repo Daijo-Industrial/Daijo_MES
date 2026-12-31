@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\WmsPalletForm;
 use App\Services\WmsService;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +10,8 @@ use Livewire\Component;
 
 class PalletFormLookup extends Component
 {
+    use ChecksSidebarWrites;
+
     public $pallet_id = '';
 
     public $palletForm = null;
@@ -47,6 +50,8 @@ class PalletFormLookup extends Component
 
     public function deletePallet(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.lookup');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         if (! $this->palletForm) {
             return;

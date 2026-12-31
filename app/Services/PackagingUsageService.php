@@ -26,10 +26,12 @@ class PackagingUsageService
 
     public function allowsLabel(string $partNo, string $label): bool
     {
-        return ! $this->cutoffDate() || StoreBoxDetail::afterPackagingCutoff()
-            ->where('part_no', $partNo)
-            ->whereRaw('CAST(label AS CHAR) = ?', [$label])
-            ->exists();
+        $serial = StoreBoxDetail::where('part_no', $partNo)->whereRaw('CAST(label AS CHAR) = ?', [$label]);
+        if ((clone $serial)->where('status', StoreBoxDetail::STATUS_REMOVED)->exists()) {
+            return false;
+        }
+
+        return ! $this->cutoffDate() || $serial->afterPackagingCutoff()->exists();
     }
 
     public function completedCycles(?string $cutoff = null): Builder

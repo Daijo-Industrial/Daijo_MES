@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\Branch;
 use App\Models\WmsPosition;
 use App\Models\WmsRack;
@@ -14,6 +15,8 @@ use Livewire\WithFileUploads;
 
 class RackMapping extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithFileUploads;
 
     // Slot Detail & Edit State
@@ -119,6 +122,8 @@ class RackMapping extends Component
 
     public function saveSettings(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         $pos = WmsPosition::find($this->selectedPositionId);
         if ($pos) {
@@ -137,6 +142,8 @@ class RackMapping extends Component
 
     public function resetSlot(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         $pos = WmsPosition::find($this->selectedPositionId);
         if ($pos) {
@@ -173,6 +180,8 @@ class RackMapping extends Component
 
     public function deleteAllRacks(int $warehouseId, WmsService $wmsService): void
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $user = auth()->user();
         abort_unless($user && ($user->hasRole('WAREHOUSE') || $user->hasRoleAccess('STORE') || $user->can('view-store-links') || $user->hasRole('STORE')), 403);
         abort_unless((int) $this->whseId === $warehouseId, 422);
@@ -194,6 +203,8 @@ class RackMapping extends Component
 
     public function deletePallet($palletId, ?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         try {
             DB::beginTransaction();
@@ -231,11 +242,15 @@ class RackMapping extends Component
 
     public function deletePalletFromSlot($palletId, ?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $this->deletePallet($palletId, $wmsService);
     }
 
     public function unassignPalletFromSlot($palletId, ?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         try {
             DB::beginTransaction();
@@ -331,6 +346,8 @@ class RackMapping extends Component
 
     public function createNewRack(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         $this->validate([
             'newRackCode' => [
@@ -388,6 +405,8 @@ class RackMapping extends Component
 
     public function deleteRack($rackId)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         try {
             DB::beginTransaction();
 
@@ -469,6 +488,8 @@ class RackMapping extends Component
 
     public function createWarehouse()
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $this->validate([
             'newWhseCode' => 'required|string|max:50|unique:wms_warehouses,whse_code',
             'newWhseName' => 'required|string|max:255',
@@ -498,6 +519,8 @@ class RackMapping extends Component
 
     public function deleteWarehouse($id)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $whse = \App\Models\WmsWarehouse::find($id);
         if (! $whse) {
             return;
@@ -546,6 +569,8 @@ class RackMapping extends Component
 
     public function removeLayoutImage()
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $warehouse = \App\Models\WmsWarehouse::find($this->whseId);
         if ($warehouse && $warehouse->layout_image) {
             \Illuminate\Support\Facades\Storage::disk('public')->delete($warehouse->layout_image);
@@ -557,6 +582,8 @@ class RackMapping extends Component
 
     public function saveWarehouse()
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $this->validate([
             'whseName' => 'required|string|max:255',
             'whseCode' => [
@@ -638,6 +665,8 @@ class RackMapping extends Component
 
     public function saveRackChanges(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         $this->validate([
             'editRackCode' => [
@@ -741,6 +770,8 @@ class RackMapping extends Component
 
     public function toggleRackOrientation($rackId)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $rack = WmsRack::find($rackId);
         if (! $rack) {
             session()->flash('error', 'Rak tidak ditemukan.');
@@ -762,6 +793,8 @@ class RackMapping extends Component
 
     public function updateRackZone($rackId, $zone)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $rack = WmsRack::find($rackId);
         if (! $rack) {
             return;
@@ -774,6 +807,8 @@ class RackMapping extends Component
 
     public function moveRack($rackId, $direction)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $rack = WmsRack::find($rackId);
         if (! $rack) {
             return;
@@ -806,6 +841,8 @@ class RackMapping extends Component
 
     public function updateRackCoordinates($rackId, $x, $y)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $rack = WmsRack::find($rackId);
         if ($rack) {
             $rack->update([
@@ -818,6 +855,8 @@ class RackMapping extends Component
 
     public function moveRackToBlock($rackId, $targetY)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $rack = WmsRack::find($rackId);
         if ($rack) {
             $rack->update([
@@ -829,6 +868,8 @@ class RackMapping extends Component
 
     public function moveRackToWing($rackId, $targetX)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $rack = WmsRack::find($rackId);
         if ($rack) {
             $rack->update([
@@ -840,6 +881,8 @@ class RackMapping extends Component
 
     public function applyLayoutPreset($presetType)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $racks = WmsRack::where('whse_id', $this->whseId)->orderBy('rack_code')->get();
         if ($racks->isEmpty()) {
             session()->flash('error', 'Belum ada rak di gudang ini.');
@@ -934,6 +977,8 @@ class RackMapping extends Component
 
     public function autoArrangeRacks()
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $racks = WmsRack::where('whse_id', $this->whseId)->orderBy('rack_code')->get();
         if ($racks->isEmpty()) {
             session()->flash('error', 'Belum ada rak untuk diatur.');
@@ -973,6 +1018,8 @@ class RackMapping extends Component
 
     public function addLevelToRack($rackId)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         try {
             DB::beginTransaction();
             $rack = WmsRack::with('positions')->findOrFail($rackId);
@@ -1003,6 +1050,8 @@ class RackMapping extends Component
 
     public function removeLevelFromRack($rackId)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         try {
             DB::beginTransaction();
             $rack = WmsRack::with('positions')->findOrFail($rackId);
@@ -1040,6 +1089,8 @@ class RackMapping extends Component
 
     public function addSlotToRack($rackId)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         try {
             DB::beginTransaction();
             $rack = WmsRack::with('positions')->findOrFail($rackId);
@@ -1073,6 +1124,8 @@ class RackMapping extends Component
 
     public function removeSlotFromRack($rackId)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         try {
             DB::beginTransaction();
             $rack = WmsRack::with('positions')->findOrFail($rackId);
@@ -1110,6 +1163,8 @@ class RackMapping extends Component
 
     public function deletePositionSlot($positionId)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         try {
             DB::beginTransaction();
             $pos = WmsPosition::findOrFail($positionId);
@@ -1285,6 +1340,8 @@ class RackMapping extends Component
 
     public function assignPalletToSelectedSlot($palletId, ?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.mapping');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         if (! $this->selectedPositionId) {
             session()->flash('error', 'Pilih slot rak terlebih dahulu.');

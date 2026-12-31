@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterBom;
 use App\Models\MasterBomComponent;
 use App\Models\MasterBomFgHeader;
@@ -17,6 +18,8 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class MasterBomView extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithFileUploads, WithPagination;
 
     // Top-Level Main Tab: 'production' (Default) vs 'staging'
@@ -191,6 +194,8 @@ class MasterBomView extends Component
      */
     public function processUpload()
     {
+        $this->authorizeSidebarWrite('master-bom.index');
+
         ini_set('max_execution_time', '300');
         ini_set('memory_limit', '1024M');
         set_time_limit(300);
@@ -533,6 +538,8 @@ class MasterBomView extends Component
      */
     public function verifyBom(string $parentItem, ?string $note = null)
     {
+        $this->authorizeSidebarWrite('master-bom.index');
+
         $this->ensureAuditTablesExist();
         $user = auth()->user();
         $userName = $user ? ($user->name . ' (' . ($user->role?->name ?? 'PE') . ')') : 'PE Engineering';
@@ -599,6 +606,8 @@ class MasterBomView extends Component
      */
     public function unverifyBom(string $parentItem)
     {
+        $this->authorizeSidebarWrite('master-bom.index');
+
         $this->ensureAuditTablesExist();
         MasterBomVerification::where('parent_item', $parentItem)->delete();
         MasterBomFgHeader::where('fg_item_code', $parentItem)->update([
@@ -621,6 +630,8 @@ class MasterBomView extends Component
      */
     public function updateMaterialType(string $itemCode, string $newType)
     {
+        $this->authorizeSidebarWrite('master-bom.index');
+
         $this->ensureAuditTablesExist();
         $user = auth()->user();
         $userName = $user ? $user->name : 'PE Engineering';
@@ -717,7 +728,8 @@ class MasterBomView extends Component
             }
 
             // USER REQUIREMENT: Auto-sync project_code dari family jika project_code masih kosong
-            if (Schema::hasTable('master_bom_fg_headers') && Schema::hasColumn('master_bom_fg_headers', 'family')) {
+            if ($this->canWriteSidebarFeature('master-bom.index')
+                && Schema::hasTable('master_bom_fg_headers') && Schema::hasColumn('master_bom_fg_headers', 'family')) {
                 DB::table('master_bom_fg_headers')
                     ->where(function ($q) {
                         $q->whereNull('project_code')->orWhere('project_code', '');
@@ -760,6 +772,8 @@ class MasterBomView extends Component
      */
     public function deleteAllBoms()
     {
+        $this->authorizeSidebarWrite('master-bom.index');
+
         MasterBom::truncate();
         $this->showDeleteAllModal = false;
         session()->flash('success', 'Seluruh data Master BOM Staging berhasil dihapus.');
@@ -793,6 +807,8 @@ class MasterBomView extends Component
      */
     public function syncToProductionTables()
     {
+        $this->authorizeSidebarWrite('master-bom.index');
+
         try {
             $service = app(\App\Services\MasterBomSyncService::class);
             $result = $service->syncAll();

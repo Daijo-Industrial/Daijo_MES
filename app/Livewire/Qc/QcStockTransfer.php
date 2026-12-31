@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Qc;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\QcTransferLog;
 use App\Services\QcTransferService;
 use Carbon\Carbon;
@@ -12,6 +13,8 @@ use Livewire\WithPagination;
 
 class QcStockTransfer extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $plant = 'karawang'; // 'karawang' (KRFFI) or 'kbn' (FFI)
@@ -331,6 +334,8 @@ class QcStockTransfer extends Component
 
     public function submitSingleBox(int $scannedDataId, int $summaryId, ?int $directNgQty = null, ?string $directRemarks = null, ?QcTransferService $service = null): void
     {
+        $this->authorizeSidebarWrite($this instanceof QcStockTransferKbn ? 'qc-stock-transfer-kbn' : 'qc-stock-transfer');
+
         $key = 'box_' . $scannedDataId;
         if (! empty($this->processingRows[$key])) {
             return;
@@ -384,6 +389,8 @@ class QcStockTransfer extends Component
 
     public function submitWholeSummary(int $summaryId, array $directBoxNgMap = [], ?QcTransferService $service = null): void
     {
+        $this->authorizeSidebarWrite($this instanceof QcStockTransferKbn ? 'qc-stock-transfer-kbn' : 'qc-stock-transfer');
+
         $key = 'summary_' . $summaryId;
         if (! empty($this->processingRows[$key])) {
             return;
@@ -468,6 +475,8 @@ class QcStockTransfer extends Component
 
     public function retryTransfer(int $logId, ?QcTransferService $service = null): void
     {
+        $this->authorizeSidebarWrite($this instanceof QcStockTransferKbn ? 'qc-stock-transfer-kbn' : 'qc-stock-transfer');
+
         $key = 'retry_' . $logId;
         if (! empty($this->processingRows[$key])) {
             return;

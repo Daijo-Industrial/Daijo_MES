@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterMachine;
 use App\Models\Role;
 use App\Models\User;
@@ -11,6 +12,8 @@ use Livewire\WithPagination;
 
 class MasterMachineManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     protected $paginationTheme = 'tailwind';
@@ -46,13 +49,15 @@ class MasterMachineManager extends Component
     public function mount()
     {
         // Hanya sinkronkan dari user operator jika tabel master_machines masih kosong sama sekali
-        if (MasterMachine::withTrashed()->count() === 0) {
+        if ($this->canWriteSidebarFeature('master-machine.index') && MasterMachine::withTrashed()->count() === 0) {
             $this->syncFromOperatorUsers(false);
         }
     }
 
     public function syncFromOperatorUsers(bool $notify = true)
     {
+        $this->authorizeSidebarWrite('master-machine.index');
+
         $operatorUsers = User::whereHas('role', function ($q) {
             $q->where('name', 'OPERATOR');
         })->get();
@@ -124,6 +129,8 @@ class MasterMachineManager extends Component
 
     public function toggleActive(int $id)
     {
+        $this->authorizeSidebarWrite('master-machine.index');
+
         $machine = MasterMachine::findOrFail($id);
         $machine->is_active = ! $machine->is_active;
         $machine->save();
@@ -137,6 +144,8 @@ class MasterMachineManager extends Component
 
     public function setAllActive(bool $status)
     {
+        $this->authorizeSidebarWrite('master-machine.index');
+
         $query = MasterMachine::query();
 
         if ($this->plantFilter !== 'ALL') {
@@ -202,6 +211,8 @@ class MasterMachineManager extends Component
 
     public function saveMachine()
     {
+        $this->authorizeSidebarWrite('master-machine.index');
+
         $this->name = strtoupper(trim($this->name));
 
         $this->validate([
@@ -263,6 +274,8 @@ class MasterMachineManager extends Component
 
     public function deleteMachine(int $id)
     {
+        $this->authorizeSidebarWrite('master-machine.index');
+
         $machine = MasterMachine::findOrFail($id);
         $name = $machine->name;
         $machine->delete();

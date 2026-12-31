@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\Permission;
 use App\Models\PermissionGroup;
 use Illuminate\Support\Facades\Gate;
@@ -10,6 +11,8 @@ use Livewire\WithPagination;
 
 class PermissionGroupManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $search = '';
@@ -77,6 +80,7 @@ class PermissionGroupManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $this->name = trim($this->name);
         $this->description = trim($this->description);
@@ -123,6 +127,7 @@ class PermissionGroupManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $group = PermissionGroup::findOrFail($this->editingGroupId);
         $this->editingGroupName = trim($this->editingGroupName);
@@ -148,6 +153,7 @@ class PermissionGroupManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $group = PermissionGroup::findOrFail($groupId);
         $group->is_active = ! $group->is_active;
@@ -161,6 +167,7 @@ class PermissionGroupManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $group = PermissionGroup::withCount('users')->findOrFail($groupId);
 
@@ -197,6 +204,7 @@ class PermissionGroupManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $group = PermissionGroup::findOrFail($this->managingGroupId);
         $permissionIds = array_map('intval', array_filter($this->selectedPermissions, 'is_numeric'));

@@ -63,29 +63,37 @@ class SOController extends Controller
             default => null,
         };
 
-        $packagingHeader = DB::transaction(function () use ($docNum, $soCustomer, $requestedLocation) {
-            $header = BarcodePackagingMaster::firstOrCreate(
-                ['so_number' => $docNum],
-                [
-                    'noDokumen' => 'OUT/SO/' . $docNum,
-                    'customer' => $soCustomer ?? 'UNKNOWN',
-                    'dateScan' => now(),
-                    'tipeBarcode' => 'out',
-                    'location' => $requestedLocation ?? 'Jakarta',
-                ]
-            );
+        $user = $request->user();
+        $readOnly = $user && collect(['so.index', 'so.dashboard', 'so.tracking', 'pegawai.scan'])
+            ->contains(fn (string $feature) => $user->sidebarFeatureIsReadOnly($feature));
 
-            if ($requestedLocation !== null && strcasecmp($header->location ?? '', $requestedLocation) !== 0) {
-                $header = BarcodePackagingMaster::lockForUpdate()->findOrFail($header->id);
-                if (! $header->detailBarcode()->exists()) {
-                    $header->update(['location' => $requestedLocation]);
+        if ($readOnly) {
+            $packagingHeader = BarcodePackagingMaster::where('so_number', $docNum)->first();
+        } else {
+            $packagingHeader = DB::transaction(function () use ($docNum, $soCustomer, $requestedLocation) {
+                $header = BarcodePackagingMaster::firstOrCreate(
+                    ['so_number' => $docNum],
+                    [
+                        'noDokumen' => 'OUT/SO/' . $docNum,
+                        'customer' => $soCustomer ?? 'UNKNOWN',
+                        'dateScan' => now(),
+                        'tipeBarcode' => 'out',
+                        'location' => $requestedLocation ?? 'Jakarta',
+                    ]
+                );
+
+                if ($requestedLocation !== null && strcasecmp($header->location ?? '', $requestedLocation) !== 0) {
+                    $header = BarcodePackagingMaster::lockForUpdate()->findOrFail($header->id);
+                    if (! $header->detailBarcode()->exists()) {
+                        $header->update(['location' => $requestedLocation]);
+                    }
                 }
-            }
 
-            return $header;
-        });
+                return $header;
+            });
+        }
 
-        $packagingLocation = $packagingHeader->location ?: 'Jakarta';
+        $packagingLocation = $packagingHeader?->location ?: ($requestedLocation ?? 'Jakarta');
         $packagingLocationMismatch = $requestedLocation !== null && strcasecmp($packagingLocation, $requestedLocation) !== 0;
 
         // 1. Ambil data mentah dari DB (termasuk is_done)
@@ -142,11 +150,13 @@ class SOController extends Controller
             ->values();
 
         // 3. Update status item ke DB secara spesifik (Hanya jika perlu perbaikan status)
-        foreach ($data as $entry) {
-            SoData::where('doc_num', $docNum)
-                ->where('item_code', $entry->item_code)
-                ->where('is_finish', '!=', $entry->is_finish) // Optimasi: update hanya jika berubah
-                ->update(['is_finish' => $entry->is_finish]);
+        if (! $readOnly) {
+            foreach ($data as $entry) {
+                SoData::where('doc_num', $docNum)
+                    ->where('item_code', $entry->item_code)
+                    ->where('is_finish', '!=', $entry->is_finish) // Optimasi: update hanya jika berubah
+                    ->update(['is_finish' => $entry->is_finish]);
+            }
         }
 
         // 4. Kalkulasi Akhir untuk tampilan tombol

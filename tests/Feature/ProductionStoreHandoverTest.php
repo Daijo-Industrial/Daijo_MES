@@ -21,7 +21,7 @@ use Tests\TestCase;
 
 class ProductionStoreHandoverTest extends TestCase
 {
-    protected Role $adminRole;
+    protected Role $storeRole;
 
     protected User $user;
 
@@ -42,14 +42,14 @@ class ProductionStoreHandoverTest extends TestCase
 
         $this->createTestSchema();
 
-        $this->adminRole = Role::firstOrCreate(['name' => 'ADMIN']);
+        $this->storeRole = Role::firstOrCreate(['name' => 'STORE']);
 
         $this->user = new User([
             'name' => 'Store Officer',
             'email' => 'store@test.com',
             'password' => bcrypt('password'),
         ]);
-        $this->user->role_id = $this->adminRole->id;
+        $this->user->role_id = $this->storeRole->id;
         $this->user->save();
 
         $this->service = app(ProductionStoreHandoverService::class);
@@ -191,6 +191,22 @@ class ProductionStoreHandoverTest extends TestCase
             $table->timestamps();
             $table->softDeletes();
         });
+    }
+
+    public function test_view_mode_blocks_livewire_receiving_and_resync(): void
+    {
+        $user = new User(['name' => 'Store Viewer']);
+        $user->sidebar_feature_modes = ['production.store-handover' => 'view'];
+        $this->actingAs($user);
+
+        foreach ([
+            'refreshData' => [], 'receiveAllInTransit' => [1], 'submitCustomReceive' => [],
+            'receivePalletAction' => ['PLT-1'], 'receiveAllPalletsAction' => [],
+            'scanBarcodeReceive' => [], 'receivePalletFromQueue' => ['PLT-1'],
+            'receiveAllPendingQueue' => [],
+        ] as $method => $arguments) {
+            Livewire::test(ProductionStoreHandoverIndex::class)->call($method, ...$arguments)->assertForbidden();
+        }
     }
 
     public function test_sync_daily_production_aggregates_operator_and_scanned_data()

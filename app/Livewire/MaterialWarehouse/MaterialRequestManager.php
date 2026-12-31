@@ -2,6 +2,7 @@
 
 namespace App\Livewire\MaterialWarehouse;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\ProductionMaterialRequest;
 use App\Services\ProductionMaterialService;
 use Livewire\Component;
@@ -9,6 +10,8 @@ use Livewire\WithPagination;
 
 class MaterialRequestManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $statusFilter = 'PENDING'; // 'ALL', 'PENDING', 'PROCESSED', 'REJECTED'
@@ -75,6 +78,8 @@ class MaterialRequestManager extends Component
      */
     public function confirmReject(): void
     {
+        $this->authorizeSidebarWrite('mwh.requests');
+
         $this->validate([
             'rejectReason' => 'required|string|min:3|max:500',
         ], [

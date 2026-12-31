@@ -2,6 +2,7 @@
 
 namespace App\Livewire\MaterialWarehouse;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListMaterial;
 use App\Models\MwhIncomingHeader;
 use App\Models\MwhPallet;
@@ -15,6 +16,8 @@ use Livewire\Component;
 
 class RackMapping extends Component
 {
+    use ChecksSidebarWrites;
+
     public $selectedPositionId;
 
     public $editPositionCode;
@@ -160,6 +163,8 @@ class RackMapping extends Component
 
     public function storeMaterialToSlot(MaterialWarehouseService $mwhService): void
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         $this->validate([
             'selectedPositionId' => 'required|exists:mwh_positions,id',
             'new_item_code' => 'required|string|exists:master_list_materials,item_code',
@@ -258,6 +263,8 @@ class RackMapping extends Component
 
     public function toggleQcHoldPallet($palletId, ?string $reason = null): void
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         $pallet = MwhPallet::findOrFail($palletId);
         $newStatus = ! $pallet->is_qc_hold;
 
@@ -290,6 +297,8 @@ class RackMapping extends Component
 
     public function assignPalletToPosition(int $palletId, int $positionId, MaterialWarehouseService $mwhService): void
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         try {
             DB::beginTransaction();
 
@@ -328,6 +337,8 @@ class RackMapping extends Component
 
     public function assignTemporaryPalletToSlot(int $palletId, MaterialWarehouseService $mwhService): void
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         if (! $this->selectedPositionId) {
             session()->flash('error', 'Pilih slot rak tujuan terlebih dahulu.');
 
@@ -339,6 +350,8 @@ class RackMapping extends Component
 
     public function deletePalletFromSlot($palletId, MaterialWarehouseService $mwhService): void
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         try {
             DB::beginTransaction();
 
@@ -368,6 +381,8 @@ class RackMapping extends Component
 
     public function saveSettings()
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         $this->validate([
             'editPositionCode' => [
                 'required',
@@ -397,6 +412,8 @@ class RackMapping extends Component
 
     public function resetSlot()
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         $pos = MwhPosition::find($this->selectedPositionId);
         if ($pos) {
             try {
@@ -434,6 +451,8 @@ class RackMapping extends Component
 
     public function createNewRack()
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         $targetWhseId = ($this->selectedWhseId && $this->selectedWhseId !== 'ALL')
             ? (int) $this->selectedWhseId
             : (MwhWarehouse::where('whse_code', 'KBN')->first()?->id ?? 1);
@@ -488,6 +507,8 @@ class RackMapping extends Component
 
     public function deleteRack($rackId)
     {
+        $this->authorizeSidebarWrite('mwh.mapping');
+
         try {
             DB::beginTransaction();
 

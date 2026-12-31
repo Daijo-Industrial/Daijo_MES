@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Inspection;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Livewire\Inspection\Concerns\HandlesInspectionDraft;
 use App\Models\Inspection\DetailInspectionReport;
 use App\Models\Inspection\InspectionDimension;
@@ -13,6 +14,13 @@ use Livewire\Component;
 
 class InspectionForm extends Component
 {
+    use ChecksSidebarWrites;
+
+    public function boot(): void
+    {
+        $this->authorizeSidebarWrite('inspection-reports.index');
+    }
+
     use HandlesInspectionDraft;
 
     public int $currentStep = 1;

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Inspection;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Livewire\Inspection\Concerns\HandlesInspectionDraft;
 use App\Models\Inspection\DetailInspectionReport;
 use App\Models\Inspection\FirstInspection;
@@ -25,6 +26,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InspectionIndex extends Component
 {
+    use ChecksSidebarWrites;
+
     use HandlesInspectionDraft;
     use WithPagination;
 
@@ -560,6 +563,8 @@ class InspectionIndex extends Component
 
     public function deleteDraft(int $id): void
     {
+        $this->authorizeSidebarWrite('inspection-reports.index');
+
         $report = InspectionReport::find($id);
 
         if (! $report) {

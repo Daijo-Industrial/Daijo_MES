@@ -60,6 +60,7 @@ Route::middleware('auth')->group(function () {
     Route::get('barcode/history', [BarcodeController::class, 'historyStoreBoxDetails'])->name('barcode.history.index');
     Route::get('barcode/box-detail', [BarcodeController::class, 'indexStoreBoxDetail'])->name('barcode.box_detail.index');
     Route::put('barcode/box-detail/{id}', [BarcodeController::class, 'updateStoreBoxDetail'])->name('barcode.box_detail.update');
+    Route::delete('barcode/box-detail/{id}', [BarcodeController::class, 'destroyStoreBoxDetail'])->name('barcode.box_detail.destroy');
     Route::post('barcode/reprint', [BarcodeController::class, 'reprintBarcode'])->name('barcode.reprint');
 
     // Route untuk tambahin customer di store barcode

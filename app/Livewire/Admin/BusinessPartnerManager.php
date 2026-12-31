@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\Branch;
 use App\Models\MasterBusinessPartner;
 use App\Models\MasterCustomerDelivery;
@@ -14,6 +15,8 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class BusinessPartnerManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithFileUploads, WithPagination;
 
     public string $search = '';
@@ -73,6 +76,8 @@ class BusinessPartnerManager extends Component
 
     public function updateIndustry(int $id, string $industry): void
     {
+        $this->authorizeSidebarWrite('admin.business-partner-manager');
+
         $allowed = [
             MasterBusinessPartner::INDUSTRY_AUTOMOTIVE,
             MasterBusinessPartner::INDUSTRY_ELECTRONICS,
@@ -90,6 +95,8 @@ class BusinessPartnerManager extends Component
 
     public function updateBranch(int $id, $branchId): void
     {
+        $this->authorizeSidebarWrite('admin.business-partner-manager');
+
         $bp = MasterBusinessPartner::findOrFail($id);
         $val = ! empty($branchId) ? (int) $branchId : null;
         if ($val !== null) {
@@ -115,6 +122,8 @@ class BusinessPartnerManager extends Component
 
     public function uploadFile(): void
     {
+        $this->authorizeSidebarWrite('admin.business-partner-manager');
+
         $this->validate([
             'file' => 'required|file|max:20480', // 20MB limit
         ], [

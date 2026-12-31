@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Inspection\InspectionForm;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\DailyItemCode;
 use App\Models\Delivery\sapInventoryFg;
 use App\Models\HourlyRemark;
@@ -22,6 +23,13 @@ use Livewire\Component;
 
 class StepHeader extends Component
 {
+    use ChecksSidebarWrites;
+
+    public function boot(): void
+    {
+        $this->authorizeSidebarWrite('inspection-reports.index');
+    }
+
     public $document_number;
 
     public $customer;

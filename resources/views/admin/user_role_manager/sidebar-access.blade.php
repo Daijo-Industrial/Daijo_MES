@@ -18,7 +18,7 @@
             @method('PUT')
             <fieldset class="rounded-xl border border-slate-200 bg-white px-4 pb-4">
                 <legend class="px-2 text-sm font-bold text-slate-800">Tambah Menu Sidebar</legend>
-                <p class="mb-3 text-sm text-slate-700">Menu Store yang dipilih juga memberikan izin membuka halaman utamanya. Izin tambahan ini dicabut saat pilihan dilepas.</p>
+                <p class="mb-3 text-sm text-slate-700">Pilih menu untuk ditambahkan. Menu dengan pilihan izin bisa diatur ke Lihat saja atau Akses penuh.</p>
                 <div class="grid gap-2 sm:grid-cols-2">
                     @foreach(collect($sidebarOptions)->groupBy('group') as $groupName => $menus)
                         <section class="space-y-2 rounded-lg border border-slate-200 p-3">
@@ -30,6 +30,16 @@
                                         @checked(in_array($menu['name'], (array) old('extra', $user->extra_sidebar_routes ?? []), true))>
                                     {{ $menu['label'] }}
                                 </label>
+                                @if(array_key_exists($menu['name'], config('sidebar-feature-access')))
+                                    @php($mode = old('feature_modes', $user->sidebar_feature_modes ?? [])[$menu['name']] ?? ($menu['name'] === 'store-moulding.index' && $user->store_moulding_full_access ? 'full' : 'view'))
+                                    <label class="ml-6 flex items-center gap-2 text-sm text-slate-700">
+                                        Izin {{ $menu['label'] }}
+                                        <select name="feature_modes[{{ $menu['name'] }}]" class="rounded border-slate-300 text-sm">
+                                            <option value="view" @selected($mode === 'view')>Lihat saja</option>
+                                            <option value="full" @selected($mode === 'full')>Akses penuh</option>
+                                        </select>
+                                    </label>
+                                @endif
                             @endforeach
                         </section>
                     @endforeach

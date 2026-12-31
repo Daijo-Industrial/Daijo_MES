@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Jobs\SyncPalletToSapJob;
 use App\Models\ScannedData;
 use App\Models\WmsPalletForm;
@@ -14,6 +15,8 @@ use Livewire\WithPagination;
 
 class SapSyncMonitor extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public $search = '';
@@ -47,6 +50,8 @@ class SapSyncMonitor extends Component
 
     public function testEndpoint(WmsSapSyncService $sapService)
     {
+        $this->authorizeSidebarWrite('wms.sap-sync-monitor-delivery');
+
         $res = $sapService->testConnection();
         $this->connectionTestResult = $res;
         if ($res['status']) {
@@ -182,6 +187,8 @@ class SapSyncMonitor extends Component
      */
     public function retrySync($palletId, ?WmsSapSyncService $sapService = null)
     {
+        $this->authorizeSidebarWrite('wms.sap-sync-monitor-delivery');
+
         $sapService = $sapService ?? app(WmsSapSyncService::class);
 
         // Reset status to pending (0)
@@ -210,6 +217,8 @@ class SapSyncMonitor extends Component
      */
     public function retrySpk($palletId, $spkNo, ?WmsSapSyncService $sapService = null)
     {
+        $this->authorizeSidebarWrite('wms.sap-sync-monitor-delivery');
+
         $sapService = $sapService ?? app(WmsSapSyncService::class);
 
         WmsPalletForm::where('pallet_id', $palletId)->update([
@@ -239,6 +248,8 @@ class SapSyncMonitor extends Component
      */
     public function markAsSynced($palletId)
     {
+        $this->authorizeSidebarWrite('wms.sap-sync-monitor-delivery');
+
         WmsPalletForm::where('pallet_id', $palletId)->update([
             'sap_sync_status' => 1, // 1 = SUCCESS
             'sap_error_msg' => null,
@@ -264,6 +275,8 @@ class SapSyncMonitor extends Component
      */
     public function markDetailAsSynced($detailId)
     {
+        $this->authorizeSidebarWrite('wms.sap-sync-monitor-delivery');
+
         $detail = WmsPalletFormDetail::withTrashed()->find($detailId);
         if (! $detail) {
             return;
@@ -302,6 +315,8 @@ class SapSyncMonitor extends Component
      */
     public function ignorePallet($palletId)
     {
+        $this->authorizeSidebarWrite('wms.sap-sync-monitor-delivery');
+
         WmsPalletForm::where('pallet_id', $palletId)->update([
             'sap_sync_status' => 4, // 4 = IGNORED
             'sap_error_msg' => 'Manually ignored by user',
@@ -322,6 +337,8 @@ class SapSyncMonitor extends Component
      */
     public function ignoreDetail($detailId)
     {
+        $this->authorizeSidebarWrite('wms.sap-sync-monitor-delivery');
+
         WmsPalletFormDetail::where('id', $detailId)->update([
             'sap_sync_status' => 4,
             'sap_error_msg' => 'Manually ignored by user',
@@ -339,6 +356,8 @@ class SapSyncMonitor extends Component
      */
     public function retryAllFailed()
     {
+        $this->authorizeSidebarWrite('wms.sap-sync-monitor-delivery');
+
         $failedPalletIds = WmsPalletForm::where('sap_sync_status', 2)->pluck('pallet_id');
 
         if ($failedPalletIds->isEmpty()) {

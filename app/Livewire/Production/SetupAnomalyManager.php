@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Production;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\AdjustMachineLog;
 use App\Models\MouldChangeLog;
 use App\Services\ProductionDashboardService;
@@ -14,6 +15,8 @@ use Livewire\Component;
 #[Layout('layouts.dashboard')]
 class SetupAnomalyManager extends Component
 {
+    use ChecksSidebarWrites;
+
     public string $typeFilter = 'all'; // 'all', 'adjust', 'mould_change'
 
     public string $statusFilter = 'all_anomalies'; // 'all_anomalies', 'over_threshold', 'hanging'
@@ -104,6 +107,8 @@ class SetupAnomalyManager extends Component
 
     public function saveEndTime(): void
     {
+        $this->authorizeSidebarWrite('production.setup-anomalies');
+
         $this->validate([
             'editingEndWib' => 'required|date',
             'editingRemark' => 'nullable|string|max:500',
@@ -158,6 +163,8 @@ class SetupAnomalyManager extends Component
 
     public function deleteLog(string $type, int $id): void
     {
+        $this->authorizeSidebarWrite('production.setup-anomalies');
+
         $record = $type === 'mould_change'
             ? MouldChangeLog::find($id)
             : AdjustMachineLog::find($id);

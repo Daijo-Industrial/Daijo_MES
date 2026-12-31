@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\Branch;
 use App\Models\MasterZone;
 use App\Models\PermissionGroup;
@@ -14,6 +15,8 @@ use Livewire\WithPagination;
 
 class UserRoleManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public $search = '';
@@ -80,6 +83,9 @@ class UserRoleManager extends Component
 
     public function createUser()
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.access-management');
+
         $this->validate();
 
         User::create([
@@ -100,6 +106,9 @@ class UserRoleManager extends Component
 
     public function toggleActivation($userId)
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.access-management');
+
         $user = User::withTrashed()->findOrFail($userId);
 
         // Prevent self-deactivation
@@ -117,6 +126,9 @@ class UserRoleManager extends Component
 
     public function toggleAutoLogin($userId)
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.access-management');
+
         abort_unless(auth()->user()?->isSuperuser(), 403, 'Unauthorized Action.');
 
         $user = User::findOrFail($userId);
@@ -135,6 +147,9 @@ class UserRoleManager extends Component
 
     public function changeRole($userId, $roleId)
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.access-management');
+
         $user = User::withTrashed()->findOrFail($userId);
 
         // Prevent changing own role (to prevent accidental lockout)
@@ -152,6 +167,9 @@ class UserRoleManager extends Component
 
     public function changeBranch($userId, $branchId)
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.access-management');
+
         $user = User::withTrashed()->findOrFail($userId);
         $user->branch_id = ! empty($branchId) ? $branchId : null;
         $user->save();
@@ -161,6 +179,9 @@ class UserRoleManager extends Component
 
     public function changePermissionGroup($userId, $groupId)
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.access-management');
+
         $user = User::withTrashed()->findOrFail($userId);
         $user->permission_group_id = ! empty($groupId) ? $groupId : null;
         $user->save();
@@ -170,6 +191,9 @@ class UserRoleManager extends Component
 
     public function deprecateUser($userId)
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.access-management');
+
         $user = User::findOrFail($userId);
 
         if ($user->id === auth()->id()) {
@@ -184,6 +208,9 @@ class UserRoleManager extends Component
 
     public function restoreUser($userId)
     {
+        Gate::authorize('manage-users-roles');
+        $this->authorizeSidebarWrite('admin.access-management');
+
         $user = User::onlyTrashed()->findOrFail($userId);
         $user->restore();
         session()->flash('message', 'User has been restored.');
@@ -209,6 +236,7 @@ class UserRoleManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $this->validate([
             'newPassword' => 'required|string|min:8',

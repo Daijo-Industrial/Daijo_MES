@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterCustomerDelivery;
 use App\Models\MasterDeliverySchedule;
 use App\Models\MasterListItem;
@@ -17,6 +18,8 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class DeliveryScheduleForm extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithFileUploads;
 
     public $customerSearch = '';
@@ -387,6 +390,8 @@ class DeliveryScheduleForm extends Component
      */
     public function processImport()
     {
+        $this->authorizeSidebarWrite('delivery-schedule.form');
+
         if (empty($this->parsedEntries)) {
             session()->flash('error', 'Tidak ada data jadwal valid untuk diimpor.');
 
@@ -546,6 +551,8 @@ class DeliveryScheduleForm extends Component
 
     public function submit()
     {
+        $this->authorizeSidebarWrite('delivery-schedule.form');
+
         $this->validate();
 
         if (empty($this->schedules)) {

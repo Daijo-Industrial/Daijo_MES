@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Maintenance\MasterMould;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterMould;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -11,6 +12,8 @@ use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 
 class Index extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithFileUploads;
     use WithPagination;
 
@@ -128,6 +131,8 @@ class Index extends Component
 
     public function saveMould()
     {
+        $this->authorizeSidebarWrite('master-mould.index');
+
         if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Kelola data master mould hanya dapat dilakukan oleh Super-Admin.');
         }
@@ -154,6 +159,8 @@ class Index extends Component
 
     public function deleteMould($id)
     {
+        $this->authorizeSidebarWrite('master-mould.index');
+
         if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Hapus mould hanya dapat dilakukan oleh Super-Admin.');
         }
@@ -181,6 +188,8 @@ class Index extends Component
 
     public function uploadExcel()
     {
+        $this->authorizeSidebarWrite('master-mould.index');
+
         if (! auth()->user()?->isSuperuser()) {
             abort(403, 'Upload Excel hanya dapat dilakukan oleh Super-Admin.');
         }

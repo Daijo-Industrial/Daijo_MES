@@ -26,6 +26,7 @@ class PackagingZebraLabelTest extends TestCase
         ]]);
 
         $this->createTestSchema();
+        (require database_path('migrations/2026_12_22_000007_create_operational_cutoffs_table.php'))->up();
 
         $role = Role::firstOrCreate(['name' => 'ADMIN']);
         $this->user = User::create([
@@ -79,6 +80,59 @@ class PackagingZebraLabelTest extends TestCase
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
+    }
+
+    public function test_reprint_can_browse_all_labels_and_print_a_range_across_pages(): void
+    {
+        foreach (range(1, 60) as $label) {
+            StoreBoxDetail::create(['part_no' => 'BOX-A', 'label' => $label]);
+        }
+        StoreBoxDetail::create(['part_no' => 'BOX-B', 'label' => 2]);
+        $this->actingAs($this->user)->get(route('barcodeindex', ['page' => 2, 'tab' => 'reprint']))
+            ->assertOk()->assertViewHas('recentLabels', fn ($labels) => $labels->total() === 61 && $labels->count() === 11);
+
+        $range = ['reprint_part_no' => 'BOX-A', 'reprint_from' => 2, 'reprint_to' => 55];
+        $this->get(route('barcodeindex', $range))
+            ->assertOk()->assertSee('Cetak Semua Hasil (54)')
+            ->assertViewHas('recentLabels', fn ($labels) => $labels->total() === 54);
+        $this->post(route('barcode.reprint'), $range + ['selection' => 'filtered', 'format' => 'zebra30x20'])
+            ->assertOk()->assertViewHas('barcodes', fn ($rows) => array_column($rows, 'label') === range(2, 55));
+
+        $ids = StoreBoxDetail::where('part_no', 'BOX-A')->whereIn('label', [2, 4, 7])->pluck('id')->all();
+        $this->post(route('barcode.reprint'), ['ids' => $ids, 'format' => 'zebra30x20'])
+            ->assertOk()->assertViewHas('barcodes', fn ($rows) => array_column($rows, 'label') === [2, 4, 7]);
+        $this->getJson(route('barcodeindex', ['reprint_from' => 30, 'reprint_to' => 10]))
+            ->assertUnprocessable()->assertJsonValidationErrors('reprint_to');
+    }
+
+    public function test_label_can_be_edited_and_unused_serial_can_be_removed_without_reuse(): void
+    {
+        Schema::create('barcode_packaging_details', function (Blueprint $table) {
+            $table->id();
+            $table->string('partNo');
+            $table->string('label');
+        });
+
+        $used = StoreBoxDetail::create(['part_no' => 'BOX-A', 'label' => 1]);
+        $unused = StoreBoxDetail::create(['part_no' => 'BOX-A', 'label' => 2]);
+        \Illuminate\Support\Facades\DB::table('barcode_packaging_details')->insert(['partNo' => 'BOX-A', 'label' => '1']);
+
+        $this->actingAs($this->user)
+            ->put(route('barcode.box_detail.update', $used), ['status' => 'non-active', 'remark' => "Box retak di sisi 'A'"])
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('store_box_details', [
+            'id' => $used->id, 'part_no' => 'BOX-A', 'label' => 1, 'status' => 'non-active', 'remark' => "Box retak di sisi 'A'",
+        ]);
+        $this->delete(route('barcode.box_detail.destroy', $used))->assertRedirect()->assertSessionHas('error');
+
+        $this->delete(route('barcode.box_detail.destroy', $unused))->assertRedirect()->assertSessionHas('success');
+        $this->get(route('barcode.box_detail.index', ['label' => 2]))
+            ->assertOk()->assertViewHas('details', fn ($labels) => $labels->total() === 0);
+        $this->post(route('barcode.reprint'), ['ids' => [$unused->id]])->assertRedirect()->assertSessionHas('error');
+        $this->assertFalse(app(\App\Services\PackagingUsageService::class)->allowsLabel('BOX-A', '2'));
+        $this->post(route('generate.zebra.barcode30x20'), ['partNo' => 'BOX-A', 'print_quantity' => 1])
+            ->assertOk()->assertViewHas('barcodes', fn ($rows) => (int) $rows[0]['label'] === 3);
+        $this->assertDatabaseCount('barcode_packaging_details', 1);
     }
 
     public function test_packaging_zebra_30x20_label_displays_large_label_number_and_wib_time(): void

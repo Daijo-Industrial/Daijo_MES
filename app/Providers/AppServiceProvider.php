@@ -35,6 +35,11 @@ class AppServiceProvider extends ServiceProvider
     {
         Builder::useVite();
 
+        \Livewire\Livewire::addPersistentMiddleware([
+            \App\Http\Middleware\EnsureStoreAccess::class,
+            \App\Http\Middleware\RestrictSidebarRoutes::class,
+        ]);
+
         Gate::policy(SecondProcessReport::class, SecondProcessReportPolicy::class);
 
         RateLimiter::for('sap-api', function (Request $request) {

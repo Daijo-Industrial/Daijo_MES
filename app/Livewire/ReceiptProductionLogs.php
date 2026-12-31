@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Jobs\PushSingleReceiptProductionJob;
 use App\Models\ProductionScannedData;
 use App\Models\ProductionSummary;
@@ -15,6 +16,8 @@ use Livewire\WithPagination;
 
 class ReceiptProductionLogs extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $filterDate = '';
@@ -164,6 +167,8 @@ class ReceiptProductionLogs extends Component
 
     public function markAsIgnored(int $id): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         DB::table('production_summary')
             ->where('id', $id)
             ->update([
@@ -181,6 +186,8 @@ class ReceiptProductionLogs extends Component
 
     public function markAsPending(int $id): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         DB::table('production_summary')
             ->where('id', $id)
             ->update([
@@ -199,6 +206,8 @@ class ReceiptProductionLogs extends Component
 
     public function markAsSuccess(int $id): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         DB::table('production_summary')
             ->where('id', $id)
             ->update([
@@ -217,6 +226,8 @@ class ReceiptProductionLogs extends Component
 
     public function failAllWaitingReceipts(): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         $count = DB::table('production_summary')
             ->whereIn('warehouse', ['FFI', 'KRFFI'])
             ->where('sap_sent', 0)
@@ -239,6 +250,8 @@ class ReceiptProductionLogs extends Component
 
     public function ignoreAllFiltered(): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         if (in_array($this->filterStatus, ['sent', 'ignored', 'processing'], true)) {
             $this->dispatch('push-notification', ['status' => 'warning', 'message' => 'Tidak ada data pending terfilter untuk diabaikan']);
 
@@ -295,6 +308,8 @@ class ReceiptProductionLogs extends Component
 
     public function ignoreSelected(): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         if (empty($this->selectedLogs)) {
             $this->dispatch('push-notification', ['status' => 'warning', 'message' => 'Tidak ada data terpilih untuk diabaikan']);
 
@@ -325,6 +340,8 @@ class ReceiptProductionLogs extends Component
      */
     public function pushToSapManual(int $summaryId, ?ReceiptProductionService $service = null): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         $service = $service ?? app(ReceiptProductionService::class);
 
         try {
@@ -405,6 +422,8 @@ class ReceiptProductionLogs extends Component
      */
     public function pushPendingBatchToSap(): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         try {
             $this->dispatch('batch-push-start');
 
@@ -474,6 +493,8 @@ class ReceiptProductionLogs extends Component
      */
     public function pushSelectedToSap(): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         if (empty($this->selectedLogs)) {
             $this->dispatch('push-notification', [
                 'status' => 'warning',
@@ -544,6 +565,8 @@ class ReceiptProductionLogs extends Component
      */
     public function regenerateSummaryForDate(?string $date = null): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         $targetDate = $date ?: ($this->filterMode === 'daily' ? $this->filterDate : null);
 
         if (! $targetDate) {
@@ -685,6 +708,8 @@ class ReceiptProductionLogs extends Component
      */
     public function pushDetailToSap(int $detailId, int $summaryId): void
     {
+        $this->authorizeSidebarWrite('receipt-production-logs');
+
         try {
             $detail = DB::table('production_scanned_data')
                 ->where('id', $detailId)
