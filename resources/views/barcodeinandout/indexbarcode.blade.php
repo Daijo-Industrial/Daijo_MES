@@ -19,6 +19,12 @@
                 </div>
             </div>
 
+            @if($errors->hasAny(['partNo', 'print_quantity']))
+                <p role="alert" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                    {{ $errors->first('partNo') ?: $errors->first('print_quantity') }}
+                </p>
+            @endif
+
             @if(session('success'))
                 <div class="mb-6 bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 p-4 rounded-r-xl shadow-sm flex items-center gap-2 text-sm font-semibold">
                     <span>✅</span>
@@ -135,7 +141,7 @@
                                 </label>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                     {{-- Option 1: Zebra 40x15 Thermal (Kembar 2-Up) --}}
-                                    <button type="submit" formaction="{{ route('generate.zebra.barcode40x15') }}"
+                                    <button type="submit" :disabled="!selectedPartNo" formaction="{{ route('generate.zebra.barcode40x15') }}"
                                         class="p-4 sm:p-5 border-2 border-indigo-500 bg-indigo-50/30 hover:bg-indigo-50 rounded-2xl flex items-center gap-3.5 text-left transition group shadow-sm hover:shadow">
                                         <span class="p-3 bg-indigo-600 text-white rounded-xl text-2xl group-hover:scale-110 transition transform">🏷️</span>
                                         <div>
@@ -148,7 +154,7 @@
                                     </button>
 
                                     {{-- Option 2: Zebra 30x20 Thermal (1 Label per baris, 2x Tiap Label) --}}
-                                    <button type="submit" formaction="{{ route('generate.zebra.barcode30x20') }}"
+                                    <button type="submit" :disabled="!selectedPartNo" formaction="{{ route('generate.zebra.barcode30x20') }}"
                                         class="p-4 sm:p-5 border-2 border-amber-500 bg-amber-50/30 hover:bg-amber-50 rounded-2xl flex items-center gap-3.5 text-left transition group shadow-sm hover:shadow">
                                         <span class="p-3 bg-amber-600 text-white rounded-xl text-2xl group-hover:scale-110 transition transform">🏷️</span>
                                         <div>
@@ -161,7 +167,7 @@
                                     </button>
 
                                     {{-- Option 3: Zebra 50x35 Thermal --}}
-                                    <button type="submit" formaction="{{ route('generate.zebra.barcode') }}"
+                                    <button type="submit" :disabled="!selectedPartNo" formaction="{{ route('generate.zebra.barcode') }}"
                                         class="p-4 sm:p-5 border-2 border-emerald-500 bg-emerald-50/30 hover:bg-emerald-50 rounded-2xl flex items-center gap-3.5 text-left transition group shadow-sm hover:shadow">
                                         <span class="p-3 bg-emerald-600 text-white rounded-xl text-2xl group-hover:scale-110 transition transform">🏷️</span>
                                         <div>
@@ -171,7 +177,7 @@
                                     </button>
 
                                     {{-- Option 4: A4 Standard Sheet --}}
-                                    <button type="submit" formaction="{{ route('generatepackagingbarcode') }}"
+                                    <button type="submit" :disabled="!selectedPartNo" formaction="{{ route('generatepackagingbarcode') }}"
                                         class="p-4 sm:p-5 border-2 border-blue-500 bg-blue-50/30 hover:bg-blue-50 rounded-2xl flex items-center gap-3.5 text-left transition group shadow-sm hover:shadow">
                                         <span class="p-3 bg-blue-600 text-white rounded-xl text-2xl group-hover:scale-110 transition transform">📄</span>
                                         <div>
