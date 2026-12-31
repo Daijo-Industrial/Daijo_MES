@@ -82,6 +82,19 @@ class PackagingZebraLabelTest extends TestCase
         });
     }
 
+    public function test_generators_reject_blank_part_numbers_before_creating_master_or_serials(): void
+    {
+        $this->actingAs($this->user);
+        foreach (['generatepackagingbarcode', 'generate.zebra.barcode', 'generate.zebra.barcode40x15', 'generate.zebra.barcode30x20'] as $routeName) {
+            foreach ([null, '   ', ' /Nama tanpa Part No'] as $part) {
+                $this->postJson(route($routeName), ['partNo' => $part, 'print_quantity' => 1])
+                    ->assertUnprocessable()->assertJsonValidationErrors('partNo');
+            }
+        }
+        $this->assertDatabaseCount('store_box_data', 0);
+        $this->assertDatabaseCount('store_box_details', 0);
+    }
+
     public function test_total_delete_requires_two_confirmations_and_preserves_scanned_boxes(): void
     {
         Schema::create('barcode_packaging_details', function (Blueprint $table) {

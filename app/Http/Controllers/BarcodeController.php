@@ -30,7 +30,7 @@ class BarcodeController extends Controller
     {
         $filters = $request->validate($this->reprintFilterRules());
         $isReprintSearch = (bool) array_filter($filters);
-        $datas = StoreBoxData::orderBy('part_no')->get();
+        $datas = StoreBoxData::whereRaw("TRIM(part_no) <> ''")->orderBy('part_no')->get();
         $recentLabels = $this->reprintLabels($filters)->with('boxData')->orderByDesc('id')
             ->paginate(50)->withQueryString()->appends('tab', 'reprint');
 
@@ -117,16 +117,28 @@ class BarcodeController extends Controller
 
     }
 
+    private function validatePackagingLabelInput(Request $request): array
+    {
+        $data = $request->validate([
+            'partNo' => ['required', 'string'],
+            'print_quantity' => ['required', 'integer', 'min:1'],
+        ]);
+        $parts = array_map('trim', explode('/', $data['partNo'], 2));
+        $partNumber = $parts[0];
+
+        if ($partNumber === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'partNo' => 'Pilih atau isi Part No Box sebelum membuat label.',
+            ]);
+        }
+
+        return [$partNumber, $parts[1] ?? '', (int) $data['print_quantity']];
+    }
+
     // unused |function untuk generate barcode store in and out di box
     public function generateBarcode(Request $request)
     {
-        $partno = $request->partNo; // Expected format "PartNo" or "PartNo/PartName"
-        $print_quantity = (int) $request->print_quantity;
-
-        // Split partno and partname if it comes from the master list string
-        $partDetails = preg_split('/\//', $partno, 2);
-        $partNumber = trim($partDetails[0]);
-        $partName = isset($partDetails[1]) ? trim($partDetails[1]) : '';
+        [$partNumber, $partName, $print_quantity] = $this->validatePackagingLabelInput($request);
 
         // AUTO-INITIALIZATION: Check and create in StoreBoxData Part Master
         $masterBox = StoreBoxData::firstOrCreate(
@@ -180,13 +192,7 @@ class BarcodeController extends Controller
 
     public function generateLabelZebra(Request $request)
     {
-        $partno = $request->partNo;
-        $print_quantity = (int) $request->print_quantity;
-
-        // Split partno and partname if it comes from the master list string
-        $partDetails = preg_split('/\//', $partno, 2);
-        $partNumber = trim($partDetails[0]);
-        $partName = isset($partDetails[1]) ? trim($partDetails[1]) : '';
+        [$partNumber, $partName, $print_quantity] = $this->validatePackagingLabelInput($request);
 
         // AUTO-INITIALIZATION: Check and create in StoreBoxData Part Master
         $masterBox = StoreBoxData::firstOrCreate(
@@ -237,13 +243,7 @@ class BarcodeController extends Controller
 
     public function generateLabelZebra40x15(Request $request)
     {
-        $partno = $request->partNo;
-        $print_quantity = (int) $request->print_quantity;
-
-        // Split partno and partname if it comes from the master list string
-        $partDetails = preg_split('/\//', $partno, 2);
-        $partNumber = trim($partDetails[0]);
-        $partName = isset($partDetails[1]) ? trim($partDetails[1]) : '';
+        [$partNumber, $partName, $print_quantity] = $this->validatePackagingLabelInput($request);
 
         // AUTO-INITIALIZATION: Check and create in StoreBoxData Part Master
         $masterBox = StoreBoxData::firstOrCreate(
@@ -294,13 +294,7 @@ class BarcodeController extends Controller
 
     public function generateLabelZebra30x20(Request $request)
     {
-        $partno = $request->partNo;
-        $print_quantity = (int) $request->print_quantity;
-
-        // Split partno and partname if it comes from the master list string
-        $partDetails = preg_split('/\//', $partno, 2);
-        $partNumber = trim($partDetails[0]);
-        $partName = isset($partDetails[1]) ? trim($partDetails[1]) : '';
+        [$partNumber, $partName, $print_quantity] = $this->validatePackagingLabelInput($request);
 
         // AUTO-INITIALIZATION: Check and create in StoreBoxData Part Master
         $masterBox = StoreBoxData::firstOrCreate(
