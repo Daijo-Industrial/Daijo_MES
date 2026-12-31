@@ -30,16 +30,8 @@
                                         @checked(in_array($menu['name'], (array) old('extra', $user->extra_sidebar_routes ?? []), true))>
                                     {{ $menu['label'] }}
                                 </label>
-                                @if($menu['name'] === 'store-moulding.index')
-                                    <label class="ml-6 flex items-center gap-2 text-sm text-slate-700">
-                                        Izin Store Moulding
-                                        <select name="store_moulding_mode" class="rounded border-slate-300 text-sm">
-                                            <option value="view">Lihat saja</option>
-                                            <option value="full" @selected(old('store_moulding_mode', $user->store_moulding_full_access ? 'full' : 'view') === 'full')>Akses penuh</option>
-                                        </select>
-                                    </label>
-                                @elseif(array_key_exists($menu['name'], config('sidebar-feature-access')))
-                                    @php($mode = old('feature_modes', $user->sidebar_feature_modes ?? [])[$menu['name']] ?? 'view')
+                                @if(array_key_exists($menu['name'], config('sidebar-feature-access')))
+                                    @php($mode = old('feature_modes', $user->sidebar_feature_modes ?? [])[$menu['name']] ?? ($menu['name'] === 'store-moulding.index' && $user->store_moulding_full_access ? 'full' : 'view'))
                                     <label class="ml-6 flex items-center gap-2 text-sm text-slate-700">
                                         Izin {{ $menu['label'] }}
                                         <select name="feature_modes[{{ $menu['name'] }}]" class="rounded border-slate-300 text-sm">

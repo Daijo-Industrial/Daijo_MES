@@ -12,7 +12,6 @@ class SidebarFeatureAccessTest extends TestCase
     {
         $navigation = app(\App\Services\NavigationService::class);
         $configured = array_keys(config('sidebar-feature-access'));
-        $configured[] = 'store-moulding.index';
 
         $this->assertEqualsCanonicalizing(array_keys($navigation->sidebarOptions()), $configured);
     }

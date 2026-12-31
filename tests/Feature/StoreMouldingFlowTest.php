@@ -165,7 +165,7 @@ class StoreMouldingFlowTest extends TestCase
         $this->postJson('/store-moulding/retur/1')->assertForbidden();
         $this->deleteJson('/store-moulding/penerimaan/1')->assertForbidden();
 
-        $user->store_moulding_full_access = true;
+        $user->sidebar_feature_modes = ['store-moulding.index' => 'full'];
         $this->postJson('/store-moulding/penerimaan')->assertUnprocessable()
             ->assertJsonValidationErrors('delivery_note');
         $this->deleteJson('/store-moulding/penerimaan/1')->assertForbidden();

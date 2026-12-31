@@ -4,6 +4,7 @@
 $soWriteRoutes = ['so.scanBarcode', 'scan.update', 'scan.delete', 'update.so.data'];
 
 return [
+    'store-moulding.index' => [],
     'admin.access-management' => ['admin.user-sidebar.update'],
     'admin.activity-logs' => [],
     'admin.master-list-manager' => [],

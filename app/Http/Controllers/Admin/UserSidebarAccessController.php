@@ -24,7 +24,6 @@ class UserSidebarAccessController extends Controller
         $groups = $this->editableGroups($request, $user, $navigation);
         $routes = collect($groups)->pluck('children')->flatten(1)->pluck('name')->unique()->all();
         $data = $request->validate([
-            'store_moulding_mode' => ['nullable', Rule::in(['view', 'full'])],
             'feature_modes' => ['sometimes', 'array', function ($attribute, $value, $fail) use ($request) {
                 $submitted = $request->input('feature_modes');
                 if (is_array($submitted) && array_diff_key($submitted, config('sidebar-feature-access', []))) {
@@ -41,8 +40,6 @@ class UserSidebarAccessController extends Controller
         $previous = array_diff($user->blocked_sidebar_routes ?? [], $routes);
         $user->blocked_sidebar_routes = array_values(array_unique(array_merge($previous, $data['blocked'] ?? [])));
         $user->extra_sidebar_routes = array_values(array_unique($data['extra'] ?? []));
-        $user->store_moulding_full_access = in_array('store-moulding.index', $user->extra_sidebar_routes, true)
-            && ($data['store_moulding_mode'] ?? 'view') === 'full';
         $user->sidebar_feature_modes = array_intersect_key(
             $data['feature_modes'] ?? [],
             array_flip($user->extra_sidebar_routes)

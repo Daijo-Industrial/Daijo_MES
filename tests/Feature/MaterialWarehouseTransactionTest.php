@@ -177,7 +177,6 @@ class MaterialWarehouseTransactionTest extends TestCase
         foreach ([
             '2026_12_22_000010_add_blocked_sidebar_routes_to_users_table.php',
             '2026_12_22_000011_add_extra_sidebar_routes_to_users_table.php',
-            '2026_12_22_000012_add_store_moulding_full_access_to_users_table.php',
             '2026_12_22_000013_add_sidebar_feature_modes_to_users_table.php',
         ] as $migration) {
             (require database_path('migrations/'.$migration))->up();
