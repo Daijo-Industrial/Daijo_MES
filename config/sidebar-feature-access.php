@@ -151,6 +151,7 @@ return [
         'barcode.box_master.store',
         'barcode.box_master.update',
         'barcode.box_master.destroy',
+        'barcode.box_master.destroy-total',
     ],
     'barcode.box_detail.index' => ['barcode.box_detail.update', 'barcode.box_detail.destroy'],
     'customer.add' => ['customer.store', 'customer.destroy'],

@@ -1517,6 +1517,36 @@ class BarcodeController extends Controller
         return redirect()->back()->with('success', 'Master Box berhasil dihapus!');
     }
 
+    public function destroyStoreBoxTotal(Request $request, int $id)
+    {
+        $request->validate([
+            'acknowledge' => ['required', 'accepted'],
+            'confirmation' => ['required', \Illuminate\Validation\Rule::in(["HAPUS TOTAL {$id}"])],
+        ], [
+            'acknowledge.accepted' => 'Centang konfirmasi penghapusan master dan label.',
+            'confirmation.in' => 'Kode konfirmasi tidak sesuai.',
+        ]);
+
+        $deletedLabels = DB::transaction(function () use ($id) {
+            $box = StoreBoxData::lockForUpdate()->findOrFail($id);
+
+            if (BarcodePackagingDetail::where('partNo', $box->part_no)->exists()) {
+                return null;
+            }
+
+            $count = StoreBoxDetail::where('part_no', $box->part_no)->delete();
+            $box->delete();
+
+            return $count;
+        });
+
+        if ($deletedLabels === null) {
+            return back()->withErrors(['confirmation' => 'Box ini sudah memiliki riwayat scan. Master dan label tetap disimpan.']);
+        }
+
+        return back()->with('success', "Master box dan {$deletedLabels} label berhasil dihapus.");
+    }
+
     // ============================================
     // BARCODE HISTORY & REPRINT
     // ============================================

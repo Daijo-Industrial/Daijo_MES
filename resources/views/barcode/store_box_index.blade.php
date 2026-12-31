@@ -106,6 +106,9 @@
                                                         Hapus
                                                     </button>
                                                 </form>
+                                                <button type="button" @click="openTotalDelete(box)" class="rounded-md border border-red-300 px-2.5 py-1 text-xs font-semibold text-red-800 hover:bg-red-100">
+                                                    Hapus Total
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -199,6 +202,29 @@
             </div>
 
         </div>
+        <dialog x-ref="totalDeleteDialog" class="w-full max-w-md rounded-2xl border border-gray-200 p-6 shadow-xl backdrop:bg-slate-900/60" aria-labelledby="total-delete-title">
+            <h2 id="total-delete-title" class="text-lg font-bold text-red-800">Hapus Total Kemasan</h2>
+            <p class="mt-2 text-sm text-gray-700">
+                Master <strong x-text="deleteBox.part_no || 'Part No kosong'"></strong> dan seluruh serialnya akan dihapus permanen.
+            </p>
+            <form :action="'{{ url('barcode/box-master') }}/' + deleteBox.id + '/total'" method="POST" class="mt-4 space-y-4">
+                @csrf
+                @method('DELETE')
+                <label class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="acknowledge" value="1" x-model="deleteAcknowledged" required>
+                    Saya setuju menghapus master dan seluruh serial.
+                </label>
+                <label class="grid gap-1 text-sm">
+                    Ketik <strong x-text="'HAPUS TOTAL ' + deleteBox.id"></strong>
+                    <input type="text" name="confirmation" x-model="deleteConfirmation" required autocomplete="off" class="rounded-lg border-gray-300 text-sm">
+                </label>
+                <div class="flex justify-end gap-2">
+                    <button type="button" @click="$refs.totalDeleteDialog.close()" class="rounded-lg border px-3 py-2 text-sm">Batal</button>
+                    <button type="submit" :disabled="!deleteAcknowledged || deleteConfirmation.trim() !== 'HAPUS TOTAL ' + deleteBox.id"
+                        class="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Hapus Permanen</button>
+                </div>
+            </form>
+        </dialog>
     </div>
 
     <script>
@@ -209,6 +235,16 @@
                 openAddModal: false,
                 openEditModal: false,
                 currentBox: {},
+                deleteBox: {},
+                deleteAcknowledged: false,
+                deleteConfirmation: '',
+
+                openTotalDelete(box) {
+                    this.deleteBox = box;
+                    this.deleteAcknowledged = false;
+                    this.deleteConfirmation = '';
+                    this.$refs.totalDeleteDialog.showModal();
+                },
 
                 get filteredBoxes() {
                     const q = this.search.toLowerCase();
