@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\Role;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -9,6 +10,8 @@ use Livewire\WithPagination;
 
 class RoleManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $search = '';
@@ -42,6 +45,7 @@ class RoleManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $this->name = strtoupper(trim($this->name));
 
@@ -78,6 +82,7 @@ class RoleManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $role = Role::findOrFail($this->editingRoleId);
 
@@ -101,6 +106,7 @@ class RoleManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $role = Role::withCount('users')->findOrFail($roleId);
 

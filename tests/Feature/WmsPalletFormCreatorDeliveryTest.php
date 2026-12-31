@@ -254,11 +254,26 @@ class WmsPalletFormCreatorDeliveryTest extends TestCase
      * Test normal mode (wms.pallet-form.create):
      * Scanned warehouse (FFI) is saved as-is.
      */
+    public function test_view_mode_blocks_direct_livewire_writes(): void
+    {
+        $user = new \App\Models\User(['name' => 'Warehouse Viewer']);
+        $user->sidebar_feature_modes = ['wms.pallet-form.create-delivery' => 'view'];
+        $this->actingAs($user);
+
+        foreach ([
+            'generateForm' => [],
+            'retrySapSync' => [],
+        ] as $method => $arguments) {
+            \Livewire\Livewire::test(\App\Livewire\Wms\PalletFormCreator::class)->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
     public function test_normal_pallet_creator_saves_warehouse_as_scanned(): void
     {
         // Fake Job Dispatch
         Queue::fake();
 
+        $this->adminUser->setRelation('role', new Role(['name' => 'STORE']));
         $response = $this->actingAs($this->adminUser)
             ->get(route('wms.pallet-form.create-delivery'));
 
@@ -294,6 +309,7 @@ class WmsPalletFormCreatorDeliveryTest extends TestCase
         // Fake Job Dispatch
         Queue::fake();
 
+        $this->adminUser->setRelation('role', new Role(['name' => 'STORE']));
         $response = $this->actingAs($this->adminUser)
             ->get(route('wms.pallet-form.create-delivery'));
 

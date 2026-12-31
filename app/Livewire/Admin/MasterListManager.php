@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\DailyItemCode;
 use App\Models\MasterBusinessPartner;
 use App\Models\MasterCustomerDelivery;
@@ -19,6 +20,8 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class MasterListManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithFileUploads, WithPagination;
 
     public const MANUAL_ITEM_FIELDS = [
@@ -156,6 +159,8 @@ class MasterListManager extends Component
 
     public function createManualItem(): void
     {
+        $this->authorizeSidebarWrite('admin.master-list-manager');
+
         abort_unless($this->canCreateManualItem(), 403);
 
         $rules = [];
@@ -225,6 +230,8 @@ class MasterListManager extends Component
 
     public function saveEdit()
     {
+        $this->authorizeSidebarWrite('admin.master-list-manager');
+
         $item = MasterListItem::findOrFail($this->editingItemId);
         $field = $this->editingField;
         if ($field === 'item_name') {
@@ -531,6 +538,8 @@ class MasterListManager extends Component
 
     public function startImport()
     {
+        $this->authorizeSidebarWrite('admin.master-list-manager');
+
         $this->importedRowsCount = 0;
         $this->uploadBatchCode = 'BATCH-' . now()->format('Ymd-His');
         $this->batchMetrics = [
@@ -544,6 +553,8 @@ class MasterListManager extends Component
 
     public function importChunk()
     {
+        $this->authorizeSidebarWrite('admin.master-list-manager');
+
         if (! $this->tempFilePath || ! file_exists($this->tempFilePath)) {
             $this->importing = false;
 
@@ -712,6 +723,8 @@ class MasterListManager extends Component
 
     public function cancelImport()
     {
+        $this->authorizeSidebarWrite('admin.master-list-manager');
+
         if ($this->tempFilePath && file_exists($this->tempFilePath)) {
             unlink($this->tempFilePath);
         }

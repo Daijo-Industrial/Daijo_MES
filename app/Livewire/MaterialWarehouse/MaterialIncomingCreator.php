@@ -2,6 +2,7 @@
 
 namespace App\Livewire\MaterialWarehouse;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListMaterial;
 use App\Models\MwhIncomingHeader;
 use App\Models\MwhOutgoing;
@@ -14,6 +15,8 @@ use Livewire\Component;
 
 class MaterialIncomingCreator extends Component
 {
+    use ChecksSidebarWrites;
+
     // Header Fields
     public ?int $whse_id = null;
 
@@ -48,7 +51,7 @@ class MaterialIncomingCreator extends Component
     public function mount(MaterialWarehouseService $mwhService): void
     {
         $this->warehouses = \App\Models\MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
-        if (empty($this->warehouses)) {
+        if (empty($this->warehouses) && $this->canWriteSidebarFeature('mwh.incoming.create')) {
             \App\Models\MwhWarehouse::firstOrCreate(['whse_code' => 'KBN'], ['whse_name' => 'Gudang Material KBN']);
             \App\Models\MwhWarehouse::firstOrCreate(['whse_code' => 'KRW'], ['whse_name' => 'Gudang Material Karawang']);
             $this->warehouses = \App\Models\MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
@@ -236,6 +239,8 @@ class MaterialIncomingCreator extends Component
 
     public function saveIncoming(MaterialWarehouseService $mwhService): void
     {
+        $this->authorizeSidebarWrite('mwh.incoming.create');
+
         $this->validate([
             'whse_id' => 'required|exists:mwh_warehouses,id',
             'incoming_type' => 'required|in:SUPPLIER,RETURN_PRODUCTION',

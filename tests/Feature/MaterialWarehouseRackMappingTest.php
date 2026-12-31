@@ -142,11 +142,27 @@ class MaterialWarehouseRackMappingTest extends TestCase
         });
     }
 
+    public function test_material_mapping_view_mode_blocks_livewire_writes(): void
+    {
+        $user = new \App\Models\User(['name' => 'Material Mapping Viewer']);
+        $user->sidebar_feature_modes = ['mwh.mapping' => 'view'];
+        $this->actingAs($user);
+
+        $actions = [
+            'storeMaterialToSlot' => [], 'toggleQcHoldPallet' => [1], 'assignPalletToPosition' => [1, 1],
+            'assignTemporaryPalletToSlot' => [1], 'deletePalletFromSlot' => [1], 'saveSettings' => [],
+            'resetSlot' => [], 'createNewRack' => [], 'deleteRack' => [1],
+        ];
+        foreach ($actions as $method => $arguments) {
+            Livewire::test(RackMapping::class)->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
     public function test_can_render_material_warehouse_rack_mapping()
     {
-        $role = \App\Models\Role::firstOrCreate(['name' => 'ADMIN']);
+        $role = \App\Models\Role::firstOrCreate(['name' => 'STORE']);
         $user = User::create([
-            'name' => 'Admin User',
+            'name' => 'Store User',
             'email' => 'admin@example.com',
             'password' => bcrypt('password'),
             'role_id' => $role->id,

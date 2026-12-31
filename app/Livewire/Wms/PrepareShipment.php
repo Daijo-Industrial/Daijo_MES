@@ -130,6 +130,8 @@ class PrepareShipment extends Component
 
     public function savePrepareDocument(WmsService $service): void
     {
+        $this->authorizePrepareWrite();
+
         $this->validate(['draft' => 'required|array|min:1', 'doReference' => 'nullable|string|max:100']);
         $document = DB::transaction(function () use ($service) {
             $pallets = WmsPalletForm::whereKey(array_keys($this->draft))->orderBy('pallet_id')->lockForUpdate()->get()->keyBy('pallet_id');
@@ -226,6 +228,8 @@ class PrepareShipment extends Component
 
     public function finishPrepare(string $palletId, WmsService $service): void
     {
+        $this->authorizePrepareWrite();
+
         DB::transaction(function () use ($palletId, $service) {
             $pallet = WmsPalletForm::lockForUpdate()->findOrFail($palletId);
             if ($pallet->prepare_mode) {
@@ -242,12 +246,25 @@ class PrepareShipment extends Component
 
     public function cancelPrepare(string $palletId, WmsService $service): void
     {
+        $this->authorizePrepareWrite();
+
         $this->cancelSelection($service, $palletId, null);
     }
 
     public function cancelPrepareDocument(int $documentId, WmsService $service): void
     {
+        $this->authorizePrepareWrite();
+
         $this->cancelSelection($service, null, $documentId);
+    }
+
+    private function authorizePrepareWrite(): void
+    {
+        $user = auth()->user();
+        abort_if($user && (
+            $user->blocksSidebarRoute('wms.prepare-shipment')
+            || $user->sidebarFeatureIsReadOnly('wms.prepare-shipment')
+        ), 403, 'Prepare Pengiriman hanya untuk melihat data.');
     }
 
     private function cancelSelection(WmsService $service, ?string $palletId, ?int $documentId): void

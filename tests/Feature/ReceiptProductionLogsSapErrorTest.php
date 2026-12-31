@@ -76,6 +76,29 @@ class ReceiptProductionLogsSapErrorTest extends TestCase
         });
     }
 
+    public function test_view_mode_blocks_sap_write_actions(): void
+    {
+        $user = new \App\Models\User(['name' => 'SAP Viewer']);
+        $user->sidebar_feature_modes = ['receipt-production-logs' => 'view'];
+        $this->actingAs($user);
+        $actions = [
+            'markAsIgnored' => [1],
+            'markAsPending' => [1],
+            'markAsSuccess' => [1],
+            'failAllWaitingReceipts' => [],
+            'ignoreAllFiltered' => [],
+            'ignoreSelected' => [],
+            'pushToSapManual' => [1],
+            'pushPendingBatchToSap' => [],
+            'pushSelectedToSap' => [],
+            'regenerateSummaryForDate' => [],
+            'pushDetailToSap' => [1, 1],
+        ];
+        foreach ($actions as $method => $arguments) {
+            Livewire::test(ReceiptProductionLogs::class)->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
     public function test_sap_error_parser_categorizes_inventory_negative_correctly(): void
     {
         $raw = 'SPK SPK-202610-001 failed: {"status":"error","message":"[-5002] Make sure that the consumed quantity of the component item would not cause the item\'s inventory to fall below zero in warehouse. Line: 2"}';

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\MaterialWarehouse;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListMaterial;
 use App\Models\MwhOutgoing;
 use App\Models\MwhPallet;
@@ -11,6 +12,8 @@ use Livewire\WithPagination;
 
 class MaterialOutgoingCreator extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     // Form Picking Fields
@@ -49,7 +52,7 @@ class MaterialOutgoingCreator extends Component
     public function mount(): void
     {
         $this->warehouses = \App\Models\MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
-        if (empty($this->warehouses)) {
+        if (empty($this->warehouses) && $this->canWriteSidebarFeature('mwh.outgoing.create')) {
             \App\Models\MwhWarehouse::firstOrCreate(['whse_code' => 'KBN'], ['whse_name' => 'Gudang Material KBN']);
             \App\Models\MwhWarehouse::firstOrCreate(['whse_code' => 'KRW'], ['whse_name' => 'Gudang Material Karawang']);
             $this->warehouses = \App\Models\MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
@@ -157,6 +160,11 @@ class MaterialOutgoingCreator extends Component
 
     public function processPicking(MaterialWarehouseService $mwhService): void
     {
+        $this->authorizeSidebarWrite('mwh.outgoing.create');
+        if ($this->request_id) {
+            $this->authorizeSidebarWrite('mwh.requests');
+        }
+
         $this->validate([
             'selected_pallet_id' => 'required|string|exists:mwh_pallets,pallet_id',
             'qty_taken' => 'required|numeric|min:0.01',

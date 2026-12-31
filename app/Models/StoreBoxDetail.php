@@ -11,6 +11,8 @@ class StoreBoxDetail extends Model
 {
     use HasFactory;
 
+    public const STATUS_REMOVED = 'removed';
+
     protected $table = 'store_box_details';
 
     protected $fillable = [
@@ -20,11 +22,16 @@ class StoreBoxDetail extends Model
         'remark',
     ];
 
+    public function scopeWithoutRemovedLabels(Builder $query): Builder
+    {
+        return $query->where('status', '!=', self::STATUS_REMOVED);
+    }
+
     public function scopeAfterPackagingCutoff(Builder $query): Builder
     {
         $cutoff = app(PackagingUsageService::class)->cutoffDate();
 
-        return $query->when($cutoff, fn ($labels) => $labels->where('created_at', '>=', $cutoff.' 00:00:00'));
+        return $query->withoutRemovedLabels()->when($cutoff, fn ($labels) => $labels->where('created_at', '>=', $cutoff.' 00:00:00'));
     }
 
     public function boxData()

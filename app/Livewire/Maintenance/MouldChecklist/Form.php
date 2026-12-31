@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Maintenance\MouldChecklist;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterMachine;
 use App\Models\MasterMould;
 use App\Models\MouldChecklist;
@@ -14,6 +15,8 @@ use Livewire\Component;
 
 class Form extends Component
 {
+    use ChecksSidebarWrites;
+
     #[Locked]
     public $checklistId = null;
 
@@ -425,6 +428,8 @@ class Form extends Component
 
     public function saveDraft()
     {
+        $this->authorizeSidebarWrite('mould-checklist.index');
+
         $this->validateWithStepRouting();
 
         $checklist = $this->persistChecklist('DRAFT');
@@ -436,6 +441,8 @@ class Form extends Component
 
     public function submitAndSign()
     {
+        $this->authorizeSidebarWrite('mould-checklist.index');
+
         if ($this->is_ongoing) {
             session()->flash('error', 'Pekerjaan yang masih berlangsung (Ongoing) hanya dapat disimpan sebagai Draft. Harap selesaikan pekerjaan dan tentukan waktu selesai sebelum submit & tanda tangan.');
 

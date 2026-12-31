@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\SecondProcessDefectAlias;
 use App\Models\SecondProcessDefectCatalog;
 use App\Models\SecondProcessNgHourlyDetail;
@@ -16,6 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SecondProcessDefectManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $search = '';
@@ -68,6 +71,8 @@ class SecondProcessDefectManager extends Component
 
     public function createCatalog(): void
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $this->validate([
@@ -103,6 +108,8 @@ class SecondProcessDefectManager extends Component
 
     public function toggleCatalogActive(int $catalogId): void
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $catalog = SecondProcessDefectCatalog::find($catalogId);
@@ -115,6 +122,8 @@ class SecondProcessDefectManager extends Component
 
     public function deleteCatalog(int $catalogId): void
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $catalog = SecondProcessDefectCatalog::find($catalogId);
@@ -158,6 +167,8 @@ class SecondProcessDefectManager extends Component
 
     public function addAlias(): void
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $this->validate([
@@ -198,6 +209,8 @@ class SecondProcessDefectManager extends Component
 
     public function removeAlias(int $aliasId): void
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $alias = SecondProcessDefectAlias::find($aliasId);
@@ -235,6 +248,8 @@ class SecondProcessDefectManager extends Component
 
     public function combineCatalogs(bool $keepModalOpen = false): bool
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $this->validate([
@@ -408,6 +423,8 @@ class SecondProcessDefectManager extends Component
 
     public function assignUnmappedToCatalog(string $rawName, int $catalogId): void
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $clean = strtoupper(trim($rawName));
@@ -443,6 +460,8 @@ class SecondProcessDefectManager extends Component
 
     public function promoteUnmappedToCatalog(string $rawName): void
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $clean = strtoupper(trim($rawName));
@@ -474,6 +493,8 @@ class SecondProcessDefectManager extends Component
 
     public function standardizeBacklog(): void
     {
+        $this->authorizeSidebarWrite('second-process.defect-manager');
+
         $this->authorizeAccess();
 
         $aliases = SecondProcessDefectAlias::with('catalog')->get();

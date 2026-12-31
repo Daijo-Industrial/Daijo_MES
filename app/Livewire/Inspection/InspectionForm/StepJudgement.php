@@ -2,12 +2,20 @@
 
 namespace App\Livewire\Inspection\InspectionForm;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Traits\ClearsNestedSession;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
 class StepJudgement extends Component
 {
+    use ChecksSidebarWrites;
+
+    public function boot(): void
+    {
+        $this->authorizeSidebarWrite('inspection-reports.index');
+    }
+
     use ClearsNestedSession;
 
     public $detail_inspection_report_document_number;

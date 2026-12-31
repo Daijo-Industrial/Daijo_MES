@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\OperationalCutoff;
 use App\Models\WmsPalletForm;
 use App\Models\WmsPosition;
@@ -15,6 +16,8 @@ use Livewire\WithPagination;
 
 class PalletFormIndex extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public $search = '';
@@ -76,6 +79,8 @@ class PalletFormIndex extends Component
 
     public function applyCutoff(WmsService $wmsService): void
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.index');
+
         $this->validate([
             'cutoffDate' => 'required|date',
         ], [
@@ -124,6 +129,8 @@ class PalletFormIndex extends Component
 
     public function resetCutoff(): void
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.index');
+
         OperationalCutoff::setDate(OperationalCutoff::WAREHOUSE_FINISHED_GOODS, null);
         $this->activeCutoffDate = null;
         $this->cutoffDate = '';
@@ -445,6 +452,8 @@ class PalletFormIndex extends Component
      */
     public function saveAssignSlot(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.index');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         $palletId = $this->scannedPallet?->pallet_id ?? $this->assignPalletId;
 
@@ -513,6 +522,8 @@ class PalletFormIndex extends Component
      */
     public function executeSplitSingleItem(string $partNo, ?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.index');
+
         if (! $this->scannedPallet) {
             session()->flash('error', 'Pallet tidak ditemukan.');
 
@@ -560,6 +571,8 @@ class PalletFormIndex extends Component
      */
     public function executeSplitAndAssign(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.index');
+
         if (! $this->scannedPallet) {
             session()->flash('error', 'Pallet tidak ditemukan.');
 
@@ -606,6 +619,8 @@ class PalletFormIndex extends Component
      */
     public function executeForceAssignMixed(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.index');
+
         if (! $this->scannedPallet) {
             session()->flash('error', 'Pallet tidak ditemukan.');
 
@@ -636,6 +651,8 @@ class PalletFormIndex extends Component
      */
     public function unassignScannedPallet(?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.index');
+
         $this->selectedPositionId = null;
         $this->assignPositionId = null;
         $this->saveAssignSlot($wmsService);
@@ -664,6 +681,8 @@ class PalletFormIndex extends Component
 
     public function deletePallet($palletId, ?WmsService $wmsService = null)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.index');
+
         $wmsService = $wmsService ?? app(WmsService::class);
         try {
             DB::beginTransaction();

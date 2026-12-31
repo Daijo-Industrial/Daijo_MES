@@ -52,6 +52,8 @@ class User extends Authenticatable
      * @var array<string, string>
      */
     protected $casts = [
+        'sidebar_feature_modes' => 'array',
+        'store_moulding_full_access' => 'boolean',
         'extra_sidebar_routes' => 'array',
         'blocked_sidebar_routes' => 'array',
         'email_verified_at' => 'datetime',
@@ -78,6 +80,11 @@ class User extends Authenticatable
     public function permissionGroup()
     {
         return $this->belongsTo(PermissionGroup::class);
+    }
+
+    public function sidebarFeatureIsReadOnly(string $feature): bool
+    {
+        return ! $this->isSuperuser() && ($this->sidebar_feature_modes[$feature] ?? null) === 'view';
     }
 
     public function blocksSidebarRoute(string $route): bool

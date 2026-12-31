@@ -228,6 +228,19 @@ class WmsPalletSortingTest extends TestCase
         });
     }
 
+    public function test_view_mode_blocks_direct_livewire_writes(): void
+    {
+        $user = new \App\Models\User(['name' => 'Warehouse Viewer']);
+        $user->sidebar_feature_modes = ['wms.pallet-form.sorting' => 'view'];
+        $this->actingAs($user);
+
+        foreach ([
+            'applySorting' => [],
+        ] as $method => $arguments) {
+            \Livewire\Livewire::test(\App\Livewire\Wms\PalletSorting::class)->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
     public function test_pallet_sorting_can_move_boxes_and_apply_changes(): void
     {
         Queue::fake();

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Maintenance\MouldChecklist;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Exports\MouldChecklistExport;
 use App\Models\MasterMould;
 use App\Models\MouldChecklist;
@@ -12,6 +13,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class Index extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public $search = '';
@@ -79,6 +82,8 @@ class Index extends Component
 
     public function deleteChecklist($id)
     {
+        $this->authorizeSidebarWrite('mould-checklist.index');
+
         $checklist = MouldChecklist::findOrFail($id);
 
         $user = auth()->user();

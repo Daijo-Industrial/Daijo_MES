@@ -186,6 +186,31 @@ class WmsPalletDeletionTest extends TestCase
         });
     }
 
+    public function test_view_mode_blocks_livewire_writes_on_pallet_and_mapping_pages(): void
+    {
+        $user = new \App\Models\User(['name' => 'Warehouse Viewer']);
+        $this->actingAs($user);
+        $cases = [
+            'wms.mapping' => [\App\Livewire\Wms\RackMapping::class, [
+                'createWarehouse' => [], 'saveWarehouse' => [], 'deleteWarehouse' => [1],
+                'saveRackChanges' => [], 'deleteAllRacks' => [1], 'resetSlot' => [],
+                'assignPalletToSelectedSlot' => ['PLT-1'],
+            ]],
+            'wms.pallet-form.index' => [\App\Livewire\Wms\PalletFormIndex::class, [
+                'saveAssignSlot' => [], 'executeSplitAndAssign' => [],
+                'applyCutoff' => [], 'resetCutoff' => [], 'deletePallet' => ['PLT-1'],
+            ]],
+            'wms.pallet-form.lookup' => [\App\Livewire\Wms\PalletFormLookup::class, ['deletePallet' => []]],
+        ];
+
+        foreach ($cases as $feature => [$component, $actions]) {
+            $user->sidebar_feature_modes = [$feature => 'view'];
+            foreach ($actions as $method => $arguments) {
+                Livewire::test($component)->call($method, ...$arguments)->assertForbidden();
+            }
+        }
+    }
+
     public function test_rack_mapping_can_delete_pallet_and_updates_slot_status()
     {
         // 1. Create a pallet assigned to position

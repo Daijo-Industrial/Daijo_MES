@@ -151,4 +151,23 @@ class StoreMouldingFlowTest extends TestCase
         $print = $this->get('/store-moulding/penerimaan/1/label')->assertOk()->getContent();
         $this->assertSame(80, substr_count($print, 'alt="QR Store Moulding"'));
     }
+
+    public function test_view_mode_blocks_mutations_and_full_mode_reaches_receipt_validation(): void
+    {
+        $user = new User(['name' => 'Read Only']);
+        $user->extra_sidebar_routes = ['store-moulding.index'];
+        $this->actingAs($user);
+
+        $this->get('/store-moulding')->assertOk();
+        $this->postJson('/store-moulding/penerimaan')->assertForbidden();
+        $this->postJson('/store-moulding/penerimaan/1/grpo')->assertForbidden();
+        $this->postJson('/store-moulding/bon-keluar')->assertForbidden();
+        $this->postJson('/store-moulding/retur/1')->assertForbidden();
+        $this->deleteJson('/store-moulding/penerimaan/1')->assertForbidden();
+
+        $user->store_moulding_full_access = true;
+        $this->postJson('/store-moulding/penerimaan')->assertUnprocessable()
+            ->assertJsonValidationErrors('delivery_note');
+        $this->deleteJson('/store-moulding/penerimaan/1')->assertForbidden();
+    }
 }

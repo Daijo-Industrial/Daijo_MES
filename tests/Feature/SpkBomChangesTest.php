@@ -177,6 +177,34 @@ class SpkBomChangesTest extends TestCase
         });
     }
 
+    public function test_bom_view_modes_reject_direct_livewire_mutations(): void
+    {
+        $user = new User(['name' => 'BOM Viewer']);
+        $this->actingAs($user);
+        $user->sidebar_feature_modes = ['master-bom.index' => 'view'];
+        foreach ([
+            'processUpload' => [],
+            'verifyBom' => ['FG-1'],
+            'unverifyBom' => ['FG-1'],
+            'updateMaterialType' => ['MAT-1', 'WIP'],
+            'deleteAllBoms' => [],
+            'syncToProductionTables' => [],
+        ] as $method => $arguments) {
+            Livewire::test(\App\Livewire\MasterBomView::class)->call($method, ...$arguments)->assertForbidden();
+        }
+
+        $user->sidebar_feature_modes = ['spk.bom-changes.index' => 'view'];
+        foreach ([
+            'submitBatchChanges' => [],
+            'submitEditQty' => [],
+            'submitAddMaterial' => [],
+            'submitDeleteMaterial' => [],
+            'submitReplaceMaterial' => [],
+        ] as $method => $arguments) {
+            Livewire::test(\App\Livewire\SpkBomChangesView::class)->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
     public function test_spk_bom_service_extracts_leaf_materials_and_excludes_wip(): void
     {
         // 1. Setup FG Header
@@ -927,7 +955,7 @@ class SpkBomChangesTest extends TestCase
         $test->assertDontSee('Aksi (Draft / SAP)');
     }
 
-    public function test_menu_is_accessible_for_pe_and_ppic_roles(): void
+    public function test_menu_is_accessible_for_pe_and_ppic_permission_groups(): void
     {
         $peRole = Role::firstOrCreate(['name' => 'PE']);
         $ppicRole = Role::firstOrCreate(['name' => 'PPIC']);
@@ -945,6 +973,12 @@ class SpkBomChangesTest extends TestCase
             'password' => bcrypt('secret'),
             'role_id' => $ppicRole->id,
         ]);
+
+        foreach ([[$peUser, 'view-pe-links'], [$ppicUser, 'view-ppic-links']] as [$user, $ability]) {
+            $group = new \App\Models\PermissionGroup(['is_active' => true]);
+            $group->setRelation('permissions', collect([new \App\Models\Permission(['name' => $ability])]));
+            $user->setRelation('permissionGroup', $group);
+        }
 
         // Verifikasi Gate authorization
         $this->assertTrue($peUser->can('view-pe-links'));

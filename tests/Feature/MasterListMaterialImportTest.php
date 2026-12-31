@@ -23,6 +23,19 @@ class MasterListMaterialImportTest extends TestCase
         (require database_path('migrations/2026_12_22_000008_add_item_group_to_master_list_materials_table.php'))->up();
     }
 
+    public function test_view_mode_rejects_direct_material_write_actions(): void
+    {
+        $user = new User(['name' => 'Material Viewer']);
+        $user->sidebar_feature_modes = ['mwh.master-list.index' => 'view'];
+        $this->actingAs($user);
+
+        foreach (['startImport' => [], 'saveItem' => [], 'deleteItem' => [1], 'setSelectedVisibility' => [true]] as $method => $arguments) {
+            Livewire::test(MasterListMaterialIndex::class)->call($method, ...$arguments)->assertForbidden();
+        }
+
+        $this->assertDatabaseCount('master_list_materials', 0);
+    }
+
     private function createTestSchema(): void
     {
         Schema::dropIfExists('master_list_materials');

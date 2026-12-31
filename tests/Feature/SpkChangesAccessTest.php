@@ -90,6 +90,27 @@ class SpkChangesAccessTest extends TestCase
         });
     }
 
+    public function test_sidebar_mode_blocks_spk_sync_without_replacing_the_existing_gate(): void
+    {
+        $user = new User(['name' => 'SPK Viewer']);
+        $user->sidebar_feature_modes = ['spk.changes.index' => 'view'];
+        $this->actingAs($user);
+        \Illuminate\Support\Facades\Gate::define('view-production-links', fn () => true);
+
+        $service = \Mockery::mock(\App\Services\SpkMasterService::class);
+        $service->shouldReceive('SyncData')->once()->andReturn(['success' => true]);
+        $this->app->instance(\App\Services\SpkMasterService::class, $service);
+
+        $this->postJson(route('spk.changes.sync'))->assertForbidden();
+
+        $user->sidebar_feature_modes = ['spk.changes.index' => 'full'];
+        \Illuminate\Support\Facades\Gate::define('view-production-links', fn () => false);
+        $this->postJson(route('spk.changes.sync'))->assertForbidden();
+
+        \Illuminate\Support\Facades\Gate::define('view-production-links', fn () => true);
+        $this->postJson(route('spk.changes.sync'))->assertRedirect(route('spk.changes.index'));
+    }
+
     public function test_guest_is_redirected_to_login(): void
     {
         $response = $this->get('/spk-changes');
@@ -110,7 +131,7 @@ class SpkChangesAccessTest extends TestCase
         $response->assertForbidden();
     }
 
-    public function test_production_role_can_access_spk_changes(): void
+    public function test_production_permission_group_can_access_spk_changes(): void
     {
         $role = Role::firstOrCreate(['name' => 'PRODUCTION']);
         $user = User::create([
@@ -119,6 +140,10 @@ class SpkChangesAccessTest extends TestCase
             'password' => bcrypt('password'),
             'role_id' => $role->id,
         ]);
+
+        $group = new \App\Models\PermissionGroup(['is_active' => true]);
+        $group->setRelation('permissions', collect([new \App\Models\Permission(['name' => 'view-production-links'])]));
+        $user->setRelation('permissionGroup', $group);
 
         $response = $this->actingAs($user)->get('/spk-changes');
         $response->assertOk();

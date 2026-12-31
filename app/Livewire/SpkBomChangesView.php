@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterBom;
 use App\Models\MasterBomFgHeader;
 use App\Models\MasterListItem;
@@ -15,6 +16,8 @@ use Livewire\WithPagination;
 
 class SpkBomChangesView extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     // Filter & Pencarian
@@ -287,6 +290,8 @@ class SpkBomChangesView extends Component
 
     public function submitBatchChanges()
     {
+        $this->authorizeSidebarWrite('spk.bom-changes.index');
+
         if (empty($this->editingSpk)) {
             $this->flashError = 'Tidak ada SPK yang sedang dalam mode edit.';
 
@@ -543,6 +548,8 @@ class SpkBomChangesView extends Component
 
     public function submitEditQty(): void
     {
+        $this->authorizeSidebarWrite('spk.bom-changes.index');
+
         if (! $this->isSpkPlanned($this->editSpkNumber)) {
             $this->flashError = "SPK {$this->editSpkNumber} sudah berstatus Released atau bukan Planned dan tidak boleh diubah.";
             $this->showEditModal = false;
@@ -723,6 +730,8 @@ class SpkBomChangesView extends Component
 
     public function submitAddMaterial(): void
     {
+        $this->authorizeSidebarWrite('spk.bom-changes.index');
+
         if (! $this->isSpkPlanned($this->addSpkNumber)) {
             $this->flashError = "SPK {$this->addSpkNumber} sudah berstatus Released atau bukan Planned dan tidak boleh diubah.";
             $this->showAddModal = false;
@@ -796,6 +805,8 @@ class SpkBomChangesView extends Component
 
     public function submitDeleteMaterial(): void
     {
+        $this->authorizeSidebarWrite('spk.bom-changes.index');
+
         $this->validate([
             'deleteSpkNumber' => 'required',
             'deleteItemCode' => 'required',
@@ -944,6 +955,8 @@ class SpkBomChangesView extends Component
 
     public function submitReplaceMaterial(): void
     {
+        $this->authorizeSidebarWrite('spk.bom-changes.index');
+
         if (! $this->isSpkPlanned($this->replaceSpkNumber)) {
             $this->flashError = "SPK {$this->replaceSpkNumber} sudah berstatus Released atau bukan Planned dan tidak boleh diubah.";
             $this->showReplaceModal = false;

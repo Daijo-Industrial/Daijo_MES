@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\WmsPalletForm;
 use App\Models\WmsPalletFormDetail;
 use App\Models\WmsPosition;
@@ -12,6 +13,8 @@ use Livewire\Component;
 
 class PalletSorting extends Component
 {
+    use ChecksSidebarWrites;
+
     // Search fields
     public string $palletSearchInput = '';
 
@@ -320,6 +323,8 @@ class PalletSorting extends Component
      */
     public function applySorting(WmsService $wmsService)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.sorting');
+
         if (empty($this->workspacePallets)) {
             session()->flash('error', 'Workspace kosong. Silakan muat pallet terlebih dahulu.');
 

@@ -228,6 +228,21 @@ class WmsPickingGuideTest extends TestCase
         });
     }
 
+    public function test_view_mode_blocks_direct_livewire_writes(): void
+    {
+        $user = new \App\Models\User(['name' => 'Warehouse Viewer']);
+        $user->sidebar_feature_modes = ['wms.pallet-form.picking-guide' => 'view'];
+        $this->actingAs($user);
+
+        foreach ([
+            'createPickingSheet' => [],
+            'toggleDetailPicked' => [1, true],
+            'cancelPickingSheet' => [1],
+        ] as $method => $arguments) {
+            \Livewire\Livewire::test(\App\Livewire\Wms\PickingGuide::class)->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
     public function test_picking_service_fifo_logic_and_load_from_doc(): void
     {
         $this->actingAs($this->adminUser);

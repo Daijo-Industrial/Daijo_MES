@@ -87,6 +87,8 @@ class MasterListMaterialIndex extends Component
 
     public function startImport(): void
     {
+        $this->authorizeMaterialWrite();
+
         $this->uploadError = null;
 
         $this->validate([
@@ -179,6 +181,8 @@ class MasterListMaterialIndex extends Component
 
     public function saveItem(): void
     {
+        $this->authorizeMaterialWrite();
+
         $this->validate([
             'item_code' => 'required|string|max:100|unique:master_list_materials,item_code,' . ($this->editingId ?? 'NULL') . ',id,deleted_at,NULL',
             'item_description' => 'nullable|string',
@@ -205,11 +209,20 @@ class MasterListMaterialIndex extends Component
 
     public function deleteItem(int $id): void
     {
+        $this->authorizeMaterialWrite();
+
         $item = MasterListMaterial::find($id);
         if ($item) {
             $item->delete();
             session()->flash('success', 'Material ' . $item->item_code . ' berhasil dihapus.');
         }
+    }
+
+    private function authorizeMaterialWrite(): void
+    {
+        $user = auth()->user();
+        abort_if($user && ($user->blocksSidebarRoute('mwh.master-list.index')
+            || $user->sidebarFeatureIsReadOnly('mwh.master-list.index')), 403, 'Master List Material hanya untuk melihat data.');
     }
 
     private function materialsWithStock(): Builder
@@ -265,6 +278,8 @@ class MasterListMaterialIndex extends Component
 
     public function setSelectedVisibility(bool $hidden): void
     {
+        $this->authorizeMaterialWrite();
+
         $this->validate([
             'selectedMaterialIds' => 'required|array|min:1',
             'selectedMaterialIds.*' => 'required|integer|min:1|distinct',

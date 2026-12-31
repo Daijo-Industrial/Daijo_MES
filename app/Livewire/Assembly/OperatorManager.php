@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Assembly;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\AssemblyLineOperator;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -9,6 +10,8 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class OperatorManager extends Component
 {
+    use ChecksSidebarWrites;
+
     public string $search = '';
 
     public bool $showForm = false;
@@ -46,6 +49,8 @@ class OperatorManager extends Component
 
     public function save(): void
     {
+        $this->authorizeSidebarWrite('assembly.operators.index');
+
         $validated = $this->validate([
             'nickname' => ['required', 'string', 'max:60'],
             'fullName' => ['required', 'string', 'max:120'],
@@ -77,6 +82,8 @@ class OperatorManager extends Component
 
     public function toggleActive(int $id): void
     {
+        $this->authorizeSidebarWrite('assembly.operators.index');
+
         $op = AssemblyLineOperator::findOrFail($id);
         $op->update(['is_active' => ! $op->is_active]);
     }

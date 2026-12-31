@@ -169,6 +169,386 @@ class MaterialWarehouseTransactionTest extends TestCase
         }
     }
 
+    public function test_sidebar_form_saves_and_revokes_a_mode_with_a_dotted_route_name(): void
+    {
+        Schema::table('users', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->softDeletes();
+        });
+        foreach ([
+            '2026_12_22_000010_add_blocked_sidebar_routes_to_users_table.php',
+            '2026_12_22_000011_add_extra_sidebar_routes_to_users_table.php',
+            '2026_12_22_000012_add_store_moulding_full_access_to_users_table.php',
+            '2026_12_22_000013_add_sidebar_feature_modes_to_users_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+        $target = User::create(['name' => 'Warehouse Viewer', 'email' => 'viewer@example.test']);
+        $admin = new User(['name' => 'Admin', 'is_superuser' => true]);
+        $this->actingAs($admin);
+
+        $url = route('admin.user-sidebar.update', $target);
+        $this->put($url, [
+            'extra' => ['wms.mapping'],
+            'feature_modes' => ['wms.mapping' => 'view'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertTrue($target->fresh()->sidebarFeatureIsReadOnly('wms.mapping'));
+
+        $this->put($url, [
+            'extra' => ['wms.mapping'],
+            'feature_modes' => ['wms.mapping' => 'full'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('full', $target->fresh()->sidebar_feature_modes['wms.mapping']);
+
+        $this->put($url, [])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([], $target->fresh()->sidebar_feature_modes);
+    }
+
+    public function test_view_mode_rejects_direct_material_transaction_actions(): void
+    {
+        foreach ([
+            '2026_10_13_000001_create_mwh_daily_audits_table.php',
+            '2026_11_06_000002_create_production_material_requests_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+
+        $user = new User(['name' => 'Material Viewer']);
+        $this->actingAs($user);
+        $cases = [
+            'mwh.incoming.create' => [MaterialIncomingCreator::class, ['saveIncoming' => []]],
+            'mwh.outgoing.create' => [MaterialOutgoingCreator::class, ['processPicking' => []]],
+            'mwh.outgoing.history' => [\App\Livewire\MaterialWarehouse\MaterialOutgoingHistory::class, ['deleteOutgoing' => []]],
+            'mwh.pallets.index' => [MaterialPalletIndex::class, [
+                'saveQcHold' => [], 'toggleQcHoldDirect' => [1], 'saveRelocation' => [], 'deletePallet' => [1],
+            ]],
+            'mwh.requests' => [\App\Livewire\MaterialWarehouse\MaterialRequestManager::class, ['confirmReject' => []]],
+            'mwh.daily-audit' => [\App\Livewire\MaterialWarehouse\MaterialDailyAudit::class, ['saveAudit' => []]],
+        ];
+
+        foreach ($cases as $feature => [$component, $actions]) {
+            $user->sidebar_feature_modes = [$feature => 'view'];
+            foreach ($actions as $method => $arguments) {
+                Livewire::test($component)->call($method, ...$arguments)->assertForbidden();
+            }
+        }
+        $this->assertDatabaseCount('mwh_warehouses', 0);
+
+        $user->sidebar_feature_modes = ['mwh.requests' => 'view'];
+        Livewire::test(MaterialOutgoingCreator::class)
+            ->set('request_id', 1)->call('processPicking')->assertForbidden();
+    }
+
+    public function test_view_mode_blocks_writes_through_livewire(): void
+    {
+        foreach ([
+            '2026_10_29_000001_create_master_machines_table.php',
+            '2026_11_06_000001_create_production_material_station_tables.php',
+            '2026_11_06_000002_create_production_material_requests_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+
+        $user = new \App\Models\User(['name' => 'Station Viewer']);
+        $user->sidebar_feature_modes = ['production.material-station' => 'view'];
+        $this->actingAs($user);
+        $actions = [
+            'quickScanReceive' => [],
+            'confirmVerification' => [],
+            'revertReceipt' => [1],
+            'saveMaterialUsage' => [],
+            'deleteUsage' => [1],
+            'saveMaterialRequest' => [],
+            'cancelRequest' => [1],
+        ];
+        foreach ($actions as $method => $arguments) {
+            Livewire::test(\App\Livewire\Production\ProductionMaterialStation::class)->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
+    public function test_master_machine_view_mode_rejects_livewire_writes(): void
+    {
+        (require database_path('migrations/2026_10_29_000001_create_master_machines_table.php'))->up();
+        $user = new User(['name' => 'Master Machine Viewer']);
+        $user->sidebar_feature_modes = ['master-machine.index' => 'view'];
+        $this->actingAs($user);
+
+        foreach ([
+            'syncFromOperatorUsers' => [], 'toggleActive' => [1], 'setAllActive' => [true],
+            'saveMachine' => [], 'deleteMachine' => [1],
+        ] as $method => $arguments) {
+            Livewire::test(\App\Livewire\MasterMachineManager::class)->call($method, ...$arguments)->assertForbidden();
+        }
+        $this->assertDatabaseCount('master_machines', 0);
+    }
+
+    public function test_delivery_schedule_view_mode_rejects_livewire_writes(): void
+    {
+        (require database_path('migrations/2026_01_22_061650_create_master_delivery_schedule_table.php'))->up();
+        $user = new User(['name' => 'Delivery Schedule Viewer']);
+        $user->sidebar_feature_modes = [
+            'delivery-schedule.form' => 'view',
+            'delivery-schedule.calendar' => 'view',
+        ];
+        $this->actingAs($user);
+
+        Livewire::test(\App\Livewire\DeliveryScheduleForm::class)->call('processImport')->assertForbidden();
+        Livewire::test(\App\Livewire\DeliveryScheduleForm::class)->call('submit')->assertForbidden();
+        Livewire::test(\App\Livewire\DeliveryScheduleCalendar::class)->call('saveSchedule')->assertForbidden();
+        Livewire::test(\App\Livewire\DeliveryScheduleCalendar::class)->call('deleteSchedule', 1)->assertForbidden();
+        $this->assertDatabaseCount('master_delivery_schedule', 0);
+    }
+
+    public function test_ppic_list_up_view_mode_rejects_livewire_writes(): void
+    {
+        Schema::table('users', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->softDeletes();
+        });
+        (require database_path('migrations/2026_10_02_000002_create_ppic_list_ups_table.php'))->up();
+        $user = new User(['name' => 'PPIC Viewer']);
+        $user->sidebar_feature_modes = ['ppic.listup.index' => 'view'];
+        $this->actingAs($user);
+
+        foreach (['reopenDraft', 'saveDraft', 'generateToDailyItemCodes'] as $action) {
+            Livewire::test(\App\Livewire\Ppic\PpicListUpMachine::class)->call($action)->assertForbidden();
+        }
+        $this->assertDatabaseCount('ppic_list_ups', 0);
+    }
+
+    public function test_assembly_view_mode_blocks_operator_and_plan_writes(): void
+    {
+        foreach ([
+            '2026_12_11_000001_create_assembly_daily_report_tables.php',
+            '2026_12_14_000001_create_assembly_production_plans_tables.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+        $user = new User(['name' => 'Assembly Viewer']);
+        $user->sidebar_feature_modes = [
+            'assembly.operators.index' => 'view',
+            'assembly.plans.index' => 'view',
+        ];
+        $this->actingAs($user);
+
+        Livewire::test(\App\Livewire\Assembly\OperatorManager::class)->call('save')->assertForbidden();
+        Livewire::test(\App\Livewire\Assembly\OperatorManager::class)->call('toggleActive', 1)->assertForbidden();
+        foreach ([
+            'addItem' => [], 'removeItem' => [1], 'moveItem' => [1, 'up'],
+            'clonePreviousDay' => [], 'releaseToLines' => [], 'unlockPlan' => [],
+        ] as $method => $arguments) {
+            Livewire::test(\App\Livewire\Assembly\ProductionPlanManager::class)->call($method, ...$arguments)->assertForbidden();
+        }
+        $this->assertDatabaseCount('assembly_production_plans', 0);
+        $this->assertDatabaseCount('assembly_line_operators', 0);
+    }
+
+    public function test_master_item_view_mode_rejects_livewire_file_changes(): void
+    {
+        (require database_path('migrations/2024_12_03_072914_create_master_list_items_table.php'))->up();
+        $user = new User(['name' => 'Master Item Viewer']);
+        $user->sidebar_feature_modes = ['master-item.index' => 'view'];
+        $this->actingAs($user);
+
+        Livewire::test(\App\Livewire\ItemSearch::class)->call('setFileActive', 1, false)->assertForbidden();
+        Livewire::test(\App\Livewire\ItemSearch::class)->call('deleteFile', 1)->assertForbidden();
+    }
+
+    public function test_operator_machine_report_view_mode_blocks_livewire_lot_changes(): void
+    {
+        Schema::table('users', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->softDeletes();
+        });
+        (require database_path('migrations/2025_10_29_033157_create_production_ng_types_table.php'))->up();
+        $role = new \App\Models\Role(['name' => 'OPERATOR']);
+        $user = new User(['name' => 'Operator Viewer']);
+        $user->setRelation('role', $role);
+        $user->sidebar_feature_modes = ['operator.daily-report' => 'view'];
+        $this->actingAs($user);
+
+        foreach (['saveMaterialLot' => [], 'addAccessoryLot' => [], 'deleteAccessoryLot' => [1]] as $method => $arguments) {
+            Livewire::test(\App\Livewire\Report\MachineDailyReport::class)
+                ->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
+    public function test_customer_and_business_partner_view_modes_block_livewire_changes(): void
+    {
+        foreach ([
+            '2026_09_10_000001_create_branches_table.php',
+            '2026_01_22_061734_create_master_customer_delivery_table.php',
+            '2026_10_07_000001_create_master_business_partners_table.php',
+            '2026_10_09_055751_add_industry_to_master_business_partners_table.php',
+            '2026_11_03_000001_add_branch_id_to_master_business_partners_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+        $user = new User(['name' => 'Customer Data Viewer']);
+        $user->sidebar_feature_modes = [
+            'admin.business-partner-manager' => 'view',
+            'admin.customer-delivery-manager' => 'view',
+        ];
+        $this->actingAs($user);
+
+        foreach (['updateIndustry' => [1, 'GENERAL'], 'updateBranch' => [1, null], 'uploadFile' => []] as $method => $arguments) {
+            Livewire::test(\App\Livewire\Admin\BusinessPartnerManager::class)
+                ->call($method, ...$arguments)->assertForbidden();
+        }
+        foreach (['saveEdit' => [], 'createCustomer' => [], 'deleteCustomer' => [1]] as $method => $arguments) {
+            Livewire::test(\App\Livewire\Admin\CustomerDeliveryManager::class)
+                ->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
+    public function test_branch_view_mode_rejects_writes_and_full_keeps_the_branch_gate(): void
+    {
+        (require database_path('migrations/2026_09_10_000001_create_branches_table.php'))->up();
+        Schema::table('users', function (\Illuminate\Database\Schema\Blueprint $table) {
+            $table->softDeletes();
+            $table->unsignedBigInteger('branch_id')->nullable();
+        });
+        $user = new User(['name' => 'Branch Viewer']);
+        $this->actingAs($user);
+        \Illuminate\Support\Facades\Gate::define('manage-branches-departments', fn () => true);
+
+        $user->sidebar_feature_modes = ['admin.branches' => 'view'];
+        Livewire::test(\App\Livewire\Admin\BranchManager::class)->call('saveBranch')->assertForbidden();
+        Livewire::test(\App\Livewire\Admin\BranchManager::class)->call('toggleBranchActive', 1)->assertForbidden();
+
+        $user->sidebar_feature_modes = ['admin.branches' => 'full'];
+        Livewire::test(\App\Livewire\Admin\BranchManager::class)->call('saveBranch')->assertHasErrors('branchCode');
+        \Illuminate\Support\Facades\Gate::define('manage-branches-departments', fn () => false);
+        Livewire::test(\App\Livewire\Admin\BranchManager::class)->assertForbidden();
+        $this->assertDatabaseCount('branches', 0);
+    }
+
+    public function test_master_list_manager_view_mode_blocks_manual_and_import_writes(): void
+    {
+        foreach ([
+            '2024_12_03_072914_create_master_list_items_table.php',
+            '2024_12_03_073027_create_daily_item_codes_table.php',
+            '2026_07_06_085000_create_master_item_logs_table.php',
+            '2026_10_07_000001_create_master_business_partners_table.php',
+            '2026_01_22_061734_create_master_customer_delivery_table.php',
+        ] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+        Schema::table('daily_item_codes', function ($table) {
+            $table->date('schedule_date')->nullable();
+            $table->softDeletes();
+        });
+        Schema::table('master_list_items', function ($table) {
+            $table->string('item_name')->nullable();
+            $table->string('customer_code')->nullable();
+        });
+
+        $user = new User(['name' => 'Master List Viewer']);
+        $user->sidebar_feature_modes = ['admin.master-list-manager' => 'view'];
+        $this->actingAs($user);
+        foreach (['createManualItem', 'saveEdit', 'startImport', 'importChunk', 'cancelImport'] as $method) {
+            Livewire::test(\App\Livewire\Admin\MasterListManager::class)->call($method)->assertForbidden();
+        }
+        $this->assertDatabaseCount('master_list_items', 0);
+    }
+
+    public function test_activity_log_view_mode_cannot_deactivate_users(): void
+    {
+        (require database_path('migrations/2026_09_10_000001_create_branches_table.php'))->up();
+        require_once database_path('migrations/2026_10_16_025848_create_activity_log_table.php');
+        (new \CreateActivityLogTable)->up();
+        Schema::table('users', function ($table) {
+            $table->softDeletes();
+            $table->string('username')->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->boolean('is_superuser')->default(false);
+            $table->timestamp('last_activity_at')->nullable();
+        });
+        $user = new User(['name' => 'Audit Viewer']);
+        $this->actingAs($user);
+        \Illuminate\Support\Facades\Gate::define('manage-users-roles', fn () => true);
+        $user->sidebar_feature_modes = ['admin.activity-logs' => 'view'];
+        foreach (['deactivateUser', 'bulkDeactivate'] as $method) {
+            Livewire::test(\App\Livewire\Admin\UserActivityDashboard::class)->call($method)->assertForbidden();
+        }
+
+        $user->sidebar_feature_modes = ['admin.activity-logs' => 'full'];
+        \Illuminate\Support\Facades\Gate::define('manage-users-roles', fn () => false);
+        Livewire::test(\App\Livewire\Admin\UserActivityDashboard::class)->assertForbidden();
+    }
+
+    public function test_access_management_view_mode_blocks_writes_and_keeps_existing_gate(): void
+    {
+        (require database_path('migrations/2026_09_10_000001_create_branches_table.php'))->up();
+        Schema::table('users', function ($table) {
+            $table->softDeletes();
+            $table->unsignedBigInteger('permission_group_id')->nullable();
+        });
+        Schema::create('master_zone', function ($table) {
+            $table->id();
+            $table->string('zone_name');
+        });
+        Schema::create('permission_groups', function ($table) {
+            $table->id();
+            $table->string('name');
+            $table->boolean('is_active')->default(true);
+        });
+        Schema::create('permissions', function ($table) {
+            $table->id();
+            $table->string('name');
+            $table->string('label');
+            $table->string('group');
+        });
+        Schema::create('permission_group_permissions', function ($table) {
+            $table->unsignedBigInteger('permission_group_id');
+            $table->unsignedBigInteger('permission_id');
+        });
+
+        $user = new User(['name' => 'Access Viewer']);
+        $user->sidebar_feature_modes = ['admin.access-management' => 'view'];
+        $this->actingAs($user);
+        \Illuminate\Support\Facades\Gate::define('manage-users-roles', fn () => true);
+        $cases = [
+            \App\Livewire\Admin\UserRoleManager::class => [
+                'createUser' => [],
+                'toggleActivation' => [1],
+                'toggleAutoLogin' => [1],
+                'changeRole' => [1, 1],
+                'changeBranch' => [1, 1],
+                'changePermissionGroup' => [1, 1],
+                'deprecateUser' => [1],
+                'restoreUser' => [1],
+                'forceChangePassword' => [],
+            ],
+            \App\Livewire\Admin\RoleManager::class => [
+                'createRole' => [],
+                'updateRole' => [],
+                'deleteRole' => [1],
+            ],
+            \App\Livewire\Admin\PermissionManager::class => [
+                'updatePermission' => [],
+            ],
+            \App\Livewire\Admin\PermissionGroupManager::class => [
+                'createGroup' => [],
+                'updateGroup' => [],
+                'toggleActive' => [1],
+                'deleteGroup' => [1],
+                'savePermissions' => [],
+            ],
+        ];
+
+        foreach ($cases as $component => $methods) {
+            foreach ($methods as $method => $arguments) {
+                Livewire::test($component)->call($method, ...$arguments)->assertForbidden();
+            }
+        }
+        $this->putJson(route('admin.user-sidebar.update', ['user' => 1]))->assertForbidden();
+
+        $user->sidebar_feature_modes = ['admin.access-management' => 'full'];
+        $editor = Livewire::test(\App\Livewire\Admin\RoleManager::class);
+        $editor->call('createRole')->assertHasErrors('name');
+        \Illuminate\Support\Facades\Gate::define('manage-users-roles', fn () => false);
+        $editor->set('name', 'DENIED')->call('createRole')->assertForbidden();
+        $this->assertDatabaseCount('roles', 0);
+    }
+
     public function test_master_list_export_includes_all_filtered_rows_regardless_of_page(): void
     {
         config(['excel.temporary_files.local_path' => sys_get_temp_dir()]);

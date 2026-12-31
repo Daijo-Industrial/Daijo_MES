@@ -2,12 +2,15 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\Branch;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 class BranchManager extends Component
 {
+    use ChecksSidebarWrites;
+
     // Branch Form properties
     public $branchId = null;
 
@@ -59,6 +62,7 @@ class BranchManager extends Component
     public function saveBranch()
     {
         $this->authorizeAccess();
+        $this->authorizeSidebarWrite('admin.branches');
 
         $rules = [
             'branchCode' => 'required|string|max:50|unique:branches,code,' . ($this->branchId ?: 'NULL') . ',id',
@@ -93,6 +97,7 @@ class BranchManager extends Component
     public function toggleBranchActive($branchId)
     {
         $this->authorizeAccess();
+        $this->authorizeSidebarWrite('admin.branches');
 
         $branch = Branch::findOrFail($branchId);
         $branch->is_active = ! $branch->is_active;

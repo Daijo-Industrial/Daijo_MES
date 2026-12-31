@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\Permission;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -9,6 +10,8 @@ use Livewire\WithPagination;
 
 class PermissionManager extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $search = '';
@@ -72,6 +75,7 @@ class PermissionManager extends Component
         if (Gate::denies('manage-users-roles')) {
             abort(403, 'Unauthorized Action.');
         }
+        $this->authorizeSidebarWrite('admin.access-management');
 
         $this->validate([
             'editingLabel' => 'required|string|max:255',

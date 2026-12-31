@@ -37,6 +37,48 @@ class WmsPalletMixedSplitAndMonitorTest extends TestCase
         (require database_path('migrations/2026_12_22_000006_create_wms_prepare_documents_table.php'))->up();
     }
 
+    public function test_view_mode_blocks_sap_write_actions(): void
+    {
+        $user = new \App\Models\User(['name' => 'SAP Viewer']);
+        $user->sidebar_feature_modes = ['wms.sap-sync-monitor-delivery' => 'view'];
+        $this->actingAs($user);
+        $actions = [
+            'testEndpoint' => [],
+            'retrySync' => ['PLT-1'],
+            'retrySpk' => ['PLT-1', 'SPK-1'],
+            'markAsSynced' => ['PLT-1'],
+            'markDetailAsSynced' => [1],
+            'ignorePallet' => ['PLT-1'],
+            'ignoreDetail' => [1],
+            'retryAllFailed' => [],
+        ];
+        foreach ($actions as $method => $arguments) {
+            Livewire::test(SapSyncMonitor::class)->call($method, ...$arguments)->assertForbidden();
+        }
+    }
+
+    public function test_prepare_view_mode_rejects_direct_livewire_write_actions(): void
+    {
+        $user = new \App\Models\User(['name' => 'Prepare Viewer']);
+        $user->extra_sidebar_routes = ['wms.prepare-shipment'];
+        $user->sidebar_feature_modes = ['wms.prepare-shipment' => 'view'];
+        $this->actingAs($user);
+
+        $actions = [
+            'savePrepareDocument' => [],
+            'finishPrepare' => ['PLT-1'],
+            'cancelPrepare' => ['PLT-1'],
+            'cancelPrepareDocument' => [1],
+        ];
+        foreach ($actions as $action => $arguments) {
+            Livewire::test(PrepareShipment::class)->call($action, ...$arguments)->assertForbidden();
+        }
+
+        $user->sidebar_feature_modes = ['wms.prepare-shipment' => 'full'];
+        Livewire::test(PrepareShipment::class)->call('savePrepareDocument')->assertHasErrors('draft');
+        $this->assertDatabaseCount('wms_prepare_documents', 0);
+    }
+
     public function test_finished_goods_cutoff_persists_after_cache_clear(): void
     {
         $component = Livewire::test(PalletFormIndex::class)

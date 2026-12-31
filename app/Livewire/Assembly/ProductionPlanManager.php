@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Assembly;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\AssemblyLineOperator;
 use App\Models\AssemblyProductionPlan;
 use App\Models\AssemblyProductionPlanItem;
@@ -14,6 +15,8 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class ProductionPlanManager extends Component
 {
+    use ChecksSidebarWrites;
+
     public string $planDate = '';
 
     public string $viewMode = 'floor'; // floor, az
@@ -91,8 +94,10 @@ class ProductionPlanManager extends Component
         $this->planDate = $parsed->toDateString();
         $this->calendarYear = (int) $parsed->year;
         $this->calendarMonth = (int) $parsed->month;
-        $this->plan = app(AssemblyProductionPlanService::class)
-            ->getOrCreatePlanForDate($this->planDate, auth()->id());
+        $this->plan = $this->canWriteSidebarFeature('assembly.plans.index')
+            ? app(AssemblyProductionPlanService::class)->getOrCreatePlanForDate($this->planDate, auth()->id())
+            : (AssemblyProductionPlan::whereDate('plan_date', $this->planDate)->first()
+                ?? new AssemblyProductionPlan(['plan_date' => $this->planDate, 'status' => AssemblyProductionPlan::STATUS_DRAFT]));
         $this->plan->load('items.picOperator');
         $this->syncStats = null;
         $this->statusMessage = '';
@@ -213,6 +218,8 @@ class ProductionPlanManager extends Component
 
     public function addItem(): void
     {
+        $this->authorizeSidebarWrite('assembly.plans.index');
+
         if ($this->plan->isReleased()) {
             $this->addError('plan', 'Plan sudah dirilis. Klik Buka Kunci untuk mengubah.');
 
@@ -269,6 +276,8 @@ class ProductionPlanManager extends Component
 
     public function moveItem(int $itemId, string $direction): void
     {
+        $this->authorizeSidebarWrite('assembly.plans.index');
+
         if ($this->plan->isReleased()) {
             return;
         }
@@ -306,6 +315,8 @@ class ProductionPlanManager extends Component
 
     public function removeItem(int $itemId): void
     {
+        $this->authorizeSidebarWrite('assembly.plans.index');
+
         if ($this->plan->isReleased()) {
             return;
         }
@@ -316,6 +327,8 @@ class ProductionPlanManager extends Component
 
     public function clonePreviousDay(): void
     {
+        $this->authorizeSidebarWrite('assembly.plans.index');
+
         if ($this->plan->isReleased()) {
             return;
         }
@@ -335,6 +348,8 @@ class ProductionPlanManager extends Component
 
     public function releaseToLines(): void
     {
+        $this->authorizeSidebarWrite('assembly.plans.index');
+
         $this->plan->load('items');
         if ($this->plan->items->isEmpty()) {
             $this->addError('plan', 'Tambahkan minimal 1 item sebelum Generate ke Line.');
@@ -351,6 +366,8 @@ class ProductionPlanManager extends Component
 
     public function unlockPlan(): void
     {
+        $this->authorizeSidebarWrite('assembly.plans.index');
+
         $this->plan->update(['status' => AssemblyProductionPlan::STATUS_DRAFT]);
         $this->refreshPlan();
         $this->statusMessage = 'Kunci plan dibuka (DRAFT).';

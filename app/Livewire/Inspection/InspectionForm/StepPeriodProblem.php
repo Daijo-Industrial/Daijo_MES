@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Inspection\InspectionForm;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Traits\ClearsNestedSession;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -11,6 +12,13 @@ use Livewire\Component;
 
 class StepPeriodProblem extends Component
 {
+    use ChecksSidebarWrites;
+
+    public function boot(): void
+    {
+        $this->authorizeSidebarWrite('inspection-reports.index');
+    }
+
     use ClearsNestedSession;
 
     public $inspection_report_document_number;

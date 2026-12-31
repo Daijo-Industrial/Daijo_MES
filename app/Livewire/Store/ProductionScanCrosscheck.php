@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Store;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Exports\ProductionScanCrosscheckExport;
 use App\Models\StoreCrosscheckDailyReport;
 use App\Services\StoreCrosscheckService;
@@ -12,6 +13,8 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ProductionScanCrosscheck extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     protected $paginationTheme = 'tailwind';
@@ -202,6 +205,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function scanBarcode(StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         $this->flashSuccess = null;
         $this->flashError = null;
 
@@ -243,6 +248,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function markFound(int $id, StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         $verifier = $this->getEffectiveVerifierName();
         $service->updateStatus([$id], 'FOUND', auth()->id(), $verifier);
         $this->flashSuccess = "Box #{$id} berhasil ditandai: ADA DI STORE (oleh: {$verifier}).";
@@ -257,6 +264,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function markNotFound(int $id, StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         $verifier = $this->getEffectiveVerifierName();
         $service->updateStatus([$id], 'NOT_FOUND', auth()->id(), $verifier);
         $this->flashError = "Box #{$id} ditandai: TIDAK DITEMUKAN / HILANG (oleh: {$verifier}).";
@@ -271,6 +280,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function resetStatus(int $id, StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         $service->updateStatus([$id], 'PENDING');
         $this->flashSuccess = "Status Box #{$id} dikembalikan ke Belum Dicek.";
     }
@@ -280,6 +291,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function saveNote(int $id, string $noteText, StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         $service->saveNote($id, $noteText);
         $this->flashSuccess = "Catatan untuk box #{$id} berhasil disimpan.";
     }
@@ -312,6 +325,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function markSelectedFound(StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         if (empty($this->selectedBoxIds)) {
             $this->flashError = 'Pilih setidaknya 1 box terlebih dahulu!';
 
@@ -334,6 +349,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function markSelectedNotFound(StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         if (empty($this->selectedBoxIds)) {
             $this->flashError = 'Pilih setidaknya 1 box terlebih dahulu!';
 
@@ -356,6 +373,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function markAllPendingAsFound(StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         $query = $service->getBaseQuery($this->selectedDate, $this->plantTab, $this->shiftFilter, 'PENDING', '', $this->machineFilter);
         $pendingIds = $query->pluck('id')->toArray();
 
@@ -411,6 +430,8 @@ class ProductionScanCrosscheck extends Component
      */
     public function saveDailySnapshot(StoreCrosscheckService $service)
     {
+        $this->authorizeSidebarWrite('wms.production-scan-crosscheck');
+
         $effectiveDate = $this->getEffectiveDate();
         $effectivePlant = in_array($this->plantTab, ['KBN', 'KARAWANG']) ? $this->plantTab : 'KBN';
 

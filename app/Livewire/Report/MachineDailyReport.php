@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Report;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\DailyItemCode;
 use App\Models\HourlyRemark;
 use App\Models\ProductionNgDetail;
@@ -9,17 +10,21 @@ use App\Models\ProductionNgType;
 use App\Models\User;
 use Carbon\Carbon;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 #[Layout('layouts.dashboard')]
 class MachineDailyReport extends Component
 {
+    use ChecksSidebarWrites;
+
     public $selectedDate;
 
     public $selectedMachineId;
 
     public $selectedItemCode = '';
 
+    #[Locked]
     public bool $isPpicView = false;
 
     public bool $showChecklistModal = false;
@@ -61,6 +66,8 @@ class MachineDailyReport extends Component
 
     public function saveMaterialLot()
     {
+        $this->authorizeSidebarWrite($this->isPpicView ? 'ppic.machine-daily-report' : 'operator.daily-report');
+
         if ($this->editingPlanId) {
             $plan = DailyItemCode::find($this->editingPlanId);
             if ($plan) {
@@ -90,6 +97,8 @@ class MachineDailyReport extends Component
 
     public function addAccessoryLot()
     {
+        $this->authorizeSidebarWrite($this->isPpicView ? 'ppic.machine-daily-report' : 'operator.daily-report');
+
         $this->validate([
             'newAccName' => 'required|string|max:255',
             'newAccLot' => 'required|string|max:255',
@@ -109,6 +118,8 @@ class MachineDailyReport extends Component
 
     public function deleteAccessoryLot($accId)
     {
+        $this->authorizeSidebarWrite($this->isPpicView ? 'ppic.machine-daily-report' : 'operator.daily-report');
+
         $acc = \App\Models\DicAccessoryLot::find($accId);
         if ($acc) {
             $acc->delete();

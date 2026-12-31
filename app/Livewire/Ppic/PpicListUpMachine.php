@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Ppic;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListItem;
 use App\Models\PpicListUp;
 use App\Models\PpicListUpItem;
@@ -12,6 +13,8 @@ use Livewire\Component;
 
 class PpicListUpMachine extends Component
 {
+    use ChecksSidebarWrites;
+
     public string $selectedDate = '';
 
     public ?int $listUpId = null;
@@ -408,6 +411,8 @@ class PpicListUpMachine extends Component
 
     public function reopenDraft(): void
     {
+        $this->authorizeSidebarWrite('ppic.listup.index');
+
         if ($this->listUpId) {
             PpicListUp::where('id', $this->listUpId)->update(['status' => 'DRAFT']);
         }
@@ -419,6 +424,8 @@ class PpicListUpMachine extends Component
 
     public function saveDraft(): void
     {
+        $this->authorizeSidebarWrite('ppic.listup.index');
+
         if ($this->isLocked) {
             $this->alertMessage = 'List up ini telah difinalisasi / digenerate dan terkunci dari perubahan.';
             $this->alertType = 'error';
@@ -433,6 +440,8 @@ class PpicListUpMachine extends Component
 
     public function generateToDailyItemCodes(): void
     {
+        $this->authorizeSidebarWrite('ppic.listup.index');
+
         if ($this->isLocked) {
             $this->alertMessage = 'List up ini telah difinalisasi / digenerate sebelumnya.';
             $this->alertType = 'error';

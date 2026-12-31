@@ -2,11 +2,14 @@
 
 namespace App\Livewire\Maintenance\MouldChecklist;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MouldChecklist;
 use Livewire\Component;
 
 class Show extends Component
 {
+    use ChecksSidebarWrites;
+
     public $checklistId;
 
     public $showRejectModal = false;
@@ -25,6 +28,8 @@ class Show extends Component
 
     public function approveAndSign()
     {
+        $this->authorizeSidebarWrite('mould-checklist.index');
+
         $user = auth()->user();
         if (! $user) {
             session()->flash('error', 'Silakan login terlebih dahulu.');
@@ -70,6 +75,8 @@ class Show extends Component
 
     public function confirmReject()
     {
+        $this->authorizeSidebarWrite('mould-checklist.index');
+
         $this->validate([
             'rejectionNote' => 'required|string|min:3|max:500',
         ]);
@@ -99,6 +106,8 @@ class Show extends Component
 
     public function deleteChecklist()
     {
+        $this->authorizeSidebarWrite('mould-checklist.index');
+
         $checklist = $this->checklist;
 
         $user = auth()->user();

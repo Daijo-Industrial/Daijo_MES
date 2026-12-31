@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListItem;
 use App\Models\SpkItemHistory;
 use App\Models\SpkMaster;
@@ -14,6 +15,8 @@ use Livewire\Component;
 
 class PalletFormCreator extends Component
 {
+    use ChecksSidebarWrites;
+
     public bool $isDelivery = false;
 
     // ─── Header Form Fields ────────────────────────────────────────────────────
@@ -404,6 +407,8 @@ class PalletFormCreator extends Component
 
     public function generateForm(WmsService $wmsService, ?string $clientPlant = null)
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.create-delivery');
+
         if ($clientPlant) {
             $this->plant = strtoupper($clientPlant) === 'KARAWANG' ? 'KARAWANG' : 'KBN';
         }
@@ -573,6 +578,8 @@ class PalletFormCreator extends Component
      */
     public function retrySapSync()
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.create-delivery');
+
         if (! $this->lastGeneratedPalletId) {
             return;
         }

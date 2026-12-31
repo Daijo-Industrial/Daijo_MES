@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Production;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListMaterial;
 use App\Models\MasterMachine;
 use App\Models\ProductionMaterialRequest;
@@ -14,6 +15,8 @@ use Livewire\WithPagination;
 
 class ProductionMaterialStation extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $activeTab = 'receive'; // 'receive', 'usage', 'request', 'stock'
@@ -126,6 +129,8 @@ class ProductionMaterialStation extends Component
      */
     public function quickScanReceive(): void
     {
+        $this->authorizeSidebarWrite('production.material-station');
+
         $code = trim($this->barcodeInput);
         if (empty($code)) {
             return;
@@ -164,6 +169,8 @@ class ProductionMaterialStation extends Component
 
     public function confirmVerification(): void
     {
+        $this->authorizeSidebarWrite('production.material-station');
+
         if (! $this->selectedOutgoingId) {
             return;
         }
@@ -192,6 +199,8 @@ class ProductionMaterialStation extends Component
 
     public function revertReceipt(int $id): void
     {
+        $this->authorizeSidebarWrite('production.material-station');
+
         try {
             $service = $this->getService();
             $outgoing = $service->revertReceipt($id);
@@ -220,6 +229,8 @@ class ProductionMaterialStation extends Component
 
     public function saveMaterialUsage(): void
     {
+        $this->authorizeSidebarWrite('production.material-station');
+
         $this->validate([
             'selectedBatchId' => 'required|integer',
             'qtyUsed' => 'required|numeric|min:0.01',
@@ -269,6 +280,8 @@ class ProductionMaterialStation extends Component
 
     public function deleteUsage(int $id): void
     {
+        $this->authorizeSidebarWrite('production.material-station');
+
         try {
             $service = $this->getService();
             $service->deleteMaterialUsage($id);
@@ -380,6 +393,8 @@ class ProductionMaterialStation extends Component
 
     public function saveMaterialRequest(): void
     {
+        $this->authorizeSidebarWrite('production.material-station');
+
         $this->validate([
             'reqItemCode' => 'required|string',
             'reqQty' => 'required|numeric|min:0.01',
@@ -444,6 +459,8 @@ class ProductionMaterialStation extends Component
 
     public function cancelRequest(int $id): void
     {
+        $this->authorizeSidebarWrite('production.material-station');
+
         try {
             $service = $this->getService();
             $service->cancelMaterialRequest($id, auth()->id() ?? 1);

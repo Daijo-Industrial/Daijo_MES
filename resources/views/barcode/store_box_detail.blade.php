@@ -41,6 +41,10 @@
                 </div>
             @endif
 
+            @if(session('error') || $errors->any())
+                <p role="alert" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{{ session('error') ?: $errors->first() }}</p>
+            @endif
+
             {{-- Tabs --}}
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden mb-6">
                 <div class="border-b border-gray-200 px-6">
@@ -59,13 +63,17 @@
 
                 {{-- Filter Section --}}
                 <div class="p-6 border-b border-gray-100 bg-gray-50/50">
-                    <form action="{{ route('barcode.box_detail.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <form action="{{ route('barcode.box_detail.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Part No Box:</label>
                             <input type="text" name="part_no" value="{{ request('part_no') }}" placeholder="Cari Part No..."
                                 class="w-full text-xs border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 font-mono">
                         </div>
 
+                        <label class="grid gap-1 text-xs font-bold text-gray-700">
+                            No. Label
+                            <input type="number" name="label" min="1" value="{{ request('label') }}" class="rounded-lg border-gray-300 text-xs">
+                        </label>
                         <div>
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Status Box:</label>
                             <select name="status" class="w-full text-xs border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500">
@@ -122,9 +130,9 @@
                                         <td class="px-6 py-3 text-center whitespace-nowrap">
                                             <div class="flex items-center justify-center gap-2">
                                                 <button type="button"
-                                                    @click="openEdit({{ $detail->id }}, '{{ $detail->part_no }}', '{{ $detail->label }}', '{{ $detail->status }}', '{{ $detail->remark }}')"
+                                                    @click="openEdit(...@js([$detail->id, $detail->part_no, $detail->label, $detail->status, $detail->remark]))"
                                                     class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-md border border-indigo-200 transition">
-                                                    Edit Status
+                                                    Edit Label
                                                 </button>
                                                 <form action="{{ route('barcode.reprint') }}" method="POST" target="_blank" class="inline">
                                                     @csrf
@@ -135,6 +143,12 @@
                                                         title="Cetak Ulang Zebra 30x20 Thermal">
                                                         🖨️
                                                     </button>
+                                                </form>
+                                                <form action="{{ route('barcode.box_detail.destroy', $detail->id) }}" method="POST"
+                                                    onsubmit="return confirm('Hapus label ini? Label yang pernah discan tetap disimpan.')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="rounded-md border border-red-200 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50">Hapus</button>
                                                 </form>
                                             </div>
                                         </td>
@@ -167,7 +181,7 @@
                     <div class="relative bg-white rounded-2xl shadow-xl max-w-md w-full p-6 z-10">
                         <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
                             <h3 class="text-base font-bold text-gray-900">
-                                Update Status Box: <span class="font-mono text-blue-600" x-text="editPart + ' #' + editLabel"></span>
+                                Edit Label <span class="font-mono text-blue-600" x-text="editPart + ' #' + editLabel"></span>
                             </h3>
                             <button type="button" @click="editOpen = false" class="text-gray-400 hover:text-gray-600 text-xl font-bold">&times;</button>
                         </div>
@@ -184,12 +198,12 @@
                             </div>
                             <div class="mb-6">
                                 <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Catatan / Remark</label>
-                                <textarea name="remark" x-model="editRemark" rows="2" placeholder="Alasan perubahan status..."
+                                <textarea name="remark" x-model="editRemark" rows="2" maxlength="255" placeholder="Alasan perubahan status..."
                                     class="w-full border-gray-300 rounded-lg text-sm p-2.5 focus:ring-2 focus:ring-blue-500"></textarea>
                             </div>
                             <div class="flex justify-end gap-2">
                                 <button type="button" @click="editOpen = false" class="px-4 py-2 bg-gray-100 text-gray-700 text-xs font-bold rounded-lg hover:bg-gray-200">Batal</button>
-                                <button type="submit" class="px-5 py-2 bg-blue-600 text-white text-xs font-bold rounded-lg hover:bg-blue-700 shadow-sm">Simpan Status</button>
+                                <button type="submit" class="px-5 py-2 bg-blue-600 text-white text-xs font-bold rounded-lg hover:bg-blue-700 shadow-sm">Simpan</button>
                             </div>
                         </form>
                     </div>

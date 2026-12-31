@@ -434,10 +434,11 @@ class ProductionStoreHandoverService
     /**
      * Dapatkan data ringkasan untuk halaman kontrol
      */
-    public function getSummary(string $date, ?int $shift = null, ?string $plant = null, ?string $search = null, ?int $perPage = 25)
+    public function getSummary(string $date, ?int $shift = null, ?string $plant = null, ?string $search = null, ?int $perPage = 25, bool $sync = true)
     {
-        // Pastikan sinkronisasi awal berjalan
-        $this->syncDailyProduction($date, $shift);
+        if ($sync) {
+            $this->syncDailyProduction($date, $shift);
+        }
 
         $baseQuery = ProductionStoreHandover::whereDate('production_date', $date);
 

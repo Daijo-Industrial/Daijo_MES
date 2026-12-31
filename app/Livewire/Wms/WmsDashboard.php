@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\WmsPalletForm;
 use App\Models\WmsPalletLog;
 use App\Models\WmsPosition;
@@ -12,6 +13,8 @@ use Livewire\Component;
 
 class WmsDashboard extends Component
 {
+    use ChecksSidebarWrites;
+
     public string $statusFilter = 'ALL'; // ALL, EMPTY, PARTIAL, FULL
 
     public string $search = '';
@@ -28,7 +31,9 @@ class WmsDashboard extends Component
 
     public function mount(): void
     {
-        $this->syncPositionStatuses();
+        if ($this->canWriteSidebarFeature('wms.dashboard')) {
+            $this->syncPositionStatuses();
+        }
     }
 
     public function selectPosition(int $id): void
@@ -56,6 +61,8 @@ class WmsDashboard extends Component
 
     public function assignPalletToSelectedSlot(string $palletId, WmsService $wmsService): void
     {
+        $this->authorizeSidebarWrite('wms.dashboard');
+
         if (! $this->selectedPositionId) {
             session()->flash('error', 'Pilih slot rak terlebih dahulu.');
 
@@ -95,6 +102,8 @@ class WmsDashboard extends Component
 
     public function syncPositionStatuses(): void
     {
+        $this->authorizeSidebarWrite('wms.dashboard');
+
         // Auto-fix any position marked PARTIAL/FULL that actually has 0 active stored pallets
         $desyncedPositions = WmsPosition::whereIn('status', ['PARTIAL', 'FULL'])
             ->whereDoesntHave('palletForms', function ($q) {

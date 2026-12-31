@@ -25,6 +25,17 @@ class EnsureStoreAccess
             return $next($request);
         }
 
+        if ($request->routeIs('store-moulding.*')
+            && in_array('store-moulding.index', $user->extra_sidebar_routes ?? [], true)) {
+            abort_if($user->blocksSidebarRoute('store-moulding.index'), 403);
+            abort_unless($user->store_moulding_full_access || $request->routeIs(
+                'store-moulding.index',
+                'store-moulding.receipt'
+            ), 403, 'Akses Store Moulding hanya untuk melihat data.');
+
+            return $next($request);
+        }
+
         $userRole = $user->role ? strtoupper(trim($user->role->name)) : '';
 
         // Allowed roles: STORE, WAREHOUSE

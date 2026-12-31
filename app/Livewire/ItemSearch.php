@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\File;
 use App\Models\MasterListItem;
 use Carbon\Carbon;
@@ -11,6 +12,7 @@ use Livewire\WithPagination;
 
 class ItemSearch extends Component
 {
+    use ChecksSidebarWrites;
     use WithPagination;
 
     public $search = ''; // Bind this to the search input
@@ -41,6 +43,8 @@ class ItemSearch extends Component
 
     public function setFileActive(int $fileId, bool $active): void
     {
+        $this->authorizeSidebarWrite('master-item.index');
+
         abort_unless(auth()->check(), 403);
 
         $file = File::findOrFail($fileId);
@@ -52,6 +56,8 @@ class ItemSearch extends Component
 
     public function deleteFile($fileId)
     {
+        $this->authorizeSidebarWrite('master-item.index');
+
         $file = \App\Models\File::find($fileId);
         if ($file) {
             $filename = $file->name;

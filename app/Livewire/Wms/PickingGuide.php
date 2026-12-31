@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Wms;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListItem;
 use App\Models\SoData;
 use App\Models\WmsPickingHeader;
@@ -10,6 +11,8 @@ use Livewire\Component;
 
 class PickingGuide extends Component
 {
+    use ChecksSidebarWrites;
+
     public string $docNumSearch = '';
 
     public array $requestItems = [];
@@ -83,6 +86,8 @@ class PickingGuide extends Component
      */
     public function createPickingSheet(WmsPickingService $pickingService): void
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.picking-guide');
+
         // Validate request rows
         $validatedItems = [];
         foreach ($this->requestItems as $item) {
@@ -126,6 +131,8 @@ class PickingGuide extends Component
      */
     public function toggleDetailPicked(WmsPickingService $pickingService, int $detailId, bool $isPicked): void
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.picking-guide');
+
         $pickingService->togglePickState($detailId, $isPicked);
 
         // Flash a quick message if the document status changed to COMPLETED
@@ -148,6 +155,8 @@ class PickingGuide extends Component
      */
     public function cancelPickingSheet(int $id): void
     {
+        $this->authorizeSidebarWrite('wms.pallet-form.picking-guide');
+
         $header = WmsPickingHeader::findOrFail($id);
         $header->update(['status' => 'CANCELLED']);
 

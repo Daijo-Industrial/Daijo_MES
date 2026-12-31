@@ -2,6 +2,7 @@
 
 namespace App\Livewire\MaterialWarehouse;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MwhPallet;
 use App\Models\MwhPosition;
 use App\Services\MaterialWarehouseService;
@@ -10,6 +11,8 @@ use Livewire\WithPagination;
 
 class MaterialPalletIndex extends Component
 {
+    use ChecksSidebarWrites;
+
     use WithPagination;
 
     public string $search = '';
@@ -49,7 +52,7 @@ class MaterialPalletIndex extends Component
     public function mount(): void
     {
         $this->warehouses = \App\Models\MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
-        if (empty($this->warehouses)) {
+        if (empty($this->warehouses) && $this->canWriteSidebarFeature('mwh.pallets.index')) {
             \App\Models\MwhWarehouse::firstOrCreate(['whse_code' => 'KBN'], ['whse_name' => 'Gudang Material KBN']);
             \App\Models\MwhWarehouse::firstOrCreate(['whse_code' => 'KRW'], ['whse_name' => 'Gudang Material Karawang']);
             $this->warehouses = \App\Models\MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
@@ -83,6 +86,8 @@ class MaterialPalletIndex extends Component
 
     public function saveQcHold(): void
     {
+        $this->authorizeSidebarWrite('mwh.pallets.index');
+
         $pallet = MwhPallet::findOrFail($this->qcPalletId);
 
         $pallet->update([
@@ -98,6 +103,8 @@ class MaterialPalletIndex extends Component
 
     public function toggleQcHoldDirect(int $id): void
     {
+        $this->authorizeSidebarWrite('mwh.pallets.index');
+
         $pallet = MwhPallet::findOrFail($id);
         $newHold = ! $pallet->is_qc_hold;
         $pallet->update([
@@ -121,6 +128,8 @@ class MaterialPalletIndex extends Component
 
     public function saveRelocation(MaterialWarehouseService $mwhService): void
     {
+        $this->authorizeSidebarWrite('mwh.pallets.index');
+
         $this->validate([
             'newPositionId' => 'required|exists:mwh_positions,id',
         ], [
@@ -166,6 +175,8 @@ class MaterialPalletIndex extends Component
 
     public function deletePallet(int $id, MaterialWarehouseService $mwhService): void
     {
+        $this->authorizeSidebarWrite('mwh.pallets.index');
+
         $pallet = MwhPallet::find($id);
         if ($pallet) {
             $positionId = $pallet->position_id;

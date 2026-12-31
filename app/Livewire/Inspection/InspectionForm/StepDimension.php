@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Inspection\InspectionForm;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\File;
 use App\Models\Inspection\InspectionDimension;
 use App\Traits\ClearsNestedSession;
@@ -14,6 +15,13 @@ use Livewire\WithFileUploads;
 
 class StepDimension extends Component
 {
+    use ChecksSidebarWrites;
+
+    public function boot(): void
+    {
+        $this->authorizeSidebarWrite('inspection-reports.index');
+    }
+
     use ClearsNestedSession, WithFileUploads;
 
     public array $dimensions = [];

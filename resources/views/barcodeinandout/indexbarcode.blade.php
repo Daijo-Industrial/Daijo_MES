@@ -46,7 +46,7 @@
                             :class="activeTab === 'reprint' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium'"
                             class="whitespace-nowrap py-4 px-1 border-b-2 text-sm flex items-center gap-2 transition">
                             <span>📜</span> Riwayat & Cetak Ulang (Reprint)
-                            <span class="bg-blue-100 text-blue-800 text-xs rounded-full px-2 py-0.5">{{ count($recentLabels) }}</span>
+                            <span class="bg-blue-100 text-blue-800 text-xs rounded-full px-2 py-0.5">{{ $recentLabels->total() }}</span>
                         </button>
                     </nav>
                 </div>
@@ -187,50 +187,61 @@
 
                 {{-- TAB 2: REPRINT & RECENT HISTORY --}}
                 <div x-show="activeTab === 'reprint'" class="p-6 sm:p-8" style="display: none;">
-                    <form action="{{ route('barcodeindex') }}" method="GET"
-                        class="mb-6 flex flex-wrap items-end gap-3">
-                        <div>
-                            <label for="reprint_part_no" class="block text-xs font-semibold text-gray-700">Part No Box</label>
-                            <input id="reprint_part_no" name="reprint_part_no" value="{{ old('reprint_part_no', $reprintPartNo) }}"
-                                type="text" maxlength="255" required class="mt-1 w-56 rounded-lg border-gray-300 text-sm">
-                            @error('reprint_part_no')
-                                <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
-                            @enderror
-                        </div>
-                        <div>
-                            <label for="reprint_label" class="block text-xs font-semibold text-gray-700">No Label (opsional)</label>
-                            <input id="reprint_label" name="reprint_label" value="{{ old('reprint_label', $reprintLabel) }}"
-                                type="number" min="1" max="2147483647" class="mt-1 w-28 rounded-lg border-gray-300 text-sm">
-                            @error('reprint_label')
-                                <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
-                            @enderror
-                        </div>
+                    <form action="{{ route('barcodeindex') }}" method="GET" class="mb-6 flex flex-wrap items-end gap-3">
+                        <input type="hidden" name="tab" value="reprint">
+                        <label class="grid gap-1 text-xs font-semibold text-gray-700">
+                            Part No Box
+                            <input name="reprint_part_no" value="{{ old('reprint_part_no', $filters['reprint_part_no'] ?? '') }}"
+                                type="text" maxlength="255" placeholder="Semua part" class="w-48 rounded-lg border-gray-300 text-sm">
+                        </label>
+                        @foreach (['reprint_label' => 'No. Label', 'reprint_from' => 'Dari Label', 'reprint_to' => 'Sampai Label'] as $name => $caption)
+                            <label class="grid gap-1 text-xs font-semibold text-gray-700">
+                                {{ $caption }}
+                                <input name="{{ $name }}" value="{{ old($name, $filters[$name] ?? '') }}"
+                                    type="number" min="1" max="2147483647" class="w-28 rounded-lg border-gray-300 text-sm">
+                            </label>
+                        @endforeach
                         <button type="submit" class="rounded-lg bg-gray-800 px-3 py-2 text-xs font-semibold text-white hover:bg-gray-700">Cari Label</button>
                         @if ($isReprintSearch)
-                            <a href="{{ route('barcodeindex', ['tab' => 'reprint']) }}" class="px-2 py-2 text-xs font-semibold text-blue-700">Lihat 50 Terakhir</a>
+                            <a href="{{ route('barcodeindex', ['tab' => 'reprint']) }}" class="px-2 py-2 text-xs font-semibold text-blue-700">Reset Filter</a>
                         @endif
+                        <p class="w-full text-xs text-gray-500">Isi No. Label untuk mencari satu nomor, atau isi Dari dan Sampai untuk mencari rentang.</p>
+                        @foreach (['reprint_part_no', 'reprint_label', 'reprint_from', 'reprint_to'] as $name)
+                            @error($name)<p role="alert" class="w-full text-xs text-red-700">{{ $message }}</p>@enderror
+                        @endforeach
                     </form>
 
-                    <form action="{{ route('barcode.reprint') }}" method="POST" target="_blank" x-data="{ selectedIds: [], format: 'zebra30x20' }">
+                    <form action="{{ route('barcode.reprint') }}" method="POST" target="_blank"
+                        x-data="{ selectedIds: [], pageIds: @js($recentLabels->getCollection()->modelKeys()), format: 'zebra30x20' }">
                         @csrf
                         <input type="hidden" name="format" :value="format">
+                        @foreach($filters as $name => $value)
+                            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+                        @endforeach
 
                         <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <div>
                                 <h3 class="font-bold text-gray-900 text-sm">Cetak Ulang Label Terdaftar (Reprint)</h3>
-                                <p class="text-xs text-gray-500">{{ $isReprintSearch ? 'Hasil pencarian label.' : 'Riwayat 50 label terakhir.' }}</p>
+                                <p class="text-xs text-gray-500">{{ $recentLabels->total() }} label {{ $isReprintSearch ? 'sesuai filter' : 'terdaftar' }}</p>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <select x-model="format" class="text-xs border-gray-300 rounded-lg py-1.5 px-3">
                                     <option value="zebra30x20">Format: Zebra / Argox Thermal 30x20 (2x per Label)</option>
                                     <option value="zebra40x15">Format: Zebra Thermal 40x15 (Kembar)</option>
                                     <option value="zebra">Format: Zebra Thermal 50x35</option>
                                     <option value="a4">Format: Kertas A4 Lembar</option>
                                 </select>
-                                <button type="submit" :disabled="selectedIds.length === 0"
+                                <button type="submit" name="selection" value="selected" :disabled="selectedIds.length === 0"
                                     class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs rounded-lg shadow-sm transition">
-                                    🖨️ Cetak Ulang (<span x-text="selectedIds.length"></span>)
+                                    Cetak Pilihan (<span x-text="selectedIds.length"></span>)
                                 </button>
+                                @if ($recentLabels->total() > 0)
+                                    <button type="submit" name="selection" value="filtered"
+                                        onclick="return confirm('Cetak ulang {{ $recentLabels->total() }} label dari seluruh hasil?')"
+                                        class="rounded-lg border border-blue-200 px-4 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50">
+                                        Cetak Semua Hasil ({{ $recentLabels->total() }})
+                                    </button>
+                                @endif
                             </div>
                         </div>
 
@@ -239,7 +250,8 @@
                                 <thead class="bg-gray-50 text-gray-700 text-xs font-semibold uppercase tracking-wider">
                                     <tr>
                                         <th class="px-4 py-3 text-center w-10">
-                                            <input type="checkbox" @change="toggleSelectAll($event)" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <input type="checkbox" aria-label="Pilih semua label di halaman ini" :checked="pageIds.length > 0 && selectedIds.length === pageIds.length"
+                                                @change="selectedIds = $event.target.checked ? pageIds.map(String) : []" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
                                         </th>
                                         <th class="px-4 py-3 text-left">Part No Box</th>
                                         <th class="px-4 py-3 text-left">Nama Box</th>
@@ -279,9 +291,7 @@
                             </table>
                         </div>
                     </form>
-                    @if ($isReprintSearch)
-                        <div class="mt-4">{{ $recentLabels->links() }}</div>
-                    @endif
+                    <div class="mt-4">{{ $recentLabels->links() }}</div>
                 </div>
 
             </div>
@@ -292,7 +302,7 @@
     <script>
         function barcodeGeneratorApp() {
             return {
-                activeTab: @js($isReprintSearch || request('tab') === 'reprint' || $errors->hasAny(['reprint_part_no', 'reprint_label']) ? 'reprint' : 'generate'),
+                activeTab: @js($isReprintSearch || request('tab') === 'reprint' || $errors->hasAny(['reprint_part_no', 'reprint_label', 'reprint_from', 'reprint_to']) ? 'reprint' : 'generate'),
                 boxList: @json($datas),
                 partSearch: '',
                 selectedPartNo: '',
@@ -313,16 +323,6 @@
                     this.partSearch = item.part_no;
                 },
 
-                toggleSelectAll(event) {
-                    const checked = event.target.checked;
-                    const allCheckboxes = document.querySelectorAll('input[name="ids[]"]');
-                    const ids = [];
-                    allCheckboxes.forEach(cb => {
-                        cb.checked = checked;
-                        if (checked) ids.push(cb.value);
-                    });
-                    this.selectedIds = ids;
-                }
             };
         }
     </script>

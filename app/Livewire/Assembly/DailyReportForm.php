@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Assembly;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\AssemblyDailyReport;
 use App\Models\AssemblyJobDowntime;
 use App\Models\AssemblyJobHourlyOutput;
@@ -23,6 +24,8 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class DailyReportForm extends Component
 {
+    use ChecksSidebarWrites;
+
     public AssemblyDailyReport $report;
 
     public ?int $activeJobId = null;
@@ -149,6 +152,12 @@ class DailyReportForm extends Component
 
     // Save indicator
     public string $saveStatus = '';
+
+    public function boot(): void
+    {
+        $this->authorizeSidebarWrite('assembly.reports.index');
+        $this->authorizeSidebarWrite('assembly.reports.launcher');
+    }
 
     public function mount(AssemblyDailyReport $report): void
     {

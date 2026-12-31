@@ -2,6 +2,7 @@
 
 namespace App\Livewire\MaterialWarehouse;
 
+use App\Livewire\Concerns\ChecksSidebarWrites;
 use App\Models\MasterListItem;
 use App\Models\MasterListMaterial;
 use App\Models\MwhDailyAudit;
@@ -15,6 +16,8 @@ use Livewire\Component;
 
 class MaterialDailyAudit extends Component
 {
+    use ChecksSidebarWrites;
+
     // Filter & Meta State
     public $selectedWhseId = 'ALL';
 
@@ -58,7 +61,7 @@ class MaterialDailyAudit extends Component
     public function mount(): void
     {
         $this->warehouses = MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
-        if (empty($this->warehouses)) {
+        if (empty($this->warehouses) && $this->canWriteSidebarFeature('mwh.daily-audit')) {
             MwhWarehouse::firstOrCreate(['whse_code' => 'KBN'], ['whse_name' => 'Gudang Material KBN']);
             MwhWarehouse::firstOrCreate(['whse_code' => 'KRW'], ['whse_name' => 'Gudang Material Karawang']);
             $this->warehouses = MwhWarehouse::orderBy('id', 'asc')->get()->toArray();
@@ -120,7 +123,8 @@ class MaterialDailyAudit extends Component
                     : ($resolvedName ?: '-');
 
                 // Self-heal row in DB if it was saved with raw code
-                if ($auditItem->system_item_name === $sysCode && $resolvedName && $resolvedName !== $sysCode) {
+                if ($auditItem->system_item_name === $sysCode && $resolvedName && $resolvedName !== $sysCode
+                    && $this->canWriteSidebarFeature('mwh.daily-audit')) {
                     $auditItem->update(['system_item_name' => $resolvedName]);
                 }
 
@@ -302,6 +306,8 @@ class MaterialDailyAudit extends Component
      */
     public function saveAudit(): void
     {
+        $this->authorizeSidebarWrite('mwh.daily-audit');
+
         if (empty($this->items)) {
             session()->flash('error', 'Tidak ada data item untuk diaudit.');
 
